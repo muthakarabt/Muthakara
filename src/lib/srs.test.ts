@@ -18,11 +18,11 @@ test('daysBetween', () => {
   assert.equal(daysBetween('2026-11-24', '2026-11-21'), -3);
 });
 
-test('a studied page is first reviewed the next day', () => {
-  assert.deepEqual(afterStudy('2026-11-21'), { stage: 0, due: '2026-11-22' });
+test('a studied page is first reviewed two days later', () => {
+  assert.deepEqual(afterStudy('2026-11-21'), { stage: 0, due: '2026-11-23' });
 });
 
-test('remembering moves up the ladder 1 → 3 → 7 → 14 → 30 → 60', () => {
+test('remembering moves up the ladder 2 → 3 → 7 → 14 → 30 → 60', () => {
   let s = afterStudy('2026-01-01');
   const gaps: number[] = [];
   let today = s.due;
@@ -35,7 +35,7 @@ test('remembering moves up the ladder 1 → 3 → 7 → 14 → 30 → 60', () =>
   assert.deepEqual(gaps, [3, 7, 14, 30, 60, 60]);
 });
 
-test('forgetting resets to the start', () => {
+test('forgetting resets to the start and comes back the next day', () => {
   assert.deepEqual(afterReview(4, 'again', '2026-11-21'), { stage: 0, due: '2026-11-22' });
 });
 

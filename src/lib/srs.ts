@@ -4,7 +4,10 @@
  * A page is studied once, then reviewed after growing gaps (in days).
  * `stage` is the index into INTERVALS of the gap the page is currently waiting out.
  */
-export const INTERVALS = [1, 3, 7, 14, 30, 60] as const;
+export const INTERVALS = [2, 3, 7, 14, 30, 60] as const;
+
+/** A forgotten page comes back sooner than a fresh one: the next day, then climbs the ladder again. */
+export const AGAIN_GAP = 1;
 
 export const LAST_STAGE = INTERVALS.length - 1;
 
@@ -110,7 +113,7 @@ export function daysToExam(exam: string | null | undefined, today: string): numb
 function plainReview(stage: number, grade: Grade, today: string): Schedule {
   const current = Math.min(Math.max(stage, 0), LAST_STAGE);
   if (grade === 'again') {
-    return { stage: 0, due: addDays(today, INTERVALS[0]) };
+    return { stage: 0, due: addDays(today, AGAIN_GAP) };
   }
   if (grade === 'hard') {
     return { stage: current, due: addDays(today, Math.max(1, Math.round(INTERVALS[current] / 2))) };

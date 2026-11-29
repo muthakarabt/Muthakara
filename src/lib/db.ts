@@ -1,6 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import type { ClaudeModel } from '@/lib/claude';
+import { DEFAULT_PASS, type RecallMode } from '@/lib/recall';
 import { addDays, afterReview, afterStudy, todayStr, type Grade } from '@/lib/srs';
 
 export const DATABASE_NAME = 'muthakara.db';
@@ -116,6 +117,27 @@ export async function migrate(db: SQLiteDatabase): Promise<void> {
   await db.execAsync('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
   const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
   const version = row?.user_version ?? 0;
+  // Write-to-memorise settings live in their own table, created outside the version
+  // ladder so it does not clash with other schema changes.
+  await db.execAsync(`
+    CREATE TABLE IF NOT EXISTS recall_subjects (
+      subject_id INTEGER PRIMARY KEY REFERENCES subjects(id) ON DELETE CASCADE,
+      mode TEXT NOT NULL DEFAULT 'verbatim',
+      pass INTEGER
+    );
+    CREATE TABLE IF NOT EXISTS recall_log (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      page_id INTEGER NOT NULL REFERENCES pages(id) ON DELETE CASCADE,
+      day TEXT NOT NULL,
+      line TEXT NOT NULL,
+      typed TEXT NOT NULL,
+      mode TEXT NOT NULL,
+      local_percent INTEGER NOT NULL,
+      ai_correct INTEGER,
+      ai_percent INTEGER,
+      final_percent INTEGER NOT NULL
+    );
+  `);
   if (version >= SCHEMA_VERSION) return;
 
   if (version < 1) {
@@ -176,6 +198,61 @@ export async function migrate(db: SQLiteDatabase): Promise<void> {
     await db.execAsync(`ALTER TABLE subjects ADD COLUMN exam_date TEXT NOT NULL DEFAULT '';`);
   }
   await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
+}
+
+// ---------- write to memorise ----------
+
+
+export type RecallPrefs = { mode: RecallMode; pass: number };
+
+/** 'verbatim' (word for word) unless the subject was switched to 'meaning'; pass bar defaults by mode. */
+export async function getRecallPrefs(db: SQLiteDatabase, subjectId: number): Promise<RecallPrefs> {
+  const row = await db.getFirstAsync<{ mode: string; pass: number | null }>(
+    'SELECT mode, pass FROM recall_subjects WHERE subject_id = ?',
+    subjectId,
+  );
+  const mode: RecallMode = row?.mode === 'meaning' ? 'meaning' : 'verbatim';
+  return { mode, pass: row?.pass ?? DEFAULT_PASS[mode] };
+}
+
+/** Changing the mode resets the pass bar to that mode's default. */
+export async function setRecallPrefs(db: SQLiteDatabase, subjectId: number, prefs: { mode: RecallMode; pass?: number }): Promise<void> {
+  await db.runAsync(
+    `INSERT INTO recall_subjects (subject_id, mode, pass) VALUES (?, ?, ?)
+     ON CONFLICT(subject_id) DO UPDATE SET mode = excluded.mode, pass = excluded.pass`,
+    subjectId,
+    prefs.mode,
+    prefs.pass ?? null,
+  );
+}
+
+/** Every checked attempt, with Claude's verdict when one was asked, so scoring can be audited and tuned. */
+export async function logRecall(
+  db: SQLiteDatabase,
+  entry: {
+    pageId: number;
+    line: string;
+    typed: string;
+    mode: RecallMode;
+    localPercent: number;
+    ai: { correct: boolean; percent: number } | null;
+    finalPercent: number;
+  },
+  today = todayStr(),
+): Promise<void> {
+  await db.runAsync(
+    `INSERT INTO recall_log (page_id, day, line, typed, mode, local_percent, ai_correct, ai_percent, final_percent)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    entry.pageId,
+    today,
+    entry.line,
+    entry.typed,
+    entry.mode,
+    entry.localPercent,
+    entry.ai ? (entry.ai.correct ? 1 : 0) : null,
+    entry.ai ? entry.ai.percent : null,
+    entry.finalPercent,
+  );
 }
 
 // ---------- settings ----------

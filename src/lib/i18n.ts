@@ -20,7 +20,7 @@ function arabic(f: boolean, profile: Profile) {
 
     // onboarding
     welcomeTitle: 'أهلاً في مذاكرة',
-    welcomeBody: `${g('ذاكر', 'ذاكري')} على راحتك ولو نص صفحة، والتطبيق يرجّعها لك بعد 1 ثم 3 ثم 7 ثم 14 ثم 30 يوم لين تثبت.`,
+    welcomeBody: `${g('ذاكر', 'ذاكري')} على راحتك ولو نص صفحة، والتطبيق يرجّعها لك بعد يومين ثم 3 ثم 7 ثم 14 ثم 30 يوم لين تثبت.`,
     whoAreYou: 'وش يوصفك أكثر؟',
     profiles: {
       university: g('طالب جامعي', 'طالبة جامعية'),
@@ -391,8 +391,8 @@ function arabic(f: boolean, profile: Profile) {
     sound: 'أصوات الطبيعة',
     howItWorks: 'كيف يشتغل التطبيق؟',
     howItWorksBody: g(
-      'كل مقطع تذاكره يرجع لك بعد 1 ثم 3 ثم 7 ثم 14 ثم 30 ثم 60 يوم. لو جاوبت صح يتقدم خطوة، لو قربت يبقى مكانه بمدة أقصر، ولو غلطت يرجع للبداية. كل بياناتك محفوظة في جهازك بس.',
-      'كل مقطع تذاكرينه يرجع لك بعد 1 ثم 3 ثم 7 ثم 14 ثم 30 ثم 60 يوم. لو جاوبتي صح يتقدم خطوة، لو قربتي يبقى مكانه بمدة أقصر، ولو غلطتي يرجع للبداية. كل بياناتك محفوظة في جهازك بس.',
+      'كل مقطع تذاكره يرجع لك بعد يومين ثم 3 ثم 7 ثم 14 ثم 30 ثم 60 يوم. لو جاوبت صح يتقدم خطوة، لو قربت يبقى مكانه بمدة أقصر، ولو غلطت يرجع لك بكرة ويبدأ من جديد. كل بياناتك محفوظة في جهازك بس.',
+      'كل مقطع تذاكرينه يرجع لك بعد يومين ثم 3 ثم 7 ثم 14 ثم 30 ثم 60 يوم. لو جاوبتي صح يتقدم خطوة، لو قربتي يبقى مكانه بمدة أقصر، ولو غلطتي يرجع لك بكرة ويبدأ من جديد. كل بياناتك محفوظة في جهازك بس.',
     ),
     minutesShort: (n: number) => `${n} د`,
 
@@ -468,7 +468,7 @@ function english(profile: Profile): Dict {
 
     welcomeTitle: 'Welcome to Muthakara',
     welcomeBody:
-      'Study at your own pace, even half a page. The app brings it back after 1, 3, 7, 14 and 30 days until it sticks.',
+      'Study at your own pace, even half a page. The app brings it back after 2, 3, 7, 14 and 30 days until it sticks.',
     whoAreYou: 'What describes you best?',
     profiles: { university: 'University student', school: 'School student', self: 'Learning for myself' },
     profileHints: {
@@ -782,7 +782,7 @@ function english(profile: Profile): Dict {
     sound: 'Nature sounds',
     howItWorks: 'How does it work?',
     howItWorksBody:
-      'Every part you study comes back after 1, 3, 7, 14, 30 and 60 days. Right moves it up a step, close keeps it with a shorter wait, wrong sends it back to the start. All your data stays on your device.',
+      'Every part you study comes back after 2, 3, 7, 14, 30 and 60 days. Right moves it up a step, close keeps it with a shorter wait, wrong brings it back tomorrow and starts over. All your data stays on your device.',
     minutesShort: (n) => `${n} min`,
 
     today: 'today',
