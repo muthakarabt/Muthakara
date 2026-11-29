@@ -273,17 +273,32 @@ function arabic(f: boolean, profile: Profile) {
     examLeft: (n: number) =>
       n === 0 ? 'الاختبار اليوم! بالتوفيق 🤍' : n === 1 ? 'الاختبار بكرة' : n === 2 ? 'الاختبار بعد يومين' : n <= 10 ? `الاختبار بعد ${n} أيام` : `الاختبار بعد ${n} يوم`,
     daysCount: (n: number) => (n === 1 ? 'يوم' : n === 2 ? 'يومين' : n <= 10 ? `${n} أيام` : `${n} يوم`),
+    examRhythm: (gap: number) =>
+      gap === 0
+        ? 'المراجعة الحين: مرتين باليوم'
+        : gap === 1
+          ? 'المراجعة الحين: كل يوم'
+          : `المراجعة الحين: كل ${gap === 2 ? 'يومين' : gap <= 10 ? `${gap} أيام` : `${gap} يوم`}`,
+    examRhythmHint: 'كل ما قرب الاختبار تتقارب المراجعات. الفاصل حوالي 15% من الأيام الباقية (دراسة Cepeda وزملائه 2008).',
     examCram: 'مراجعة مكثفة للاختبار',
-    examCramHint: 'تراجع المادة كلها: المهم أول، بعدين اللي غلطت فيه. واستراحة كل 25 دقيقة.',
+    examCramHint: 'تراجع المادة كلها: المهم أول، بعدين اللي غلطت فيه، مع فترات راحة.',
     examSession: 'مراجعة الاختبار',
     examHome: (title: string, n: number) => (n === 0 ? `اختبار ${title} اليوم` : n === 1 ? `اختبار ${title} بكرة` : `اختبار ${title} بعد ${n <= 10 ? `${n} أيام` : `${n} يوم`}`),
     examRoundDone: g('خلصت جولة كاملة على المادة! تقدر تعيد جولة ثانية أو ترتاح.', 'خلصتي جولة كاملة على المادة! تقدرين تعيدين جولة ثانية أو ترتاحين.'),
     examAgain: 'جولة ثانية',
     breakTitle: 'وقت الاستراحة',
-    breakBody: g(
-      'ذاكرت 25 دقيقة متواصلة. قم تحرّك، اشرب ماي، وريّح عيونك. المهم تذاكر صح، مو تتعب نفسك.',
-      'ذاكرتي 25 دقيقة متواصلة. قومي تحرّكي، اشربي ماي، وريّحي عيونك. المهم تذاكرين صح، مو تتعبين نفسك.',
+    breakBody: (focus: number, rest: number) =>
+      g(`ذاكرت ${focus} دقيقة متواصلة. ارتاح ${rest} دقايق، والتطبيق ينبهك إذا خلصت.`, `ذاكرتي ${focus} دقيقة متواصلة. ارتاحي ${rest} دقايق، والتطبيق ينبهك إذا خلصت.`),
+    quietRestTitle: g('خل الجوال على جنب', 'خلي الجوال على جنب'),
+    quietRestBody: g(
+      'اجلس بهدوء، غمّض عيونك أو تمشّى شوي، واشرب ماي. لا سوشل ولا فيديو ولا أخبار. الراحة الهادئة بدون معلومات جديدة تساعد المخ يثبّت اللي ذاكرته (دراسة Dewar وزملائه 2012).',
+      'اجلسي بهدوء، غمّضي عيونك أو تمشّي شوي، واشربي ماي. لا سوشل ولا فيديو ولا أخبار. الراحة الهادئة بدون معلومات جديدة تساعد المخ يثبّت اللي ذاكرتيه (دراسة Dewar وزملائه 2012).',
     ),
+    breakNotifyBody: g('يلا ارجع للمذاكرة، مخك جاهز 💪', 'يلا ارجعي للمذاكرة، مخك جاهز 💪'),
+    timerTitle: 'مؤقت المذاكرة',
+    timerEnabled: 'استراحة تلقائية أثناء المذاكرة',
+    focusLength: 'مدة المذاكرة قبل الاستراحة',
+    breakLength: 'مدة الاستراحة',
     breakOver: 'خلصت الاستراحة، يلا نكمل 💪',
     breakResume: g('كمّل المذاكرة', 'كمّلي المذاكرة'),
     breakSkip: 'تخطّي الاستراحة',
@@ -670,14 +685,24 @@ function english(profile: Profile): Dict {
     examInDays: 'In',
     examLeft: (n) => (n === 0 ? 'The exam is today. Good luck!' : n === 1 ? 'The exam is tomorrow' : `The exam is in ${n} days`),
     daysCount: (n) => (n === 1 ? '1 day' : `${n} days`),
+    examRhythm: (gap) => (gap === 0 ? 'Reviews now: twice a day' : gap === 1 ? 'Reviews now: every day' : `Reviews now: every ${gap} days`),
+    examRhythmHint: 'Reviews get closer together as the exam nears: the gap is about 15% of the days left (Cepeda et al., 2008).',
     examCram: 'Exam cram',
-    examCramHint: 'Goes through the whole subject: important parts first, then your mistakes. A break every 25 minutes.',
+    examCramHint: 'Goes through the whole subject: important parts first, then your mistakes, with breaks.',
     examSession: 'Exam review',
     examHome: (title, n) => (n === 0 ? `${title} exam today` : n === 1 ? `${title} exam tomorrow` : `${title} exam in ${n} days`),
     examRoundDone: 'You went through the whole subject! Do another round or take a rest.',
     examAgain: 'Another round',
     breakTitle: 'Break time',
-    breakBody: "You've studied for 25 minutes straight. Stand up, drink some water, rest your eyes. Studying well matters more than wearing yourself out.",
+    breakBody: (focus, rest) => `You've studied for ${focus} minutes straight. Rest for ${rest} minutes; the app tells you when it's over.`,
+    quietRestTitle: 'Put the phone away',
+    quietRestBody:
+      'Sit quietly, close your eyes or take a short walk, drink some water. No social media, videos or news. Quiet rest with nothing new coming in helps your brain settle what you just studied (Dewar et al., 2012).',
+    breakNotifyBody: "Back to studying, your brain's ready 💪",
+    timerTitle: 'Study timer',
+    timerEnabled: 'Automatic breaks while studying',
+    focusLength: 'Study time before a break',
+    breakLength: 'Break length',
     breakOver: "Break's over, let's go 💪",
     breakResume: 'Back to studying',
     breakSkip: 'Skip the break',
