@@ -14,6 +14,7 @@ import { deleteFiles } from '@/lib/media';
 import { findVoice, readAloud } from '@/lib/speech';
 import { todayStr } from '@/lib/srs';
 import { detectLanguage } from '@/lib/text';
+import { getWriteStrings } from '@/lib/write-strings';
 
 export default function PageScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -168,6 +169,14 @@ export default function PageScreen() {
         </Section>
 
         <Button icon={saved ? 'checkmark-done' : 'save-outline'} title={saved ? s.saved : s.save} onPress={save} />
+        {page.text.trim() ? (
+          <Button
+            variant="secondary"
+            icon="create-outline"
+            title={getWriteStrings(settings.language, settings.gender).startWriting}
+            onPress={() => router.push(`/write?page=${pageId}`)}
+          />
+        ) : null}
 
         <Row gap={Spacing.two}>
           {page.studied_on ? (

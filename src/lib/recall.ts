@@ -134,7 +134,11 @@ export function scoreRecall(typed: string, original: string, mode: RecallMode = 
   return { percent, matched, total: m, extra, tokens: merged };
 }
 
-/** First letter of each word followed by dots: the hint shown at the middle level. */
+/**
+ * First letter of each word followed by dots: the hint shown at the middle level.
+ * Arabic words keep their article (ال، وال، بال، فال، كال، لل) plus one letter,
+ * otherwise most hints would be a bare "ا".
+ */
 export function firstLetters(text: string): string {
   return text
     .split(/\s+/)
@@ -143,7 +147,11 @@ export function firstLetters(text: string): string {
       const letters = [...w];
       const first = letters.findIndex((c) => /[\p{L}\p{N}]/u.test(c));
       if (first < 0) return w;
-      return letters.slice(0, first + 1).join('') + '…';
+      const bare = letters.slice(first).join('').replace(/[\u064b-\u0652\u0670\u0640]/g, '');
+      const article = bare.match(/^(?:[وفبك]?ال|لل)(?=\p{L})/u)?.[0] ?? '';
+      // Never give the whole word away.
+      const keep = [...article].length + 1 < [...bare].length ? [...article].length + 1 : 1;
+      return letters.slice(0, first).join('') + [...bare].slice(0, keep).join('') + '…';
     })
     .join(' ');
 }
@@ -152,12 +160,15 @@ export function firstLetters(text: string): string {
 export type Level = 'copy' | 'hint' | 'recall';
 export const LEVELS: readonly Level[] = ['copy', 'hint', 'recall'];
 
-/** Score needed to move up a level, and to count a line as learnt at the 'recall' level. */
+/** Default score needed to move up a level, and to count a line as learnt at the 'recall' level. */
 export const PASS = 90;
 
-export function nextLevel(level: Level, percent: number): { level: Level; learnt: boolean } {
+/** Default mastery bar per mode: word-for-word texts need more than definitions. Each subject can change it. */
+export const DEFAULT_PASS: Record<RecallMode, number> = { verbatim: 90, meaning: 80 };
+
+export function nextLevel(level: Level, percent: number, pass = PASS): { level: Level; learnt: boolean } {
   const idx = LEVELS.indexOf(level);
-  if (percent >= PASS) {
+  if (percent >= pass) {
     if (level === 'recall') return { level, learnt: true };
     return { level: LEVELS[idx + 1], learnt: false };
   }
@@ -167,42 +178,84 @@ export function nextLevel(level: Level, percent: number): { level: Level; learnt
 }
 
 /** Self-grade for spaced repetition, taken from the score instead of asking the student. */
-export function gradeFromPercent(percent: number): 'good' | 'hard' | 'again' {
-  if (percent >= PASS) return 'good';
-  if (percent >= 70) return 'hard';
+export function gradeFromPercent(percent: number, pass = PASS): 'good' | 'hard' | 'again' {
+  if (percent >= pass) return 'good';
+  if (percent >= pass - 20) return 'hard';
   return 'again';
 }
 
-/** In 'meaning' mode a score in this band is unclear enough that Claude is asked whether the meaning is right. */
-export function needsMeaningCheck(mode: RecallMode, percent: number): boolean {
-  return mode === 'meaning' && percent >= 40 && percent < 85;
+/**
+ * In 'meaning' mode a score in this band is unclear enough that Claude is asked whether the meaning is right.
+ * Below it the answer is clearly off; at or above the pass bar it is clearly fine. Nothing is sent otherwise.
+ */
+export const GRAY_ZONE_FLOOR = 40;
+
+export function needsMeaningCheck(mode: RecallMode, percent: number, pass = DEFAULT_PASS.meaning): boolean {
+  return mode === 'meaning' && percent >= GRAY_ZONE_FLOOR && percent < pass;
 }
 
-/** Splits a passage into short lines to type, breaking at punctuation and capping the length. */
+/**
+ * The score that counts after Claude's meaning check. Claude can raise a gray-zone score
+ * (never above 100) but never lower it below what the words already earned, and an answer
+ * it calls correct reaches the pass bar.
+ */
+export function combinedPercent(local: number, ai: { correct: boolean; percent: number } | null, pass: number): number {
+  if (!ai) return local;
+  const raised = Math.max(local, Math.min(100, ai.percent));
+  return ai.correct ? Math.max(raised, pass) : Math.min(raised, pass - 1);
+}
+
+/**
+ * Splits a passage into short lines to type. A line never runs across a sentence end;
+ * a long sentence is broken at its commas/colons, then into even pieces of at most `maxWords`.
+ * A sentence of one or two words is joined to the next so no line is trivial.
+ */
 export function splitIntoLines(text: string, maxWords = 12): string[] {
-  const chunks = text
+  const sentences = text
     .replace(/\r/g, '')
-    .split(/\n+|(?<=[.!?؟؛;:،,])\s+/u)
-    .map((s) => s.trim())
+    .split(/\n+|(?<=[.!?؟])\s+/u)
+    .map((x) => x.trim())
     .filter(Boolean);
-  const lines: string[] = [];
-  let current: string[] = [];
-  const flush = () => {
-    if (current.length) lines.push(current.join(' '));
-    current = [];
+  const wordsOf = (x: string) => x.split(/\s+/).filter(Boolean);
+  const evenPieces = (w: string[]) => {
+    const pieces = Math.ceil(w.length / maxWords);
+    const size = Math.ceil(w.length / pieces);
+    const out: string[] = [];
+    for (let k = 0; k < w.length; k += size) out.push(w.slice(k, k + size).join(' '));
+    return out;
   };
-  for (const chunk of chunks) {
-    const w = chunk.split(/\s+/).filter(Boolean);
-    if (w.length > maxWords) {
-      flush();
-      const pieces = Math.ceil(w.length / maxWords);
-      const size = Math.ceil(w.length / pieces);
-      for (let k = 0; k < w.length; k += size) lines.push(w.slice(k, k + size).join(' '));
+  const lines: string[] = [];
+  let carry = '';
+  for (const raw of sentences) {
+    const sentence = carry ? `${carry} ${raw}` : raw;
+    carry = '';
+    const w = wordsOf(sentence);
+    if (w.length <= 2 && raw !== sentences[sentences.length - 1]) {
+      carry = sentence;
       continue;
     }
-    if (current.length + w.length > maxWords) flush();
-    current.push(...w);
+    if (w.length <= maxWords) {
+      lines.push(sentence);
+      continue;
+    }
+    // Long sentence: group its clauses up to maxWords, cutting a clause that is itself too long.
+    let current: string[] = [];
+    for (const clause of sentence.split(/(?<=[،,;؛:])\s+/u)) {
+      const cw = wordsOf(clause);
+      if (cw.length > maxWords) {
+        if (current.length) lines.push(current.join(' '));
+        current = [];
+        lines.push(...evenPieces(cw));
+        continue;
+      }
+      if (current.length + cw.length > maxWords) {
+        lines.push(current.join(' '));
+        current = [];
+      }
+      current.push(...cw);
+    }
+    if (current.length) lines.push(current.join(' '));
   }
-  flush();
+  if (carry) lines.push(carry);
   return lines;
 }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { firstLetters, gradeFromPercent, nextLevel, scoreRecall, splitIntoLines } from './recall.ts';
+import { combinedPercent, firstLetters, gradeFromPercent, needsMeaningCheck, nextLevel, scoreRecall, splitIntoLines } from './recall.ts';
 
 const VERSE = 'الحمد لله رب العالمين';
 
@@ -72,12 +72,45 @@ test('grade from percent', () => {
 });
 
 test('first letters hint', () => {
-  assert.equal(firstLetters('الحمد لله'), 'ا… ل…');
+  assert.equal(firstLetters('الحمد لله رب'), 'الح… ل… ر…');
+  assert.equal(firstLetters('الكلام هو اللفظ بالوضع'), 'الك… ه… الل… بالو…');
   assert.equal(firstLetters('"Hello" world'), '"H… w…');
 });
 
-test('splitIntoLines breaks at punctuation and caps line length', () => {
-  const lines = splitIntoLines('قال: العلم نور، والجهل ظلام. ' + 'كلمة '.repeat(30));
+test('splitIntoLines keeps each sentence on its own line and caps line length', () => {
+  const lines = splitIntoLines('الكلام هو اللفظ المركب المفيد بالوضع. وأقسامه ثلاثة: اسم وفعل وحرف جاء لمعنى. ' + 'كلمة '.repeat(30));
+  assert.equal(lines[0], 'الكلام هو اللفظ المركب المفيد بالوضع.');
+  assert.equal(lines[1], 'وأقسامه ثلاثة: اسم وفعل وحرف جاء لمعنى.');
   assert.ok(lines.every((l) => l.split(' ').length <= 12));
-  assert.equal(lines[0], 'قال: العلم نور، والجهل ظلام.');
+});
+
+test('splitIntoLines breaks a long sentence at its commas', () => {
+  const long = 'العلم نور يهدي صاحبه في ظلمات الجهل والحيرة، والعمل به ثمرته التي يجنيها في الدنيا والآخرة معا';
+  const lines = splitIntoLines(long);
+  assert.equal(lines.length, 2);
+  assert.ok(lines[0].endsWith('والحيرة،'));
+});
+
+test('splitIntoLines joins a one-word sentence to the next', () => {
+  assert.deepEqual(splitIntoLines('نعم. هذا هو الجواب الصحيح.'), ['نعم. هذا هو الجواب الصحيح.']);
+});
+
+test('pass bar is adjustable per subject', () => {
+  assert.deepEqual(nextLevel('copy', 82, 80), { level: 'hint', learnt: false });
+  assert.deepEqual(nextLevel('copy', 82, 90), { level: 'copy', learnt: false });
+  assert.equal(gradeFromPercent(82, 80), 'good');
+});
+
+test('meaning check only in meaning mode and only in the gray zone', () => {
+  assert.equal(needsMeaningCheck('verbatim', 60), false);
+  assert.equal(needsMeaningCheck('meaning', 30), false);
+  assert.equal(needsMeaningCheck('meaning', 60), true);
+  assert.equal(needsMeaningCheck('meaning', 80), false);
+});
+
+test('combined score: Claude can lift a gray-zone answer but not sink the words already right', () => {
+  assert.equal(combinedPercent(60, null, 80), 60);
+  assert.equal(combinedPercent(60, { correct: true, percent: 70 }, 80), 80);
+  assert.equal(combinedPercent(60, { correct: false, percent: 30 }, 80), 60);
+  assert.equal(combinedPercent(60, { correct: false, percent: 95 }, 80), 79);
 });

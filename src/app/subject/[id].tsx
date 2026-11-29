@@ -7,6 +7,7 @@ import { useCallback, useState } from 'react';
 import { Modal, Platform, View } from 'react-native';
 
 import { GAME_ICONS, GamePicker } from '@/components/game-picker';
+import { RecallModePicker } from '@/components/recall-mode-picker';
 import { useRewards } from '@/components/rewards';
 import {
   Button,
@@ -38,7 +39,11 @@ import {
   type GameType,
   type Page,
   type Subject,
+  getRecallPrefs,
+  setRecallPrefs,
+  type RecallPrefs,
 } from '@/lib/db';
+import { getWriteStrings } from '@/lib/write-strings';
 import { relativeDay } from '@/lib/i18n';
 import { setPendingImages } from '@/lib/import-queue';
 import { deleteFiles, persistFile } from '@/lib/media';
@@ -49,7 +54,7 @@ export default function SubjectScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const subjectId = Number(id);
   const db = useSQLiteContext();
-  const { s } = useApp();
+  const { s, settings } = useApp();
   const { toast } = useRewards();
   const c = useTheme();
   const [subject, setSubject] = useState<Subject | null>(null);
@@ -59,9 +64,12 @@ export default function SubjectScreen() {
   const [range, setRange] = useState({ from: '1', to: '10' });
   const [renaming, setRenaming] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
+  const [recall, setRecall] = useState<RecallPrefs | null>(null);
+  const w = getWriteStrings(settings.language, settings.gender);
 
   const load = useCallback(async () => {
-    const [sub, list] = await Promise.all([getSubject(db, subjectId), listPages(db, subjectId)]);
+    const [sub, list, prefs] = await Promise.all([getSubject(db, subjectId), listPages(db, subjectId), getRecallPrefs(db, subjectId)]);
+    setRecall(prefs);
     setSubject(sub);
     setPages(list);
   }, [db, subjectId]);
@@ -209,6 +217,13 @@ export default function SubjectScreen() {
         </Row>
         <Button
           variant="light"
+          icon="create-outline"
+          title={w.session}
+          disabled={!pages.some((p) => p.text.trim())}
+          onPress={() => router.push(`/write?subject=${subjectId}`)}
+        />
+        <Button
+          variant="light"
           icon="game-controller-outline"
           title={`${s.play} · ${s.games[game]}`}
           disabled={!playable}
@@ -249,6 +264,19 @@ export default function SubjectScreen() {
           </Txt>
         )}
       </Section>
+
+      {recall ? (
+        <Section title={w.modeTitle}>
+          <RecallModePicker
+            mode={recall.mode}
+            pass={recall.pass}
+            onChange={(next) => {
+              setRecall(next);
+              setRecallPrefs(db, subjectId, next);
+            }}
+          />
+        </Section>
+      ) : null}
 
       <Section title={s.partsCount(pages.length)}>
         {pages.length === 0 ? <Empty icon="leaf-outline" text={s.noPages} /> : null}

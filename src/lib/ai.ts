@@ -25,14 +25,14 @@ export function aiAvailable(): boolean {
   return ENDPOINT !== '';
 }
 
-async function call<T>(mode: 'split' | 'notes', text: string, accessCode: string): Promise<T> {
+async function call<T>(mode: 'split' | 'notes' | 'judge', text: string, accessCode: string, extra: Record<string, string> = {}): Promise<T> {
   if (!accessCode.trim()) throw new AiError('no_code');
   let res: Response;
   try {
     res = await fetch(ENDPOINT, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-muthakara-code': accessCode.trim() },
-      body: JSON.stringify({ mode, text }),
+      body: JSON.stringify({ mode, text, ...extra }),
     });
   } catch {
     throw new AiError('network');
@@ -55,4 +55,14 @@ export async function aiSplit(text: string, accessCode: string): Promise<AiPart[
 /** Key words and a self-test question for one passage. */
 export function aiNotes(text: string, accessCode: string): Promise<{ keywords: string; question: string }> {
   return call('notes', text, accessCode);
+}
+
+export type MeaningVerdict = { correct: boolean; percent: number; note: string };
+
+/**
+ * Asks Claude whether a line recalled in the student's own words keeps the original's meaning.
+ * Only used in 'meaning' mode when the on-device score is unclear; never for word-for-word texts.
+ */
+export function aiJudgeMeaning(original: string, answer: string, accessCode: string): Promise<MeaningVerdict> {
+  return call('judge', original, accessCode, { answer });
 }
