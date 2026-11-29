@@ -40,8 +40,8 @@ export function daysBetween(from: string, to: string): number {
 }
 
 /** Schedule for a page that was just studied for the first time. */
-export function afterStudy(today: string): Schedule {
-  return { stage: 0, due: addDays(today, INTERVALS[0]) };
+export function afterStudy(today: string, exam?: string | null): Schedule {
+  return { stage: 0, due: capForExam(addDays(today, INTERVALS[0]), today, exam) };
 }
 
 /** Parts the teacher stressed never wait longer than this between reviews. */
@@ -49,19 +49,58 @@ export const IMPORTANT_MAX_GAP = 7;
 
 /**
  * Schedule for a page after a review with the given self-grade.
- * `exam` (YYYY-MM-DD) is the subject's exam day, if one is coming: the page then
- * comes back at least twice before it (at most half the days left), so nothing
- * is left waiting until after the exam.
+ * `exam` (YYYY-MM-DD) is the subject's exam day, if one is coming: gaps then shrink
+ * as it gets closer (see examGap). `reviewsToday` counts this review too.
  */
-export function afterReview(stage: number, grade: Grade, today: string, important = false, exam?: string | null): Schedule {
+export function afterReview(
+  stage: number,
+  grade: Grade,
+  today: string,
+  important = false,
+  exam?: string | null,
+  reviewsToday = 1,
+): Schedule {
   const s = plainReview(stage, grade, today);
-  let cap: string | null = important ? addDays(today, IMPORTANT_MAX_GAP) : null;
-  const left = exam ? daysBetween(today, exam) : 0;
-  if (left > 0) {
-    const examCap = addDays(today, Math.max(1, Math.floor(left / 2)));
-    if (!cap || examCap < cap) cap = examCap;
+  let due = s.due;
+  if (important) {
+    const cap = addDays(today, IMPORTANT_MAX_GAP);
+    if (cap < due) due = cap;
   }
-  return cap && s.due > cap ? { stage: s.stage, due: cap } : s;
+  due = capForExam(due, today, exam, reviewsToday);
+  return { stage: s.stage, due };
+}
+
+// ---------- exams ----------
+
+/**
+ * Share of the days left used as the gap between reviews. Cepeda et al. (2008)
+ * found the best gap is about 10–20% of how long you need to remember; with an
+ * exam that is the days left, so the gap shrinks as the exam gets closer:
+ * a week out ≈ every day, two weeks ≈ every 2–3 days, three days ≈ twice a day.
+ */
+export const EXAM_GAP_RATIO = 0.15;
+
+/**
+ * Longest gap in days before the next review, given the days left until the exam.
+ * 0 means "again later today". null means no cap (no exam, or it is today or past).
+ */
+export function examGap(daysLeft: number): number | null {
+  if (!Number.isFinite(daysLeft) || daysLeft <= 0) return null;
+  const gap = Math.round(daysLeft * EXAM_GAP_RATIO);
+  // Always one last look the day before the exam.
+  return Math.min(gap, daysLeft - 1);
+}
+
+/**
+ * Caps a due date for an upcoming exam; never moves a review later.
+ * A gap of 0 allows a second pass today; after that (`reviewsToday` ≥ 2) it moves to tomorrow.
+ */
+export function capForExam(due: string, today: string, exam: string | null | undefined, reviewsToday = 1): string {
+  if (!exam) return due;
+  const gap = examGap(daysBetween(today, exam));
+  if (gap === null) return due;
+  const cap = addDays(today, gap === 0 && reviewsToday >= 2 ? 1 : gap);
+  return cap < due ? cap : due;
 }
 
 /** Days until the exam (0 = today), or null when there is none or it has passed. */

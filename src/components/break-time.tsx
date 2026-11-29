@@ -1,19 +1,27 @@
 /**
- * Breaks during a long study session (the exam cram): after 25 minutes of
- * study a 5-minute break comes up. Studying in short blocks with rests keeps
- * the mind fresh; the break can still be skipped.
+ * Study timer with breaks: after a block of focused study (30 minutes by default)
+ * a break comes up (10 minutes by default). Both lengths are in Settings.
+ *
+ * The break screen suggests a quiet rest away from the phone: Dewar et al. (2012)
+ * found that a few minutes of quiet, wakeful rest right after learning, with nothing
+ * new coming in, helps the memory settle. When the break ends a sound plays, and on
+ * the phone app a notification arrives in case the phone was put away.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { View } from 'react-native';
 import Animated, { ZoomIn } from 'react-native-reanimated';
 
-import { Button, GradientCard, Icon, Screen, Txt, haptic } from '@/components/ui';
+import { Button, Card, GradientCard, Icon, Screen, Txt, haptic } from '@/components/ui';
+import { Spacing } from '@/constants/theme';
 import { useApp } from '@/lib/app-context';
+import { cancelNotification, scheduleBreakEnd } from '@/lib/reminders';
 import { playSound } from '@/lib/sound';
 
-export const STUDY_BLOCK_MS = 25 * 60_000;
-export const BREAK_MS = 5 * 60_000;
-
-export function useBreaks(enabled: boolean) {
+/** Breaks for a study screen, using the lengths from Settings. `force` turns them on even if switched off (exam cram). */
+export function useBreaks(force = false) {
+  const { settings } = useApp();
+  const enabled = force || settings.breaksEnabled;
+  const focusMs = Math.max(5, settings.focusMinutes) * 60_000;
   const [start, setStart] = useState(() => Date.now());
   const [now, setNow] = useState(() => Date.now());
   const [onBreak, setOnBreak] = useState(false);
@@ -26,8 +34,8 @@ export function useBreaks(enabled: boolean) {
 
   /** Call after each answer: starts the break once the study block is over (never mid-question). */
   const check = useCallback(() => {
-    if (enabled && Date.now() - start >= STUDY_BLOCK_MS) setOnBreak(true);
-  }, [enabled, start]);
+    if (enabled && Date.now() - start >= focusMs) setOnBreak(true);
+  }, [enabled, start, focusMs]);
 
   const resume = useCallback(() => {
     const t = Date.now();
@@ -36,15 +44,31 @@ export function useBreaks(enabled: boolean) {
     setOnBreak(false);
   }, []);
 
-  const minutesLeft = () => Math.max(1, Math.ceil((STUDY_BLOCK_MS - (now - start)) / 60_000));
+  const minutesLeft = () => Math.max(1, Math.ceil((focusMs - (now - start)) / 60_000));
 
-  return { onBreak, check, resume, minutesLeft };
+  return { enabled, onBreak, check, resume, minutesLeft };
 }
 
 export function BreakScreen({ onDone }: { onDone: () => void }) {
-  const { s } = useApp();
-  const [end] = useState(() => Date.now() + BREAK_MS);
-  const [left, setLeft] = useState(BREAK_MS);
+  const { s, settings } = useApp();
+  const breakMs = Math.max(1, settings.breakMinutes) * 60_000;
+  const [end] = useState(() => Date.now() + breakMs);
+  const [left, setLeft] = useState(breakMs);
+  const notification = useRef<string | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    scheduleBreakEnd(Math.round(breakMs / 1000), s.breakOver, s.breakNotifyBody)
+      .then((id) => {
+        if (alive) notification.current = id;
+        else cancelNotification(id);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+      cancelNotification(notification.current).catch(() => {});
+    };
+  }, [breakMs, s.breakOver, s.breakNotifyBody]);
 
   useEffect(() => {
     const t = setInterval(() => {
@@ -74,7 +98,7 @@ export function BreakScreen({ onDone }: { onDone: () => void }) {
           {!over ? (
             <>
               <Txt color="#ffffffdd" center>
-                {s.breakBody}
+                {s.breakBody(settings.focusMinutes, settings.breakMinutes)}
               </Txt>
               <Txt color="#fff" center style={{ fontSize: 44, lineHeight: 56, direction: 'ltr' }}>
                 {clock}
@@ -83,6 +107,16 @@ export function BreakScreen({ onDone }: { onDone: () => void }) {
           ) : null}
         </GradientCard>
       </Animated.View>
+      {!over ? (
+        <Card>
+          <View style={{ gap: Spacing.one }}>
+            <Txt bold>{s.quietRestTitle}</Txt>
+            <Txt variant="caption" muted>
+              {s.quietRestBody}
+            </Txt>
+          </View>
+        </Card>
+      ) : null}
       {over ? (
         <Button icon="play" title={s.breakResume} onPress={onDone} />
       ) : (

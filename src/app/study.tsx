@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, SlideInRight, ZoomIn } from 'react-native-reanimated';
 
+import { BreakScreen, useBreaks } from '@/components/break-time';
 import { GoalClock, useStudyClock } from '@/components/goal-clock';
 import { PageView } from '@/components/page-view';
 import { Quiz, type QuizOutcome } from '@/components/quiz';
@@ -48,6 +49,7 @@ export default function Study() {
 
   const [queue, setQueue] = useState<PageWithSubject[] | null>(null);
   const [index, setIndex] = useState(0);
+  const breaks = useBreaks();
   const [studied, setStudied] = useState(0);
   const [stopped, setStopped] = useState(false);
   const seconds = useStudyClock(db);
@@ -84,9 +86,11 @@ export default function Study() {
     setStudied((n) => n + 1);
     if (queue && index + 1 >= queue.length) playSound('complete');
     setIndex((i) => i + 1);
+    breaks.check();
   };
 
   if (!queue) return <Screen title={s.studySession}>{null}</Screen>;
+  if (breaks.onBreak && page) return <BreakScreen onDone={breaks.resume} />;
 
   // Session finished, stopped, or nothing to do.
   if (!page) {

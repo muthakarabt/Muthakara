@@ -57,3 +57,25 @@ export async function cancelReminders(): Promise<void> {
   if (Platform.OS === 'web') return;
   await Notifications.cancelAllScheduledNotificationsAsync();
 }
+
+/**
+ * One notification when a break ends, so the phone can be put away during the break.
+ * Returns its id (to cancel it if the break is skipped), or null on the web / without permission.
+ */
+export async function scheduleBreakEnd(seconds: number, title: string, body: string): Promise<string | null> {
+  if (Platform.OS === 'web' || seconds <= 0) return null;
+  const { granted } = await Notifications.getPermissionsAsync();
+  if (!granted) return null;
+  if (Platform.OS === 'android') {
+    await Notifications.setNotificationChannelAsync(CHANNEL_ID, { name: 'Daily reminder', importance: AndroidImportance.DEFAULT });
+  }
+  return Notifications.scheduleNotificationAsync({
+    content: { title, body },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds, channelId: CHANNEL_ID },
+  });
+}
+
+export async function cancelNotification(id: string | null): Promise<void> {
+  if (!id || Platform.OS === 'web') return;
+  await Notifications.cancelScheduledNotificationAsync(id);
+}

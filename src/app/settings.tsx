@@ -81,6 +81,40 @@ export default function Settings() {
         />
       </Section>
 
+      <Section title={s.timerTitle}>
+        <Card>
+          {row(
+            s.timerEnabled,
+            <Switch value={settings.breaksEnabled} onValueChange={(v) => updateSettings({ breaksEnabled: v })} />,
+          )}
+          {settings.breaksEnabled ? (
+            <>
+              {row(
+                s.focusLength,
+                <Stepper
+                  value={settings.focusMinutes}
+                  min={10}
+                  max={90}
+                  step={5}
+                  format={(v) => s.minutesShort(v)}
+                  onChange={(v) => updateSettings({ focusMinutes: v })}
+                />,
+              )}
+              {row(
+                s.breakLength,
+                <Stepper
+                  value={settings.breakMinutes}
+                  min={3}
+                  max={30}
+                  format={(v) => s.minutesShort(v)}
+                  onChange={(v) => updateSettings({ breakMinutes: v })}
+                />,
+              )}
+            </>
+          ) : null}
+        </Card>
+      </Section>
+
       <Section title={s.studySession}>
         <Card>
           {row(

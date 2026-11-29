@@ -81,6 +81,10 @@ export type Settings = {
   aiModel: ClaudeModel;
   /** Access code for the Claude helper (checked by the Netlify Function; not the API key). */
   aiCode: string;
+  /** Study timer: a break after this many minutes of studying. */
+  breaksEnabled: boolean;
+  focusMinutes: number;
+  breakMinutes: number;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -102,6 +106,9 @@ export const DEFAULT_SETTINGS: Settings = {
   aiKey: '',
   aiModel: 'claude-opus-5-5',
   aiCode: '',
+  breaksEnabled: true,
+  focusMinutes: 30,
+  breakMinutes: 10,
 };
 
 const SCHEMA_VERSION = 4;
@@ -483,13 +490,18 @@ export async function duePages(db: SQLiteDatabase, today = todayStr(), subjectId
 }
 
 export async function markStudied(db: SQLiteDatabase, id: number, today = todayStr()): Promise<void> {
-  const s = afterStudy(today);
+  const sub = await db.getFirstAsync<{ exam_date: string }>(
+    'SELECT s.exam_date FROM pages p JOIN subjects s ON s.id = p.subject_id WHERE p.id = ?',
+    id,
+  );
+  const s = afterStudy(today, sub?.exam_date);
   await db.runAsync('UPDATE pages SET studied_on = ?, stage = ?, due = ? WHERE id = ?', today, s.stage, s.due, id);
 }
 
 export async function recordReview(db: SQLiteDatabase, page: Page, grade: Grade, today = todayStr()): Promise<void> {
   const sub = await db.getFirstAsync<{ exam_date: string }>('SELECT exam_date FROM subjects WHERE id = ?', page.subject_id);
-  const s = afterReview(page.stage, grade, today, page.important === 1, sub?.exam_date);
+  const reviewsToday = page.last_reviewed === today ? 2 : 1;
+  const s = afterReview(page.stage, grade, today, page.important === 1, sub?.exam_date, reviewsToday);
   await db.runAsync(
     `UPDATE pages SET stage = ?, due = ?, last_reviewed = ?, reviews = reviews + 1,
        lapses = lapses + ?, studied_on = COALESCE(studied_on, ?) WHERE id = ?`,

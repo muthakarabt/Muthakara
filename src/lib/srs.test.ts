@@ -51,12 +51,13 @@ test('parts the teacher stressed come back within a week', () => {
 });
 
 test('an exam coming up brings parts back before it', () => {
-  // stage 4 would normally wait 60 days; with the exam in 10 days, at most 5
-  assert.deepEqual(afterReview(4, 'good', '2026-11-22', false, '2026-12-02'), { stage: 5, due: '2026-11-27' });
-  // the exam tomorrow: back tomorrow
-  assert.deepEqual(afterReview(2, 'good', '2026-11-22', false, '2026-11-23'), { stage: 3, due: '2026-11-23' });
-  // important and exam: the closer cap wins
-  assert.deepEqual(afterReview(4, 'good', '2026-11-22', true, '2026-12-30'), { stage: 5, due: '2026-11-29' });
+  // stage 4 would normally wait 60 days; with the exam in 10 days, about 15% of that: 2
+  assert.deepEqual(afterReview(4, 'good', '2026-11-22', false, '2026-12-02'), { stage: 5, due: '2026-11-24' });
+  // the exam tomorrow: once more today, then tomorrow
+  assert.deepEqual(afterReview(2, 'good', '2026-11-22', false, '2026-11-23'), { stage: 3, due: '2026-11-22' });
+  assert.deepEqual(afterReview(2, 'good', '2026-11-22', false, '2026-11-23', 2), { stage: 3, due: '2026-11-23' });
+  // important and exam: the closer cap wins (exam in 38 days → 6, important → 7)
+  assert.deepEqual(afterReview(4, 'good', '2026-11-22', true, '2026-12-30'), { stage: 5, due: '2026-11-28' });
   // a past exam changes nothing
   assert.deepEqual(afterReview(0, 'good', '2026-11-22', false, '2026-11-01'), { stage: 1, due: '2026-11-25' });
 });
