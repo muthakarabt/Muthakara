@@ -3,6 +3,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import type { ClaudeModel } from '@/lib/claude';
 import { DEFAULT_PASS, type RecallMode } from '@/lib/recall';
 import { addDays, afterReview, afterStudy, todayStr, type Grade } from '@/lib/srs';
+import { migrateSync } from '@/lib/sync';
 
 export const DATABASE_NAME = 'muthakara.db';
 
@@ -138,8 +139,12 @@ export async function migrate(db: SQLiteDatabase): Promise<void> {
       final_percent INTEGER NOT NULL
     );
   `);
-  if (version >= SCHEMA_VERSION) return;
+  if (version < SCHEMA_VERSION) await migrateVersions(db, version);
+  // Cloud sync columns and triggers; added outside the version ladder like the recall tables.
+  await migrateSync(db);
+}
 
+async function migrateVersions(db: SQLiteDatabase, version: number): Promise<void> {
   if (version < 1) {
     await db.execAsync(`
       CREATE TABLE IF NOT EXISTS subjects (
@@ -538,14 +543,21 @@ export async function addStudySeconds(db: SQLiteDatabase, seconds: number, today
 }
 
 export async function studySecondsToday(db: SQLiteDatabase, today = todayStr()): Promise<number> {
-  const row = await db.getFirstAsync<{ seconds: number }>('SELECT seconds FROM study_log WHERE day = ?', today);
+  // study_remote holds the time studied on the person's other devices.
+  const row = await db.getFirstAsync<{ seconds: number }>(
+    `SELECT (SELECT COALESCE(SUM(seconds), 0) FROM study_log WHERE day = ?)
+          + (SELECT COALESCE(SUM(seconds), 0) FROM study_remote WHERE day = ?) AS seconds`,
+    today,
+    today,
+  );
   return row?.seconds ?? 0;
 }
 
 /** Consecutive days (ending today or yesterday) with any study time. */
 export async function streak(db: SQLiteDatabase, today = todayStr()): Promise<number> {
   const rows = await db.getAllAsync<{ day: string }>(
-    'SELECT day FROM study_log WHERE seconds > 0 AND day <= ? ORDER BY day DESC LIMIT 400',
+    `SELECT day FROM (SELECT day, seconds FROM study_log UNION ALL SELECT day, seconds FROM study_remote)
+     WHERE seconds > 0 AND day <= ? GROUP BY day ORDER BY day DESC LIMIT 400`,
     today,
   );
   const days = new Set(rows.map((r) => r.day));

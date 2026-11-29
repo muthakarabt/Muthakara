@@ -74,3 +74,16 @@ function is served next to the app.
 | `src/lib/speech.ts` | Reading passages aloud |
 | `scripts/copy-ocr-assets.js` | Copies the OCR engine into `public/ocr` after `npm install` |
 | `scripts/make-sounds.py` | Generates the sound effects in `assets/sounds/` |
+
+## Accounts and cloud backup (optional)
+
+Sign-in (Google, or an email code) and sync between devices run on a free Supabase project.
+Until it is set up the app works exactly as before, with everything on the device.
+
+1. Create a Supabase project and run `supabase/schema.sql` in its SQL Editor.
+2. Set `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_KEY` (the publishable key) in Netlify's environment variables, then redeploy.
+3. In Supabase → Authentication → URL Configuration, add the site URL and `muthakara://account` as redirect URLs.
+4. For Google: add a Google OAuth client in Supabase → Authentication → Sign In / Providers.
+5. For email codes: put `{{ .Token }}` in the Magic Link email template, and add your own SMTP sender (Supabase's built-in one only mails the project's team).
+
+The device database stays the main copy (`src/lib/sync.ts`): triggers stamp every change, and a sync pushes local changes, pulls the rest, and keeps the newest version of each row.

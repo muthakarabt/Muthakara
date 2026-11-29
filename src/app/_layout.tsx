@@ -14,6 +14,7 @@ import { ActivityIndicator, View, useColorScheme } from 'react-native';
 import { RewardsProvider } from '@/components/rewards';
 import { Backdrop } from '@/components/ui';
 import { Colors } from '@/constants/theme';
+import { AccountProvider } from '@/lib/account';
 import { AppProvider, useApp } from '@/lib/app-context';
 import { DATABASE_NAME, migrate } from '@/lib/db';
 import { useSingleTab } from '@/lib/single-tab';
@@ -68,10 +69,12 @@ export default function RootLayout() {
       <StatusBar style="auto" />
       <SQLiteProvider databaseName={DATABASE_NAME} onInit={migrate}>
         <AppProvider>
-          <RewardsProvider>
-            {/* If the font fails to load we still open the app with the system font. */}
-            <AppStack fontsReady={loaded || !!error} />
-          </RewardsProvider>
+          <AccountProvider>
+            <RewardsProvider>
+              {/* If the font fails to load we still open the app with the system font. */}
+              <AppStack fontsReady={loaded || !!error} />
+            </RewardsProvider>
+          </AccountProvider>
         </AppProvider>
       </SQLiteProvider>
     </ThemeProvider>
