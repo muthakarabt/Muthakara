@@ -1,6 +1,6 @@
 # Deploys the web version of the app to Netlify (free plan).
 [build]
-  command = "npx expo export --platform web"
+  command = "npx expo export --platform web && node scripts/fix-web-assets.js dist"
   publish = "dist"
 
 [build.environment]
