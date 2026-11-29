@@ -1,16 +1,31 @@
-import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform } from 'react-native';
+import { router } from "expo-router";
+import { useEffect, useState } from "react";
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+} from "react-native";
 
-import { Button, Card, IconBadge, Input, Row, Screen, Txt, confirmAction, notify } from '@/components/ui';
-import { useAccount } from '@/lib/account';
-import { useApp } from '@/lib/app-context';
+import {
+  Button,
+  Card,
+  IconBadge,
+  Input,
+  Row,
+  Screen,
+  Txt,
+  confirmAction,
+  notify,
+} from "@/components/ui";
+import { useAccount } from "@/lib/account";
+import { useApp } from "@/lib/app-context";
+import { emailSignIn } from "@/lib/supabase";
 
 export default function AccountScreen() {
   const { s, settings } = useApp();
   const account = useAccount();
-  const [email, setEmail] = useState('');
-  const [code, setCode] = useState('');
+  const [email, setEmail] = useState("");
+  const [code, setCode] = useState("");
   const [codeSentTo, setCodeSentTo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -19,8 +34,8 @@ export default function AccountScreen() {
   // (Screens only render once the settings are loaded, so this reads the real value.)
   const [freshDevice] = useState(() => !settings.onboarded);
   useEffect(() => {
-    if (!freshDevice || !account.signedIn || account.status !== 'done') return;
-    router.replace(settings.onboarded ? '/' : '/welcome');
+    if (!freshDevice || !account.signedIn || account.status !== "done") return;
+    router.replace(settings.onboarded ? "/" : "/welcome");
   }, [freshDevice, account.signedIn, account.status, settings.onboarded]);
 
   const run = async (fn: () => Promise<void>, failure: string) => {
@@ -54,29 +69,32 @@ export default function AccountScreen() {
 
   if (account.signedIn) {
     const time = account.lastSync
-      ? new Date(account.lastSync).toLocaleTimeString(settings.language === 'ar' ? 'ar' : 'en', { hour: 'numeric', minute: '2-digit' })
+      ? new Date(account.lastSync).toLocaleTimeString(
+          settings.language === "ar" ? "ar" : "en",
+          { hour: "numeric", minute: "2-digit" },
+        )
       : null;
     return (
       <Screen title={s.accountTitle}>
         <Card>
           <Row>
             <IconBadge icon="cloud-done-outline" tone="primary" />
-            <Txt style={{ flex: 1 }}>{s.signedInAs(account.email ?? '')}</Txt>
+            <Txt style={{ flex: 1 }}>{s.signedInAs(account.email ?? "")}</Txt>
           </Row>
           <Txt variant="caption" muted>
-            {account.status === 'syncing'
+            {account.status === "syncing"
               ? s.syncing
-              : account.status === 'error'
+              : account.status === "error"
                 ? s.syncFailed
                 : time
                   ? s.syncedAt(time)
-                  : ''}
+                  : ""}
           </Txt>
           <Button
             variant="secondary"
             icon="sync-outline"
             title={s.syncNow}
-            loading={account.status === 'syncing'}
+            loading={account.status === "syncing"}
             onPress={() => account.syncNow()}
           />
         </Card>
@@ -91,11 +109,16 @@ export default function AccountScreen() {
           title={s.signOut}
           disabled={busy}
           onPress={async () => {
-            const ok = await confirmAction({ title: s.signOutConfirmTitle, message: s.signOutConfirmBody, ok: s.signOut, cancel: s.cancel });
+            const ok = await confirmAction({
+              title: s.signOutConfirmTitle,
+              message: s.signOutConfirmBody,
+              ok: s.signOut,
+              cancel: s.cancel,
+            });
             if (!ok) return;
             await run(async () => {
               await account.signOut();
-              router.replace('/welcome');
+              router.replace("/welcome");
             }, s.signInFailed);
           }}
         />
@@ -114,7 +137,7 @@ export default function AccountScreen() {
             if (!ok) return;
             await run(async () => {
               await account.deleteAccount();
-              router.replace('/welcome');
+              router.replace("/welcome");
             }, s.deleteAccountFailed);
           }}
         />
@@ -123,7 +146,10 @@ export default function AccountScreen() {
   }
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView
+      style={{ flex: 1 }}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+    >
       <Screen title={s.accountTitle}>
         <Card>
           <Row>
@@ -142,63 +168,69 @@ export default function AccountScreen() {
           onPress={() => run(account.signInWithGoogle, s.signInFailed)}
         />
 
-        <Card>
-          {codeSentTo ? (
-            <>
-              <Txt>{s.codeSent(codeSentTo)}</Txt>
-              <Input
-                label={s.codeLabel}
-                value={code}
-                onChangeText={(v) => setCode(v.replace(/\D/g, '').slice(0, 6))}
-                keyboardType="number-pad"
-                autoComplete="one-time-code"
-                textContentType="oneTimeCode"
-                dir="ltr"
-              />
-              <Button
-                title={s.verifyCode}
-                loading={busy}
-                disabled={code.length < 6}
-                onPress={() => run(() => account.verifyCode(codeSentTo, code), s.codeWrong)}
-              />
-              <Button
-                variant="ghost"
-                small
-                title={s.changeEmail}
-                onPress={() => {
-                  setCodeSentTo(null);
-                  setCode('');
-                }}
-              />
-            </>
-          ) : (
-            <>
-              <Input
-                label={s.emailLabel}
-                value={email}
-                onChangeText={setEmail}
-                keyboardType="email-address"
-                autoCapitalize="none"
-                autoComplete="email"
-                autoCorrect={false}
-                dir="ltr"
-              />
-              <Button
-                variant="secondary"
-                icon="mail-outline"
-                title={s.sendCode}
-                loading={busy}
-                disabled={!/^\S+@\S+\.\S+$/.test(email.trim())}
-                onPress={() =>
-                  run(async () => {
-                    await account.sendCode(email);
-                    setCodeSentTo(email.trim());
-                  }, s.signInFailed)
-                }
-              />
-            </>
-          )}
-        </Card>
+        {emailSignIn ? (
+          <Card>
+            {codeSentTo ? (
+              <>
+                <Txt>{s.codeSent(codeSentTo)}</Txt>
+                <Input
+                  label={s.codeLabel}
+                  value={code}
+                  onChangeText={(v) =>
+                    setCode(v.replace(/\D/g, "").slice(0, 6))
+                  }
+                  keyboardType="number-pad"
+                  autoComplete="one-time-code"
+                  textContentType="oneTimeCode"
+                  dir="ltr"
+                />
+                <Button
+                  title={s.verifyCode}
+                  loading={busy}
+                  disabled={code.length < 6}
+                  onPress={() =>
+                    run(() => account.verifyCode(codeSentTo, code), s.codeWrong)
+                  }
+                />
+                <Button
+                  variant="ghost"
+                  small
+                  title={s.changeEmail}
+                  onPress={() => {
+                    setCodeSentTo(null);
+                    setCode("");
+                  }}
+                />
+              </>
+            ) : (
+              <>
+                <Input
+                  label={s.emailLabel}
+                  value={email}
+                  onChangeText={setEmail}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  autoComplete="email"
+                  autoCorrect={false}
+                  dir="ltr"
+                />
+                <Button
+                  variant="secondary"
+                  icon="mail-outline"
+                  title={s.sendCode}
+                  loading={busy}
+                  disabled={!/^\S+@\S+\.\S+$/.test(email.trim())}
+                  onPress={() =>
+                    run(async () => {
+                      await account.sendCode(email);
+                      setCodeSentTo(email.trim());
+                    }, s.signInFailed)
+                  }
+                />
+              </>
+            )}
+          </Card>
+        ) : null}
 
         <Txt variant="caption" muted center>
           {s.accountPrivacy}

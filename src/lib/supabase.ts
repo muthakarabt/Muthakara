@@ -18,6 +18,12 @@ const SUPABASE_KEY = process.env.EXPO_PUBLIC_SUPABASE_KEY || '';
 
 export const accountsAvailable = !!(SUPABASE_URL && SUPABASE_KEY);
 
+/**
+ * Email codes need our own mail sender in Supabase (its built-in one only mails the
+ * project's team), so the email option stays hidden until EXPO_PUBLIC_EMAIL_SIGN_IN=1.
+ */
+export const emailSignIn = process.env.EXPO_PUBLIC_EMAIL_SIGN_IN === '1';
+
 export const supabase: SupabaseClient | null = accountsAvailable
   ? createClient(SUPABASE_URL, SUPABASE_KEY, {
       auth: {
