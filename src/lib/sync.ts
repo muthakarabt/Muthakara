@@ -71,6 +71,9 @@ async function addColumn(db: SyncDb, table: string, column: string, type: string
   return true;
 }
 
+const PAGE_COLUMNS =
+  'subject_id, kind, label, position, text, keywords, question, qa, important, stage, due, studied_on, last_reviewed, reviews, lapses, media_path';
+
 /** Adds the sync columns, tables and triggers. Safe to run on every start. */
 export async function migrateSync(db: SyncDb): Promise<void> {
   await db.execAsync(`
@@ -100,12 +103,13 @@ export async function migrateSync(db: SyncDb): Promise<void> {
   // Writes that come from the server carry their own updated_at, so these
   // triggers only stamp changes made on this device: a new row still has
   // updated_at = 0, and a local edit leaves updated_at as it was.
-  const stamp = (table: string, withUid: boolean) => `
+  // `watched` limits which columns count as an edit (a page's local file path does not).
+  const stamp = (table: string, withUid: boolean, watched = '') => `
     CREATE TRIGGER IF NOT EXISTS ${table}_sync_insert AFTER INSERT ON ${table} WHEN NEW.updated_at = 0
     BEGIN
       UPDATE ${table} SET ${withUid ? `uid = COALESCE(NEW.uid, ${NEW_UID}), ` : ''}updated_at = ${NOW} WHERE rowid = NEW.rowid;
     END;
-    CREATE TRIGGER IF NOT EXISTS ${table}_sync_update AFTER UPDATE ON ${table} WHEN NEW.updated_at = OLD.updated_at
+    CREATE TRIGGER IF NOT EXISTS ${table}_sync_update AFTER UPDATE ${watched ? `OF ${watched} ` : ''}ON ${table} WHEN NEW.updated_at = OLD.updated_at
     BEGIN
       UPDATE ${table} SET updated_at = ${NOW} WHERE rowid = NEW.rowid;
     END;`;
@@ -118,7 +122,8 @@ export async function migrateSync(db: SyncDb): Promise<void> {
     [
       stamp('subjects', true),
       tombstone('subjects', 'subject'),
-      stamp('pages', true),
+      // Every synced page column; add new ones here too.
+      stamp('pages', true, PAGE_COLUMNS),
       tombstone('pages', 'page'),
       stamp('xp_log', true),
       stamp('recall_subjects', false),
@@ -454,8 +459,8 @@ export async function runSync(db: SyncDb, remote: Remote, user: string, device: 
   for (const p of toDownload) {
     try {
       const uri = await remote.downloadMedia(p.media_path, p.kind);
-      // Moving updated_at keeps the trigger from treating this as a new edit.
-      await db.runAsync('UPDATE pages SET uri = ?, updated_at = updated_at + 1 WHERE id = ?', uri, p.id);
+      // The file path is local to this device, so this is not an edit to send back.
+      await db.runAsync('UPDATE pages SET uri = ? WHERE id = ?', uri, p.id);
     } catch {
       report.mediaErrors++;
     }
