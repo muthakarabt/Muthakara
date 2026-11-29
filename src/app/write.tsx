@@ -8,7 +8,7 @@ import { useRewards } from '@/components/rewards';
 import { Button, Card, Empty, Pill, ProgressBar, Row, Screen, Txt, haptic, notify } from '@/components/ui';
 import { Font, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { AiError, aiAvailable, aiJudgeMeaning, type MeaningVerdict } from '@/lib/ai';
+import { HelperError, aiAvailable, aiJudgeMeaning, type MeaningVerdict } from '@/lib/claude-helper';
 import { useApp, useDirection } from '@/lib/app-context';
 import {
   duePages,
@@ -176,7 +176,7 @@ function ItemSession({
         setAi(verdict);
       } catch (e) {
         setAi('failed');
-        if (e instanceof AiError && e.code !== 'network') console.warn('meaning check failed', e.code);
+        if (e instanceof HelperError && e.code !== 'network') console.warn('meaning check failed', e.code);
       }
     } else {
       setAi(null);

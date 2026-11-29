@@ -1,68 +1,100 @@
-import { Platform } from 'react-native';
-
 /**
- * Talks to Claude through the site's own Netlify Function (netlify/functions/claude.mts),
- * which holds the Anthropic API key. The app never sees the key: it only sends the
- * access code the user typed in settings.
- *
- * On the web the function lives on the same site. A phone build needs the full
- * address in EXPO_PUBLIC_AI_URL (for example https://your-site.netlify.app/.netlify/functions/claude).
+ * Optional smarter questions with Google's Gemini API, using the user's own
+ * free key (from Google AI Studio). Only used when the user adds a key and asks
+ * for it; the text of the chosen parts is then sent to Google.
  */
-const ENDPOINT = process.env.EXPO_PUBLIC_AI_URL || (Platform.OS === 'web' ? '/.netlify/functions/claude' : '');
 
-export type AiPart = { text: string; keywords: string; question: string };
+export type AiQuestion = { question: string; answer: string };
 
-/** Why a request failed, so the screen can say something useful. */
-export type AiErrorCode = 'no_code' | 'code' | 'not_configured' | 'bad_key' | 'too_long' | 'busy' | 'refused' | 'network' | 'failed';
+export const AI_KEY_URL = 'https://aistudio.google.com/apikey';
+
+// Newest first; older names are tried if Google retires or renames one.
+const MODELS = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-2.0-flash'];
+
+export type AiErrorKind = 'key' | 'limit' | 'credit' | 'network' | 'other';
 
 export class AiError extends Error {
-  constructor(public code: AiErrorCode) {
-    super(code);
+  kind: AiErrorKind;
+  constructor(kind: AiErrorKind) {
+    super(kind);
+    this.kind = kind;
   }
 }
 
-export function aiAvailable(): boolean {
-  return ENDPOINT !== '';
+function prompt(text: string, count: number, lang: 'ar' | 'en'): string {
+  return lang === 'ar'
+    ? `أنت معلم يساعد طالباً على المذاكرة. من النص التالي اكتب ${count} أسئلة متنوعة (تعريف، سبب، مقارنة، نتيجة، مثال، صح المعلومة) تغطي أهم ما فيه.
+الجواب لكل سؤال قصير وواضح (من كلمة إلى جملتين) ومأخوذ من النص نفسه، باللغة العربية الفصحى البسيطة. لا تكرر نفس الفكرة.
+
+النص:
+${text}`
+    : `You are a teacher helping a student study. From the text below write ${count} varied questions (definition, cause, comparison, result, example, key fact) covering its most important points.
+Each answer is short and clear (a word to two sentences) and taken from the text itself. Do not repeat the same idea.
+
+Text:
+${text}`;
 }
 
-async function call<T>(mode: 'split' | 'notes' | 'judge', text: string, accessCode: string, extra: Record<string, string> = {}): Promise<T> {
-  if (!accessCode.trim()) throw new AiError('no_code');
-  let res: Response;
+async function call(model: string, key: string, body: unknown): Promise<Response> {
+  return fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+    body: JSON.stringify(body),
+  });
+}
+
+/** Reads the model's JSON answer into clean question/answer pairs. */
+export function parseQuestions(raw: string): AiQuestion[] {
+  const start = raw.indexOf('[');
+  const end = raw.lastIndexOf(']');
+  if (start < 0 || end <= start) return [];
   try {
-    res = await fetch(ENDPOINT, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-muthakara-code': accessCode.trim() },
-      body: JSON.stringify({ mode, text, ...extra }),
-    });
+    const list = JSON.parse(raw.slice(start, end + 1)) as unknown[];
+    return list
+      .map((q) => {
+        const o = (q ?? {}) as Record<string, unknown>;
+        return { question: String(o.question ?? '').trim(), answer: String(o.answer ?? '').trim() };
+      })
+      .filter((q) => q.question && q.answer);
   } catch {
-    throw new AiError('network');
+    return [];
   }
-  const data = await res.json().catch(() => null);
-  if (!res.ok) {
-    const known: AiErrorCode[] = ['code', 'not_configured', 'bad_key', 'too_long', 'busy', 'refused'];
-    const code = data?.error;
-    throw new AiError(known.includes(code) ? code : res.status === 404 ? 'not_configured' : 'failed');
+}
+
+export async function generateQuestions(key: string, text: string, lang: 'ar' | 'en', count = 5): Promise<AiQuestion[]> {
+  const body = {
+    contents: [{ role: 'user', parts: [{ text: prompt(text.slice(0, 12000), count, lang) }] }],
+    generationConfig: {
+      temperature: 0.7,
+      responseMimeType: 'application/json',
+      responseSchema: {
+        type: 'ARRAY',
+        items: {
+          type: 'OBJECT',
+          properties: { question: { type: 'STRING' }, answer: { type: 'STRING' } },
+          required: ['question', 'answer'],
+        },
+      },
+    },
+  };
+  for (const model of MODELS) {
+    let res: Response;
+    try {
+      res = await call(model, key.trim(), body);
+    } catch {
+      throw new AiError('network');
+    }
+    if (res.ok) {
+      const data = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
+      const raw = data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? '';
+      return parseQuestions(raw);
+    }
+    if (res.status === 400 || res.status === 401 || res.status === 403) {
+      const err = await res.text();
+      if (/API_KEY|api key|permission/i.test(err)) throw new AiError('key');
+    }
+    if (res.status === 429) throw new AiError('limit');
+    // 404: this model name is not available any more; try the next one.
   }
-  return data as T;
-}
-
-/** Fixes OCR slips and splits a passage into parts, each with key words and a question. */
-export async function aiSplit(text: string, accessCode: string): Promise<AiPart[]> {
-  const { parts } = await call<{ parts: AiPart[] }>('split', text, accessCode);
-  return parts;
-}
-
-/** Key words and a self-test question for one passage. */
-export function aiNotes(text: string, accessCode: string): Promise<{ keywords: string; question: string }> {
-  return call('notes', text, accessCode);
-}
-
-export type MeaningVerdict = { correct: boolean; percent: number; note: string };
-
-/**
- * Asks Claude whether a line recalled in the student's own words keeps the original's meaning.
- * Only used in 'meaning' mode when the on-device score is unclear; never for word-for-word texts.
- */
-export function aiJudgeMeaning(original: string, answer: string, accessCode: string): Promise<MeaningVerdict> {
-  return call('judge', original, accessCode, { answer });
+  throw new AiError('other');
 }
