@@ -43,7 +43,7 @@ import {
 import { relativeDay } from '@/lib/i18n';
 import { setPendingFile, setPendingImages } from '@/lib/import-queue';
 import { deleteFiles } from '@/lib/media';
-import { addDays, daysToExam, todayStr } from '@/lib/srs';
+import { addDays, daysToExam, examGap, todayStr } from '@/lib/srs';
 import { detectLanguage } from '@/lib/text';
 
 export default function SubjectScreen() {
@@ -357,6 +357,14 @@ function ExamCard({
           onChange={(v) => onChange(addDays(today, v))}
         />
       </Row>
+      {examGap(left) !== null ? (
+        <View style={{ gap: 2 }}>
+          <Txt bold>{s.examRhythm(examGap(left) ?? 0)}</Txt>
+          <Txt variant="caption" muted>
+            {s.examRhythmHint}
+          </Txt>
+        </View>
+      ) : null}
       <Button variant="accent" icon="flash" title={s.examCram} disabled={!hasPages} onPress={onCram} />
       <Txt variant="caption" muted>
         {s.examCramHint}

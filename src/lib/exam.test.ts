@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { capForExam, examGap, examRhythm } from './exam.ts';
+import { afterStudy, capForExam, examGap } from './srs.ts';
 
 test('gap is about 15% of the days left', () => {
   assert.equal(examGap(7), 1); // a week out: every day
@@ -13,7 +13,6 @@ test('gap is about 15% of the days left', () => {
 test('three days or less: twice a day', () => {
   assert.equal(examGap(3), 0);
   assert.equal(examGap(2), 0);
-  assert.equal(examRhythm(3), 'twice_daily');
 });
 
 test('the day before the exam is always a review day', () => {
@@ -38,4 +37,9 @@ test('caps the normal ladder but never pushes a review later', () => {
 test('twice a day: second pass today, then tomorrow', () => {
   assert.equal(capForExam('2026-12-03', '2026-12-01', '2026-12-04', 1), '2026-12-01');
   assert.equal(capForExam('2026-12-03', '2026-12-01', '2026-12-04', 2), '2026-12-02');
+});
+
+test('a part studied close to the exam comes back sooner', () => {
+  assert.equal(afterStudy('2026-12-01', '2026-12-04').due, '2026-12-01');
+  assert.equal(afterStudy('2026-12-01', null).due > '2026-12-01', true);
 });

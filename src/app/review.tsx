@@ -124,7 +124,7 @@ export default function Review() {
   return (
     <Screen title={`${title} · ${s.of(index + 1, queue.length)}`}>
       <ProgressBar value={index / queue.length} color={c.accent} />
-      {cram ? (
+      {breaks.enabled ? (
         <Txt variant="caption" muted center>
           {s.nextBreak(breaks.minutesLeft())}
         </Txt>
@@ -175,7 +175,11 @@ function FlipReview({ page, onGrade }: { page: PageWithSubject; onGrade: (g: Gra
   const [revealed, setRevealed] = useState(false);
   const today = todayStr();
   const preview = (g: Grade) =>
-    relativeDay(afterReview(page.stage, g, today, page.important === 1, page.subject_exam).due, today, s);
+    relativeDay(
+      afterReview(page.stage, g, today, page.important === 1, page.subject_exam, page.last_reviewed === today ? 2 : 1).due,
+      today,
+      s,
+    );
   const hasQuestion = page.question.trim().length > 0;
 
   const choose = (g: Grade) => {
