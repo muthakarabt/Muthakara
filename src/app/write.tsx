@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { KeyboardAvoidingView, Platform, Text, TextInput, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
+import { BreakScreen, useBreaks } from '@/components/break-time';
 import { useRewards } from '@/components/rewards';
 import { Button, Card, Empty, Pill, ProgressBar, Row, Screen, Txt, haptic, notify } from '@/components/ui';
 import { Font, Radius, Spacing } from '@/constants/theme';
@@ -141,6 +142,7 @@ function ItemSession({
   const [scores, setScores] = useState<number[]>([]);
   const [outcome, setOutcome] = useState<{ text: string; percent?: number } | null>(null);
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const breaks = useBreaks();
 
   useEffect(() => {
     getRecallPrefs(db, page.subject_id).then(setPrefs);
@@ -195,6 +197,7 @@ function ItemSession({
   };
 
   const nextLine = () => {
+    breaks.check();
     setInput('');
     setResult(null);
     setAi(null);
@@ -256,6 +259,7 @@ function ItemSession({
   };
 
   if (!prefs) return <Screen title={w.title}>{null}</Screen>;
+  if (breaks.onBreak) return <BreakScreen onDone={breaks.resume} />;
 
   const levelIndex = level === 'copy' ? 0 : level === 'hint' ? 1 : 2;
   const progress = (li + (review ? 0 : levelIndex / 3)) / lines.length;
