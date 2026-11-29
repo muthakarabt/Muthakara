@@ -78,6 +78,8 @@ export type Settings = {
   aiKey: string;
   /** Which Claude model reads photos and writes questions when the key is an Anthropic one. */
   aiModel: ClaudeModel;
+  /** Access code for the Claude helper (checked by the Netlify Function; not the API key). */
+  aiCode: string;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -98,6 +100,7 @@ export const DEFAULT_SETTINGS: Settings = {
   deviceId: '',
   aiKey: '',
   aiModel: 'claude-opus-5-5',
+  aiCode: '',
 };
 
 const SCHEMA_VERSION = 4;
@@ -265,6 +268,8 @@ export type NewPage = {
   uri: string;
   label: string;
   text?: string;
+  /** Key words written by the Claude helper. */
+  keywords?: string;
   /** For question cards. */
   question?: string;
   qa?: boolean;
@@ -282,13 +287,14 @@ export async function addPages(db: SQLiteDatabase, subjectId: number, pages: New
   await db.withTransactionAsync(async () => {
     for (const p of pages) {
       await db.runAsync(
-        'INSERT INTO pages (subject_id, kind, uri, label, position, text, question, qa, important, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO pages (subject_id, kind, uri, label, position, text, keywords, question, qa, important, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         subjectId,
         p.kind,
         p.uri,
         p.label,
         position++,
         p.text ?? '',
+        p.keywords ?? '',
         p.question ?? '',
         p.qa ? 1 : 0,
         p.important ? 1 : 0,

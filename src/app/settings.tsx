@@ -4,6 +4,7 @@ import { Linking, Platform, Switch, View } from 'react-native';
 import { Button, Card, IconBadge, Input, Row, Screen, Section, Segmented, Stepper, Txt, notify } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { aiAvailable } from '@/lib/claude-helper';
 import { useApp } from '@/lib/app-context';
 import type { Profile } from '@/lib/db';
 import { AI_KEY_URL } from '@/lib/ai';
@@ -19,6 +20,7 @@ export default function Settings() {
   const [name, setName] = useState(settings.name);
   const [aiKey, setAiKey] = useState(settings.aiKey);
   const [showOwnKey, setShowOwnKey] = useState(!!settings.aiKey);
+  const [aiCode, setAiCode] = useState(settings.aiCode);
 
   const toggleReminder = async (enabled: boolean) => {
     if (enabled && Platform.OS !== 'web') {
@@ -184,6 +186,25 @@ export default function Settings() {
           ) : null}
         </Card>
       </Section>
+
+      {aiAvailable() ? (
+        <Section title={s.helperSettingsTitle}>
+          <Card>
+            <Txt variant="caption" muted>
+              {s.aiSettingsHint}
+            </Txt>
+            <Input
+              value={aiCode}
+              onChangeText={setAiCode}
+              onBlur={() => updateSettings({ aiCode: aiCode.trim() })}
+              placeholder={s.aiCodePlaceholder}
+              secureTextEntry
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+          </Card>
+        </Section>
+      ) : null}
 
       <Card>
         {row(
