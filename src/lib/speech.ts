@@ -1,6 +1,7 @@
 import * as Speech from 'expo-speech';
 import { Platform } from 'react-native';
 
+import { cloudVoiceAvailable, playCloud, stopCloud } from '@/lib/cloud-voice';
 import { detectLanguage } from '@/lib/text';
 
 type Voice = Speech.Voice;
@@ -25,8 +26,25 @@ async function loadVoices(): Promise<Voice[]> {
   return [];
 }
 
-/** The best installed voice for the language, or null when the device has none. */
+/** Stands for the natural cloud voice when the device itself has no voice for the language. */
+const cloudOnly = (lang: 'ar' | 'en'): Voice => ({
+  identifier: '',
+  name: 'cloud',
+  language: lang === 'ar' ? 'ar-SA' : 'en-US',
+  quality: Speech.VoiceQuality.Enhanced,
+});
+
+/**
+ * The best installed voice for the language, or null when there is no way to read aloud.
+ * On the web the natural cloud voice is tried first anyway (see readAloud); this voice is the fallback.
+ */
 export async function findVoice(lang: 'ar' | 'en'): Promise<Voice | null> {
+  // Don't wait for the device's voice list (it can take seconds) when the cloud voice will read.
+  if (cloudVoiceAvailable()) return cloudOnly(lang);
+  return deviceVoice(lang);
+}
+
+async function deviceVoice(lang: 'ar' | 'en'): Promise<Voice | null> {
   const all = await loadVoices();
   // Some phone browsers (Chrome and Edge on iPhone) can speak but list no voices at all.
   // Then let the browser pick its own voice for the language instead of giving up.
@@ -61,6 +79,34 @@ export function readAloud(
   opts: { repeats: number; voice?: Voice | null; onRepeat?: (i: number) => void; onDone?: () => void },
 ): () => void {
   const lang = detectLanguage(text);
+  if (cloudVoiceAvailable() && text.trim()) {
+    // The natural voice first; the device voice only if it can't play.
+    let stopDevice = () => {};
+    let stopped = false;
+    const cloud = playCloud(text.trim(), lang, opts);
+    cloud.started
+      .then(async (ok) => {
+        if (ok || stopped) return;
+        const voice = opts.voice?.name === 'cloud' ? await deviceVoice(lang) : opts.voice;
+        if (stopped) return;
+        if (voice) stopDevice = deviceReadAloud(text, lang, { ...opts, voice });
+        else opts.onDone?.();
+      })
+      .catch(() => opts.onDone?.());
+    return () => {
+      stopped = true;
+      cloud.stop();
+      stopDevice();
+    };
+  }
+  return deviceReadAloud(text, lang, opts);
+}
+
+function deviceReadAloud(
+  text: string,
+  lang: 'ar' | 'en',
+  opts: { repeats: number; voice?: Voice | null; onRepeat?: (i: number) => void; onDone?: () => void },
+): () => void {
   const parts = sentences(text);
   let stopped = false;
   let pause: ReturnType<typeof setTimeout> | undefined;
@@ -100,5 +146,6 @@ export function readAloud(
 }
 
 export function stopReading(): void {
+  stopCloud();
   Speech.stop().catch(() => {});
 }

@@ -60,6 +60,16 @@ checks the free uses (`ai_uses_left` / `ai_spend_use` in `supabase/schema.sql`) 
 For a phone build, set `EXPO_PUBLIC_AI_URL` to `https://<your-site>.netlify.app/.netlify/functions/claude`.
 Locally, run `npx netlify dev` so the functions are served next to the app.
 
+## الصوت الطبيعي · Natural voice
+
+زر الاستماع يقرأ بصوت عربي طبيعي من Azure (حامد)، على كل الأجهزة حتى Chrome على الكمبيوتر. لو الصوت السحابي مو مضبوط أو خلص رصيده، التطبيق يرجع لصوت الجهاز.
+
+1. سوّ حساب مجاني في portal.azure.com، وبعدين **Create a resource → Speech** واختر الخطة **Free F0**. الخطة المجانية تتوقف عند حدها (500 ألف حرف بالشهر) وما تحاسبك.
+2. من صفحة المورد ← **Keys and Endpoint** انسخ **KEY 1** و**Location/Region**.
+3. في Netlify أضف `AZURE_SPEECH_KEY` (علّم عليه Secret) و`AZURE_SPEECH_REGION`، وبعدين أعد النشر.
+
+كل مقطع ينقرى من السحابة مرة وحدة وينحفظ، فإعادته مجانية. واختياري: `TTS_MONTHLY_CHARS` (افتراضي 450000)، `TTS_IP_DAILY` (200)، `TTS_VOICE_AR` (`ar-SA-HamedNeural`، أو `ar-SA-ZariyahNeural` لصوت أنثى).
+
 ## هيكل الكود · Code layout
 
 | Path | What it holds |
