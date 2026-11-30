@@ -9,6 +9,7 @@ import { useApp, useDirection } from '@/lib/app-context';
 import { orderScore, type SingleRound } from '@/lib/game';
 import { pickRandom } from '@/lib/i18n';
 import { playSound } from '@/lib/sound';
+import { PASS, scoreRecall } from '@/lib/recall';
 import { detectLanguage, judge, type Verdict } from '@/lib/text';
 
 export type QuizOutcome = {
@@ -136,6 +137,12 @@ export function Quiz({
   };
   const checkTyped = () => {
     if (done || round.type !== 'type' || !typed.trim()) return;
+    if (round.finish) {
+      // Word for word, like the writing practice: the same scoring and the same bar.
+      const { percent } = scoreRecall(typed, round.answer, 'verbatim');
+      grade(percent >= PASS ? 'correct' : percent >= 60 ? 'close' : 'wrong');
+      return;
+    }
     grade(judge(typed, round.answer));
   };
   const checkOrder = () => {
@@ -153,7 +160,9 @@ export function Quiz({
         : round.type === 'truefalse'
           ? s.trueFalsePrompt
           : round.type === 'type'
-            ? wholeAnswer
+            ? round.finish
+              ? s.finishPrompt
+              : wholeAnswer
               ? s.answerPrompt
               : s.typePrompt
             : s.orderPrompt;
@@ -257,11 +266,16 @@ export function Quiz({
           <Input
             value={typed}
             onChangeText={setTyped}
-            placeholder={s.typePlaceholder}
+            placeholder={round.finish ? s.finishPlaceholder : s.typePlaceholder}
             dir={dir}
             autoFocus
-            onSubmitEditing={checkTyped}
-            returnKeyType="done"
+            multiline={round.finish}
+            // Suggestions and autocorrect would type the answer for you.
+            autoCorrect={!round.finish}
+            spellCheck={!round.finish}
+            style={round.finish ? { minHeight: 120 } : undefined}
+            onSubmitEditing={round.finish ? undefined : checkTyped}
+            returnKeyType={round.finish ? 'default' : 'done'}
           />
           <Button title={s.check} icon="checkmark" onPress={checkTyped} disabled={!typed.trim()} />
         </View>
