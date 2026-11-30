@@ -11,10 +11,9 @@ import type { PulledRecord, Remote, SyncRecord } from '@/lib/sync';
  * to be public (the publishable key only works together with the database's
  * row-level security), so they can live in the code. Netlify can override them
  * with EXPO_PUBLIC_SUPABASE_URL / EXPO_PUBLIC_SUPABASE_KEY.
- * While they are empty the app has no account features and works as before.
  */
-const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL || '';
-const SUPABASE_KEY = process.env.EXPO_PUBLIC_SUPABASE_KEY || '';
+const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL || 'https://rlybcqjvjewhffykmfau.supabase.co';
+const SUPABASE_KEY = process.env.EXPO_PUBLIC_SUPABASE_KEY || 'sb_publishable_v_S5GzEUYU8TL6JD5rKX5Q_f518sKRz';
 
 export const accountsAvailable = !!(SUPABASE_URL && SUPABASE_KEY);
 
