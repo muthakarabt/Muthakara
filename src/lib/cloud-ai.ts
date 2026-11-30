@@ -1,14 +1,16 @@
 /**
  * The app's built-in AI (see netlify/functions/ai.mts): Claude reads photos and
- * writes questions with the app's own key, so users need no account or key.
- * Every failure (offline, daily allowance used up, service off) is an AiError,
- * and the callers fall back to the free on-device reading.
+ * writes questions with the app's own key. It needs a signed-in account, which
+ * gets 5 free AI uses. Every failure (signed out, free uses spent, offline,
+ * daily limit, service off) is an AiError, and photo reading then falls back
+ * to the free on-device reading.
  */
 import { Platform } from 'react-native';
 
 import { AiError, type AiQuestion } from '@/lib/ai';
 import type { ImageData } from '@/lib/claude';
 import { OCR_ORIGIN } from '@/lib/ocr';
+import { accessToken } from '@/lib/supabase';
 
 // The web app calls its own site; the phone app calls the deployed one.
 const PATH = '/.netlify/functions/ai';
@@ -20,16 +22,20 @@ export function newDeviceId(): string {
 }
 
 async function post<T>(body: Record<string, unknown>): Promise<T> {
+  const token = await accessToken();
+  if (!token) throw new AiError('sign_in');
   let res: Response;
   try {
     res = await fetch(ENDPOINT, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
       body: JSON.stringify(body),
     });
   } catch {
     throw new AiError('network');
   }
+  if (res.status === 401) throw new AiError('sign_in');
+  if (res.status === 402) throw new AiError('free_used');
   if (res.status === 429) throw new AiError('limit');
   if (!res.ok) throw new AiError('other');
   try {

@@ -10,6 +10,7 @@ import { Button, Card, Empty, Pill, ProgressBar, Row, Screen, Txt, haptic, notif
 import { Font, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { HelperError, aiAvailable, aiJudgeMeaning, type MeaningVerdict } from '@/lib/claude-helper';
+import { useAccount } from '@/lib/account';
 import { useApp, useDirection } from '@/lib/app-context';
 import {
   duePages,
@@ -123,6 +124,7 @@ function ItemSession({
 }) {
   const db = useSQLiteContext();
   const { settings, s } = useApp();
+  const { signedIn } = useAccount();
   const w = useMemo(() => getWriteStrings(settings.language, settings.gender), [settings.language, settings.gender]);
   const c = useTheme();
   const d = useDirection();
@@ -171,10 +173,10 @@ function ItemSession({
     setResult(r);
     setPhase('feedback');
     let verdict: MeaningVerdict | null = null;
-    if (needsMeaningCheck(prefs.mode, r.percent, pass) && aiAvailable() && settings.aiCode.trim()) {
+    if (needsMeaningCheck(prefs.mode, r.percent, pass) && aiAvailable() && signedIn) {
       setAi('checking');
       try {
-        verdict = await aiJudgeMeaning(line, input, settings.aiCode);
+        verdict = await aiJudgeMeaning(line, input);
         setAi(verdict);
       } catch (e) {
         setAi('failed');

@@ -82,7 +82,11 @@ export default function AiQuestionsScreen() {
     } catch (e) {
       const kind = e instanceof AiError ? e.kind : 'other';
       const message =
-        kind === 'key'
+        kind === 'sign_in'
+          ? s.aiErrors.sign_in
+          : kind === 'free_used'
+            ? s.aiErrors.free_used
+            : kind === 'key'
           ? s.aiErrorKey
           : kind === 'limit'
             ? s.aiErrorLimit

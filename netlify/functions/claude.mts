@@ -2,21 +2,23 @@
  * Netlify Function: the only place that talks to the Claude API.
  *
  * The Anthropic API key lives in the Netlify environment variable
- * ANTHROPIC_API_KEY and never reaches the browser. Because the site is public,
- * every request must also carry the access code from MUTHAKARA_ACCESS_CODE
- * (the user types it once in the app's settings), so strangers cannot spend
- * the key's credit.
+ * ANTHROPIC_API_KEY and never reaches the browser. Requests need a signed-in
+ * account: organising a text and writing notes spend one of its 5 free AI uses,
+ * the meaning check does not, and daily ceilings cover everything
+ * (see ../lib/allowance.ts). Claude Haiku keeps each request well under a cent.
  *
  * POST /.netlify/functions/claude
  *   { "mode": "split", "text": "..." } → { "parts": [{ "text", "keywords", "question" }] }
  *   { "mode": "notes", "text": "..." } → { "keywords", "question" }
  *   { "mode": "judge", "text": "<original line>", "answer": "<typed from memory>" } → { "correct", "percent", "note" }
- * Header: x-muthakara-code: <access code>
+ * Header: Authorization: Bearer <Supabase access token>
  */
 import Anthropic from '@anthropic-ai/sdk';
-import { createHash, timingSafeEqual } from 'node:crypto';
 
-const MODEL = 'claude-opus-5-5';
+import { admit, spendFreeUse } from '../lib/allowance.ts';
+
+// Haiku is about 40 times cheaper than Opus and does this simple work well. AI_HELPER_MODEL overrides it.
+const MODEL = process.env.AI_HELPER_MODEL || 'claude-haiku-5-5';
 const MAX_CHARS = 8000;
 
 const SPLIT_SYSTEM = `You help a student memorise study material with spaced repetition.
@@ -88,25 +90,14 @@ const json = (status: number, body: unknown) =>
     headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
   });
 
-/** Constant-time comparison so the code can't be guessed character by character. */
-function sameCode(given: string, expected: string): boolean {
-  const a = createHash('sha256').update(given).digest();
-  const b = createHash('sha256').update(expected).digest();
-  return timingSafeEqual(a, b);
-}
-
 export default async (req: Request): Promise<Response> => {
   if (req.method !== 'POST') return json(405, { error: 'method' });
 
   const apiKey = process.env.ANTHROPIC_API_KEY;
-  const accessCode = process.env.MUTHAKARA_ACCESS_CODE;
-  if (!apiKey || !accessCode) {
-    // Say which variable is missing (names only, never values) so setup problems are easy to spot.
-    const missing = [!apiKey && 'ANTHROPIC_API_KEY', !accessCode && 'MUTHAKARA_ACCESS_CODE'].filter(Boolean);
-    console.error('Missing environment variables:', missing.join(', '));
-    return json(503, { error: 'not_configured', missing });
+  if (!apiKey) {
+    console.error('Missing environment variable: ANTHROPIC_API_KEY');
+    return json(503, { error: 'not_configured', missing: ['ANTHROPIC_API_KEY'] });
   }
-  if (!sameCode(req.headers.get('x-muthakara-code') ?? '', accessCode)) return json(401, { error: 'code' });
 
   let body: { mode?: unknown; text?: unknown; answer?: unknown };
   try {
@@ -119,6 +110,10 @@ export default async (req: Request): Promise<Response> => {
   const answer = typeof body.answer === 'string' ? body.answer.trim() : '';
   if (!mode || !text || (mode === 'judge' && !answer)) return json(400, { error: 'bad_request' });
   if (text.length + answer.length > MAX_CHARS) return json(413, { error: 'too_long' });
+
+  // The meaning check runs line by line while studying, so it never spends the free uses.
+  const gate = await admit(req, mode, mode !== 'judge');
+  if (!gate.ok) return json(gate.status, { error: gate.error });
 
   const setup = {
     split: { schema: SPLIT_SCHEMA, system: SPLIT_SYSTEM, content: `<passage>\n${text}\n</passage>`, maxTokens: 16000 },
@@ -133,7 +128,7 @@ export default async (req: Request): Promise<Response> => {
 
   const client = new Anthropic({ apiKey, maxRetries: 1, timeout: 50_000 });
   try {
-    const response = await client.beta.messages.create({
+    const response = await client.messages.create({
       model: MODEL,
       max_tokens: setup.maxTokens,
       // Low effort keeps the reply fast enough for a function call; the task is simple.
@@ -141,9 +136,6 @@ export default async (req: Request): Promise<Response> => {
         effort: 'low',
         format: { type: 'json_schema', schema: setup.schema },
       },
-      // If a safety classifier declines, retry on Anthropic's recommended fallback model.
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
       system: setup.system,
       messages: [{ role: 'user', content: setup.content }],
     });
@@ -157,13 +149,14 @@ export default async (req: Request): Promise<Response> => {
       const parts = (data.parts as { text: string; keywords: string; question: string }[])
         .map((p) => ({ text: p.text.trim(), keywords: p.keywords.trim(), question: p.question.trim() }))
         .filter((p) => p.text);
-      return json(200, { parts });
+      return json(200, { parts, left: await spendFreeUse(gate.token) });
     }
     if (mode === 'judge') {
       const percent = Math.max(0, Math.min(100, Math.round(Number(data.percent) || 0)));
       return json(200, { correct: Boolean(data.correct), percent, note: String(data.note ?? '').trim() });
     }
-    return json(200, { keywords: String(data.keywords).trim(), question: String(data.question).trim() });
+    const notes = { keywords: String(data.keywords).trim(), question: String(data.question).trim() };
+    return json(200, { ...notes, left: await spendFreeUse(gate.token) });
   } catch (error) {
     if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError) {
       console.error('Anthropic rejected the API key', error.status);

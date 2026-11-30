@@ -59,7 +59,7 @@ export default function PageScreen() {
   const suggest = async () => {
     setSuggesting(true);
     try {
-      const notes = await aiNotes(text.trim(), settings.aiCode);
+      const notes = await aiNotes(text.trim());
       setKeywords(notes.keywords);
       setQuestion(notes.question);
     } catch (e) {
