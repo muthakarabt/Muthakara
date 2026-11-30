@@ -46,16 +46,19 @@ repository in Netlify and it deploys on every push to `main`.
 
 مفتاح Anthropic **ما يدخل الكود ولا المتصفح أبداً**: التطبيق يكلّم دالة Netlify (`netlify/functions/claude.mts`) وهي اللي تحمل المفتاح.
 
-1. في Netlify: **Site configuration → Environment variables** أضف:
-   - `ANTHROPIC_API_KEY` = مفتاحك من console.anthropic.com (علّم عليه Secret).
-   - `MUTHAKARA_ACCESS_CODE` = أي كلمة سر تختارها. بدونها الدالة ترفض كل الطلبات، عشان ما أحد يستهلك رصيدك من الموقع العام.
-2. أعد النشر (Deploys → Trigger deploy).
-3. في التطبيق: **الإعدادات → مساعد Claude** واكتب نفس كلمة السر. تنحفظ في جهازك بس.
+الذكاء يحتاج تسجيل دخول: كل حساب له **5 استخدامات مجانية** (قراءة صورة، ترتيب نص، كتابة أسئلة أو كلمات). فحص المعنى أثناء الكتابة ما ينحسب. القراءة على الجهاز وقراءة ملفات PDF مجانية دايمًا.
 
-The helper uses `claude-opus-5-5` through the official `@anthropic-ai/sdk`. The key stays in the Netlify
-environment; the app only sends the access code. For a phone build, set `EXPO_PUBLIC_AI_URL` to
-`https://<your-site>.netlify.app/.netlify/functions/claude`. Locally, run `npx netlify dev` so the
-function is served next to the app.
+1. في Netlify: **Site configuration → Environment variables** أضف `ANTHROPIC_API_KEY` = مفتاحك من console.anthropic.com (علّم عليه Secret). `MUTHAKARA_ACCESS_CODE` ما عاد له داعي، تقدر تحذفه.
+2. في Supabase: **SQL Editor → New query**، الصق ملف `supabase/schema.sql` كامل واضغط **Run** (آمن تشغيله أكثر من مرة).
+3. أعد النشر (Deploys → Trigger deploy).
+
+حماية الرصيد (اختيارية، ولها قيم افتراضية آمنة): `AI_TOTAL_DAILY` (1000 طلب باليوم للموقع كله)، `AI_USER_DAILY` (50 لكل حساب)، `AI_IP_DAILY` (300 لكل عنوان). وحط حد إنفاق شهري في console.anthropic.com → Limits.
+
+Both AI functions use `claude-haiku-5-5` (about $0.0002 to $0.0015 per request). The key stays in the
+Netlify environment; the app sends the person's Supabase sign-in token, and `netlify/lib/allowance.ts`
+checks the free uses (`ai_uses_left` / `ai_spend_use` in `supabase/schema.sql`) and the daily limits.
+For a phone build, set `EXPO_PUBLIC_AI_URL` to `https://<your-site>.netlify.app/.netlify/functions/claude`.
+Locally, run `npx netlify dev` so the functions are served next to the app.
 
 ## هيكل الكود · Code layout
 

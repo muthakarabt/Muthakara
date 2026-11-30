@@ -4,16 +4,8 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { Directory, File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
 
+import { SUPABASE_KEY, SUPABASE_URL } from '@/lib/supabase-config';
 import type { PulledRecord, Remote, SyncRecord } from '@/lib/sync';
-
-/**
- * The Supabase project that stores accounts and backups. Both values are meant
- * to be public (the publishable key only works together with the database's
- * row-level security), so they can live in the code. Netlify can override them
- * with EXPO_PUBLIC_SUPABASE_URL / EXPO_PUBLIC_SUPABASE_KEY.
- */
-const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL || 'https://rlybcqjvjewhffykmfau.supabase.co';
-const SUPABASE_KEY = process.env.EXPO_PUBLIC_SUPABASE_KEY || 'sb_publishable_v_S5GzEUYU8TL6JD5rKX5Q_f518sKRz';
 
 export const accountsAvailable = !!(SUPABASE_URL && SUPABASE_KEY);
 
@@ -35,6 +27,22 @@ export const supabase: SupabaseClient | null = accountsAvailable
       },
     })
   : null;
+
+/** The signed-in person's sign-in token for the site's AI functions, or null when signed out. */
+export async function accessToken(): Promise<string | null> {
+  if (!supabase) return null;
+  const { data } = await supabase.auth.getSession();
+  return data.session?.access_token ?? null;
+}
+
+/** Free AI uses left on this account, or null when signed out or offline. */
+export async function aiUsesLeft(): Promise<number | null> {
+  if (!supabase) return null;
+  const { data: session } = await supabase.auth.getSession();
+  if (!session.session) return null;
+  const { data, error } = await supabase.rpc('ai_uses_left');
+  return error || typeof data !== 'number' ? null : data;
+}
 
 const BUCKET = 'media';
 const PAGE = 1000;

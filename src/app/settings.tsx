@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Linking, Platform, Switch, View } from 'react-native';
 
 import { Button, Card, IconBadge, Input, Row, Screen, Section, Segmented, Stepper, Txt, notify } from '@/components/ui';
@@ -15,6 +15,7 @@ import { buildIcs, downloadIcs, googleCalendarUrl } from '@/lib/calendar';
 import { pickForDay } from '@/lib/i18n';
 import { todayStr } from '@/lib/srs';
 import { scheduleDailyReminder } from '@/lib/reminders';
+import { aiUsesLeft } from '@/lib/supabase';
 
 export default function Settings() {
   const { settings, updateSettings, s } = useApp();
@@ -23,7 +24,7 @@ export default function Settings() {
   const [name, setName] = useState(settings.name);
   const [aiKey, setAiKey] = useState(settings.aiKey);
   const [showOwnKey, setShowOwnKey] = useState(!!settings.aiKey);
-  const [aiCode, setAiCode] = useState(settings.aiCode);
+  const usesLeft = useAiUsesLeft(account.signedIn);
 
   const toggleReminder = async (enabled: boolean) => {
     if (enabled && Platform.OS !== 'web') {
@@ -236,19 +237,21 @@ export default function Settings() {
 
       {aiAvailable() ? (
         <Section title={s.helperSettingsTitle}>
-          <Card>
-            <Txt variant="caption" muted>
-              {s.aiSettingsHint}
-            </Txt>
-            <Input
-              value={aiCode}
-              onChangeText={setAiCode}
-              onBlur={() => updateSettings({ aiCode: aiCode.trim() })}
-              placeholder={s.aiCodePlaceholder}
-              secureTextEntry
-              autoCapitalize="none"
-              autoCorrect={false}
-            />
+          <Card style={{ gap: Spacing.two }}>
+            {account.signedIn ? (
+              <>
+                <Txt>{usesLeft === null ? '…' : s.aiFreeLeft(usesLeft)}</Txt>
+                <Txt variant="caption" muted>
+                  {s.aiFreeHint}
+                </Txt>
+                {usesLeft === 0 ? <Button variant="secondary" icon="star-outline" title={s.aiSubscribeSoon} onPress={() => {}} disabled /> : null}
+              </>
+            ) : (
+              <>
+                <Txt>{s.aiNeedsAccount}</Txt>
+                <Button variant="secondary" icon="person-circle-outline" title={s.aiSignIn} onPress={() => router.push('/account')} />
+              </>
+            )}
           </Card>
         </Section>
       ) : null}
@@ -356,4 +359,18 @@ export default function Settings() {
       </Section>
     </Screen>
   );
+}
+
+/** Free AI uses left on the signed-in account; refreshed whenever the screen opens. */
+function useAiUsesLeft(signedIn: boolean): number | null {
+  const [left, setLeft] = useState<number | null>(null);
+  useEffect(() => {
+    if (!signedIn) return;
+    let alive = true;
+    aiUsesLeft().then((n) => alive && setLeft(n));
+    return () => {
+      alive = false;
+    };
+  }, [signedIn]);
+  return signedIn ? left : null;
 }

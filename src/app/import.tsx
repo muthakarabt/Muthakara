@@ -28,7 +28,7 @@ export default function ImportScreen() {
   const { subject, mode } = useLocalSearchParams<{ subject: string; mode?: string }>();
   const subjectId = Number(subject);
   const db = useSQLiteContext();
-  const { s, settings } = useApp();
+  const { s } = useApp();
   const { toast } = useRewards();
   const c = useTheme();
   const [uris] = useState(() => (mode === 'text' ? [] : getPendingImages(subjectId)));
@@ -86,14 +86,9 @@ export default function ImportScreen() {
 
   const organize = async () => {
     setAiError(null);
-    if (!settings.aiCode.trim()) {
-      // Say it on the screen: a browser dialog is easy to miss on a phone.
-      setAiError('no_code');
-      return;
-    }
     setAiBusy(true);
     try {
-      const result = await aiSplit(text.trim(), settings.aiCode);
+      const result = await aiSplit(text.trim());
       if (result.length) setAiParts(verbatim ? result.map((p) => ({ text: p.text, keywords: '', question: '' })) : result);
       else setAiError('failed');
     } catch (e) {
@@ -235,8 +230,10 @@ export default function ImportScreen() {
                 {aiError ? (
                   <Card style={{ gap: Spacing.two }}>
                     <Txt variant="caption">{s.aiErrors[aiError]}</Txt>
-                    {aiError === 'no_code' ? (
-                      <Button variant="ghost" icon="settings-outline" title={s.aiOpenSettings} onPress={() => router.push('/settings')} />
+                    {aiError === 'sign_in' ? (
+                      <Button variant="ghost" icon="person-circle-outline" title={s.aiSignIn} onPress={() => router.push('/account')} />
+                    ) : aiError === 'free_used' ? (
+                      <Button variant="ghost" icon="star-outline" title={s.aiSubscribeSoon} onPress={() => {}} disabled />
                     ) : null}
                   </Card>
                 ) : (

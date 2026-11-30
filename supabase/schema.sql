@@ -100,3 +100,55 @@ drop policy if exists "own media: remove" on storage.objects;
 create policy "own media: remove" on storage.objects
   for delete to authenticated
   using (bucket_id = 'media' and (storage.foldername(name))[1] = (select auth.uid())::text);
+
+-- Free AI allowance: every account gets a few AI uses (reading a photo, organising a
+-- text, writing questions). The site's functions check and spend them with the
+-- person's own sign-in, so no secret server key is needed. People can read their
+-- own count but never change it themselves.
+create table if not exists public.ai_allowance (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  used integer not null default 0,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.ai_allowance enable row level security;
+
+drop policy if exists "own allowance: read" on public.ai_allowance;
+create policy "own allowance: read" on public.ai_allowance
+  for select to authenticated using (user_id = (select auth.uid()));
+
+-- How many free AI uses are left (5 per account).
+create or replace function public.ai_uses_left()
+returns integer
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select greatest(0, 5 - coalesce((select used from public.ai_allowance where user_id = auth.uid()), 0));
+$$;
+
+-- Spends one free AI use and returns how many are left.
+create or replace function public.ai_spend_use()
+returns integer
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  n integer;
+begin
+  if auth.uid() is null then
+    raise exception 'not signed in';
+  end if;
+  insert into public.ai_allowance (user_id, used) values (auth.uid(), 1)
+  on conflict (user_id) do update set used = public.ai_allowance.used + 1, updated_at = now()
+  returning used into n;
+  return greatest(0, 5 - n);
+end;
+$$;
+
+revoke all on function public.ai_uses_left() from public, anon;
+grant execute on function public.ai_uses_left() to authenticated;
+revoke all on function public.ai_spend_use() from public, anon;
+grant execute on function public.ai_spend_use() to authenticated;
