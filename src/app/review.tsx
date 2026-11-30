@@ -180,7 +180,11 @@ function FlipReview({ page, onGrade }: { page: PageWithSubject; onGrade: (g: Gra
       today,
       s,
     );
-  const hasQuestion = page.question.trim().length > 0;
+  // Duas, Quran and poetry are recited from memory as they are, not answered as a question.
+  const plain = page.subject_mode === 'verbatim' && !page.qa;
+  const question = plain ? '' : page.question.trim();
+  const keywords = plain ? '' : page.keywords.trim();
+  const hasQuestion = question.length > 0;
 
   const choose = (g: Grade) => {
     if (g === 'again') {
@@ -199,9 +203,9 @@ function FlipReview({ page, onGrade }: { page: PageWithSubject; onGrade: (g: Gra
         <Card tone="accent" style={{ minHeight: 170, justifyContent: 'center', alignItems: 'center' }}>
           <Icon name={hasQuestion ? 'help-circle-outline' : 'bulb-outline'} size={34} color={c.accent} />
           <Txt variant="title" center>
-            {hasQuestion ? page.question : s.recallPrompt}
+            {hasQuestion ? question : s.recallPrompt}
           </Txt>
-          {!hasQuestion && !page.keywords.trim() ? (
+          {!hasQuestion && !keywords && !plain ? (
             <Txt variant="caption" muted center>
               {s.noNotes}
             </Txt>
@@ -221,12 +225,12 @@ function FlipReview({ page, onGrade }: { page: PageWithSubject; onGrade: (g: Gra
         />
       ) : (
         <Animated.View entering={FlipInEasyY.duration(450)} style={{ gap: Spacing.four }}>
-          {page.keywords.trim() ? (
+          {keywords ? (
             <Card tone="primary">
               <Txt variant="caption" muted>
                 {s.keywords}
               </Txt>
-              <Txt variant="heading">{page.keywords}</Txt>
+              <Txt variant="heading">{keywords}</Txt>
             </Card>
           ) : null}
           {page.uri ? <PageView page={page} height={340} /> : null}

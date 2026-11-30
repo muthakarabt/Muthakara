@@ -11,7 +11,7 @@ import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { HelperError, aiAvailable, aiSplit, type AiPart } from '@/lib/claude-helper';
 import { useApp } from '@/lib/app-context';
-import { addPages, countPages, type NewPage } from '@/lib/db';
+import { addPages, countPages, getRecallPrefs, type NewPage } from '@/lib/db';
 import { clearPendingImages, getPendingImages } from '@/lib/import-queue';
 import { extensionOf, persistFile } from '@/lib/media';
 import { useReader } from '@/lib/reader';
@@ -43,6 +43,11 @@ export default function ImportScreen() {
     setRawText(value);
     setAiParts(null);
   };
+  // Word-for-word subjects (duas, Quran, poetry) are learnt by repetition, so their parts get no key words or questions.
+  const [verbatim, setVerbatim] = useState(false);
+  useEffect(() => {
+    getRecallPrefs(db, subjectId).then((p) => setVerbatim(p.mode === 'verbatim'));
+  }, [db, subjectId]);
   const [saving, setSaving] = useState(false);
   const [added, setAdded] = useState(0);
 
@@ -82,7 +87,7 @@ export default function ImportScreen() {
     setAiBusy(true);
     try {
       const result = await aiSplit(text.trim(), settings.aiCode);
-      if (result.length) setAiParts(result);
+      if (result.length) setAiParts(verbatim ? result.map((p) => ({ text: p.text, keywords: '', question: '' })) : result);
       else notify(s.aiErrors.failed);
     } catch (e) {
       notify(s.aiErrors[e instanceof HelperError ? e.code : 'failed']);
@@ -221,13 +226,13 @@ export default function ImportScreen() {
                   disabled={saving}
                 />
                 <Txt variant="caption" muted>
-                  {s.aiOrganizeHint}
+                  {verbatim ? s.aiOrganizeHintPlain : s.aiOrganizeHint}
                 </Txt>
               </View>
             ) : null}
             {aiParts ? (
               <View style={{ gap: Spacing.two }}>
-                <Pill icon="sparkles-outline" text={s.aiReady(aiParts.length)} />
+                <Pill icon="sparkles-outline" text={verbatim ? s.aiReadyPlain(aiParts.length) : s.aiReady(aiParts.length)} />
                 {aiParts.map((p, i) => (
                   <Card key={i}>
                     <Txt dir={dir}>{p.text}</Txt>
