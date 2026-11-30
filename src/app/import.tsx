@@ -6,10 +6,10 @@ import { ActivityIndicator, KeyboardAvoidingView, Platform, View } from 'react-n
 import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { useRewards } from '@/components/rewards';
-import { Button, Card, Icon, Input, Pill, ProgressBar, Row, Screen, Txt, notify } from '@/components/ui';
+import { Button, Card, Icon, Input, Pill, ProgressBar, Row, Screen, Txt } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { HelperError, aiAvailable, aiSplit, type AiPart } from '@/lib/claude-helper';
+import { HelperError, type HelperErrorCode, aiAvailable, aiSplit, type AiPart } from '@/lib/claude-helper';
 import { useApp } from '@/lib/app-context';
 import { addPages, countPages, getRecallPrefs, type NewPage } from '@/lib/db';
 import { clearPendingImages, getPendingImages } from '@/lib/import-queue';
@@ -39,6 +39,7 @@ export default function ImportScreen() {
   // Parts written by Claude (with key words and a question); cleared when the text is edited.
   const [aiParts, setAiParts] = useState<AiPart[] | null>(null);
   const [aiBusy, setAiBusy] = useState(false);
+  const [aiError, setAiError] = useState<HelperErrorCode | null>(null);
   const setText = (value: string) => {
     setRawText(value);
     setAiParts(null);
@@ -84,13 +85,19 @@ export default function ImportScreen() {
   const parts: AiPart[] = aiParts ?? splitIntoParts(text.trim()).map((p) => ({ text: p, keywords: '', question: '' }));
 
   const organize = async () => {
+    setAiError(null);
+    if (!settings.aiCode.trim()) {
+      // Say it on the screen: a browser dialog is easy to miss on a phone.
+      setAiError('no_code');
+      return;
+    }
     setAiBusy(true);
     try {
       const result = await aiSplit(text.trim(), settings.aiCode);
       if (result.length) setAiParts(verbatim ? result.map((p) => ({ text: p.text, keywords: '', question: '' })) : result);
-      else notify(s.aiErrors.failed);
+      else setAiError('failed');
     } catch (e) {
-      notify(s.aiErrors[e instanceof HelperError ? e.code : 'failed']);
+      setAiError(e instanceof HelperError ? e.code : 'failed');
     } finally {
       setAiBusy(false);
     }
@@ -225,9 +232,18 @@ export default function ImportScreen() {
                   loading={aiBusy}
                   disabled={saving}
                 />
-                <Txt variant="caption" muted>
-                  {verbatim ? s.aiOrganizeHintPlain : s.aiOrganizeHint}
-                </Txt>
+                {aiError ? (
+                  <Card style={{ gap: Spacing.two }}>
+                    <Txt variant="caption">{s.aiErrors[aiError]}</Txt>
+                    {aiError === 'no_code' ? (
+                      <Button variant="ghost" icon="settings-outline" title={s.aiOpenSettings} onPress={() => router.push('/settings')} />
+                    ) : null}
+                  </Card>
+                ) : (
+                  <Txt variant="caption" muted>
+                    {verbatim ? s.aiOrganizeHintPlain : s.aiOrganizeHint}
+                  </Txt>
+                )}
               </View>
             ) : null}
             {aiParts ? (
