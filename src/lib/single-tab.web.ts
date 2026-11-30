@@ -8,6 +8,12 @@ import { useEffect, useState } from 'react';
 
 const LOCK = 'muthakara-app';
 const CHANNEL = 'muthakara-tab';
+/**
+ * A tab left in the background on a phone is often frozen: it never hears the
+ * request and keeps the lock, so the new tab stayed blank for good. After this
+ * long the new tab takes the lock anyway.
+ */
+const STEAL_AFTER_MS = 2500;
 
 let claimed: Promise<void> | null = null;
 
@@ -29,10 +35,21 @@ function claim(): Promise<void> {
       if (lock) return hold();
       // Someone else has it: ask them to step aside, and wait for the lock.
       channel.postMessage('take-over');
-      locks.request(LOCK, () =>
-        // Give the other tab a moment to close the database file after it lets go.
-        new Promise<void>((r) => setTimeout(r, 400)).then(hold),
-      );
+      let got = false;
+      const take = () => {
+        if (got) return undefined;
+        got = true;
+        return hold();
+      };
+      locks
+        .request(LOCK, () =>
+          // Give the other tab a moment to close the database file after it lets go.
+          new Promise<void>((r) => setTimeout(r, 400)).then(take),
+        )
+        .catch(() => {}); // rejected when the lock is stolen below
+      setTimeout(() => {
+        if (!got) locks.request(LOCK, { steal: true }, take).catch(() => {});
+      }, STEAL_AFTER_MS);
       return undefined;
     });
   });
