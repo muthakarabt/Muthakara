@@ -17,6 +17,7 @@ import {
   type IconName,
 } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
+import { useAccount } from '@/lib/account';
 import { useApp } from '@/lib/app-context';
 import type { Profile } from '@/lib/db';
 import { playSound } from '@/lib/sound';
@@ -29,6 +30,7 @@ const PROFILE_ICONS: Record<Profile, IconName> = {
 
 export default function Welcome() {
   const { settings, updateSettings, s } = useApp();
+  const account = useAccount();
   const [name, setName] = useState(settings.name);
 
   const start = async () => {
@@ -49,6 +51,10 @@ export default function Welcome() {
             {s.tagline}
           </Txt>
         </Animated.View>
+
+        {account.available ? (
+          <Button variant="ghost" small icon="cloud-download-outline" title={s.haveAccount} onPress={() => router.push('/account')} />
+        ) : null}
 
         <Animated.View entering={FadeInDown.delay(120)}>
           <Segmented

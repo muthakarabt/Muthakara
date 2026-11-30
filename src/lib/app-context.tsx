@@ -12,6 +12,8 @@ type AppContextValue = {
   ready: boolean;
   settings: Settings;
   updateSettings: (patch: Partial<Settings>) => Promise<void>;
+  /** Re-reads the settings after a sync brought changes from another device. */
+  reloadSettings: () => Promise<void>;
   s: Strings;
   rtl: boolean;
 };
@@ -64,15 +66,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [db],
   );
 
+  const reloadSettings = useCallback(async () => {
+    setSettings(await getSettings(db));
+  }, [db]);
+
   const value = useMemo<AppContextValue>(
     () => ({
       ready,
       settings,
       updateSettings,
+      reloadSettings,
       s: getStrings(settings.language, settings.gender, settings.profile),
       rtl: settings.language === 'ar',
     }),
-    [ready, settings, updateSettings],
+    [ready, settings, updateSettings, reloadSettings],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

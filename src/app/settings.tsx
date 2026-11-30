@@ -1,9 +1,11 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Linking, Platform, Switch, View } from 'react-native';
 
 import { Button, Card, IconBadge, Input, Row, Screen, Section, Segmented, Stepper, Txt, notify } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useAccount } from '@/lib/account';
 import { aiAvailable } from '@/lib/claude-helper';
 import { useApp } from '@/lib/app-context';
 import type { Profile } from '@/lib/db';
@@ -16,6 +18,7 @@ import { scheduleDailyReminder } from '@/lib/reminders';
 
 export default function Settings() {
   const { settings, updateSettings, s } = useApp();
+  const account = useAccount();
   const c = useTheme();
   const [name, setName] = useState(settings.name);
   const [aiKey, setAiKey] = useState(settings.aiKey);
@@ -48,6 +51,16 @@ export default function Settings() {
 
   return (
     <Screen title={s.settings}>
+      {account.available ? (
+        <Section title={s.accountTitle}>
+          <Card onPress={() => router.push('/account')}>
+            <Row>
+              <IconBadge icon={account.signedIn ? 'cloud-done-outline' : 'cloud-upload-outline'} tone="primary" />
+              <Txt style={{ flex: 1 }}>{account.signedIn ? s.signedInAs(account.email ?? '') : s.accountPitch}</Txt>
+            </Row>
+          </Card>
+        </Section>
+      ) : null}
       <Section title={s.yourName}>
         <Input value={name} onChangeText={setName} onBlur={() => updateSettings({ name: name.trim() })} />
       </Section>

@@ -1,0 +1,121 @@
+import 'expo-sqlite/localStorage/install';
+
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { Directory, File, Paths } from 'expo-file-system';
+import { Platform } from 'react-native';
+
+import type { PulledRecord, Remote, SyncRecord } from '@/lib/sync';
+
+/**
+ * The Supabase project that stores accounts and backups. Both values are meant
+ * to be public (the publishable key only works together with the database's
+ * row-level security), so they can live in the code. Netlify can override them
+ * with EXPO_PUBLIC_SUPABASE_URL / EXPO_PUBLIC_SUPABASE_KEY.
+ * While they are empty the app has no account features and works as before.
+ */
+const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL || '';
+const SUPABASE_KEY = process.env.EXPO_PUBLIC_SUPABASE_KEY || '';
+
+export const accountsAvailable = !!(SUPABASE_URL && SUPABASE_KEY);
+
+/**
+ * Email codes need our own mail sender in Supabase (its built-in one only mails the
+ * project's team), so the email option stays hidden until EXPO_PUBLIC_EMAIL_SIGN_IN=1.
+ */
+export const emailSignIn = process.env.EXPO_PUBLIC_EMAIL_SIGN_IN === '1';
+
+export const supabase: SupabaseClient | null = accountsAvailable
+  ? createClient(SUPABASE_URL, SUPABASE_KEY, {
+      auth: {
+        // On phones the session is kept in expo-sqlite's localStorage (installed above).
+        storage: globalThis.localStorage,
+        autoRefreshToken: true,
+        persistSession: true,
+        detectSessionInUrl: Platform.OS === 'web',
+        flowType: 'pkce',
+      },
+    })
+  : null;
+
+const BUCKET = 'media';
+const PAGE = 1000;
+
+function extensionFor(kind: string, uri: string): string {
+  if (kind === 'pdf') return 'pdf';
+  const m = /^data:image\/(\w+)/.exec(uri);
+  return m ? m[1].replace('jpeg', 'jpg') : 'jpg';
+}
+
+async function blobToDataUri(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
+
+/** The sync server for the signed-in person. */
+export function supabaseRemote(client: SupabaseClient, userId: string): Remote {
+  return {
+    async push(records: SyncRecord[]) {
+      const { error } = await client.rpc('sync_push', { records });
+      if (error) throw error;
+    },
+
+    async pull(since: string | null) {
+      const out: PulledRecord[] = [];
+      for (let from = 0; ; from += PAGE) {
+        let query = client
+          .from('sync_records')
+          .select('kind, uid, data, updated_at, deleted, server_ts')
+          .order('server_ts', { ascending: true })
+          .range(from, from + PAGE - 1);
+        if (since) query = query.gt('server_ts', since);
+        const { data, error } = await query;
+        if (error) throw error;
+        out.push(...((data ?? []) as PulledRecord[]).map((r) => ({ ...r, updated_at: Number(r.updated_at) })));
+        if (!data || data.length < PAGE) break;
+      }
+      return out;
+    },
+
+    async uploadMedia(uid: string, uri: string, kind: string) {
+      const ext = extensionFor(kind, uri);
+      const path = `${userId}/${uid}.${ext}`;
+      const contentType = kind === 'pdf' ? 'application/pdf' : `image/${ext === 'jpg' ? 'jpeg' : ext}`;
+      const body = Platform.OS === 'web' ? await (await fetch(uri)).blob() : await new File(uri).arrayBuffer();
+      const { error } = await client.storage.from(BUCKET).upload(path, body, { contentType, upsert: true });
+      if (error) throw error;
+      return path;
+    },
+
+    async downloadMedia(path: string) {
+      if (Platform.OS === 'web') {
+        // The web app keeps photos inside its database, like when they are first added.
+        const { data, error } = await client.storage.from(BUCKET).download(path);
+        if (error || !data) throw error ?? new Error('download failed');
+        return blobToDataUri(data);
+      }
+      const { data, error } = await client.storage.from(BUCKET).createSignedUrl(path, 600);
+      if (error || !data) throw error ?? new Error('download failed');
+      const dir = new Directory(Paths.document, 'media');
+      dir.create({ idempotent: true, intermediates: true });
+      const target = new File(dir, path.split('/').pop() ?? `${Date.now()}`);
+      if (target.exists) target.delete();
+      const file = await File.downloadFileAsync(data.signedUrl, target);
+      return file.uri;
+    },
+  };
+}
+
+/** Removes every stored photo of the person (before their account is deleted). */
+export async function deleteAllMedia(client: SupabaseClient, userId: string): Promise<void> {
+  for (;;) {
+    const { data, error } = await client.storage.from(BUCKET).list(userId, { limit: 100 });
+    if (error) throw error;
+    if (!data?.length) return;
+    const { error: removeError } = await client.storage.from(BUCKET).remove(data.map((f) => `${userId}/${f.name}`));
+    if (removeError) throw removeError;
+  }
+}
