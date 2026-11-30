@@ -9,7 +9,9 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { SQLiteProvider } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
-import { ActivityIndicator, View, useColorScheme } from 'react-native';
+import { type ErrorBoundaryProps } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Platform, Pressable, Text, View, useColorScheme } from 'react-native';
 
 import { RewardsProvider } from '@/components/rewards';
 import { Backdrop } from '@/components/ui';
@@ -19,10 +21,62 @@ import { AppProvider, useApp } from '@/lib/app-context';
 import { DATABASE_NAME, migrate } from '@/lib/db';
 import { useSingleTab } from '@/lib/single-tab';
 
+/** Shown when the app cannot start, instead of a blank page, so the person knows what to do. */
+function StartupHelp({ detail, onRetry }: { detail?: string; onRetry: () => void }) {
+  const scheme = useColorScheme();
+  const c = Colors[scheme === 'dark' ? 'dark' : 'light'];
+  return (
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 14, backgroundColor: c.background }}>
+      <Text style={{ fontSize: 18, fontWeight: '700', color: c.text, textAlign: 'center' }}>ما قدر التطبيق يفتح</Text>
+      <Text style={{ fontSize: 15, color: c.text, textAlign: 'center', lineHeight: 24 }}>
+        {'سكّر أي تبويب ثاني مفتوح فيه مذاكرة، وبعدين اضغط "حدّث".\nإذا ما زبط، جرّب متصفح Chrome بدون التصفح الخفي.'}
+      </Text>
+      <Text style={{ fontSize: 13, color: c.text, opacity: 0.6, textAlign: 'center' }}>
+        {"Close any other tab with Muthakara open, then tap Reload."}
+      </Text>
+      <Pressable
+        onPress={onRetry}
+        style={{ backgroundColor: c.primary, paddingVertical: 12, paddingHorizontal: 32, borderRadius: 14 }}>
+        <Text style={{ color: c.primaryText, fontSize: 16, fontWeight: '700' }}>حدّث · Reload</Text>
+      </Pressable>
+      {detail ? <Text style={{ fontSize: 11, color: c.text, opacity: 0.5, textAlign: 'center' }}>{detail}</Text> : null}
+    </View>
+  );
+}
+
+function reloadPage() {
+  if (Platform.OS === 'web') window.location.reload();
+}
+
+/** Any error while starting (for example the browser refusing the database) shows help instead of a blank page. */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  return (
+    <StartupHelp
+      detail={error?.message?.slice(0, 200)}
+      onRetry={() => {
+        if (Platform.OS === 'web') reloadPage();
+        else retry();
+      }}
+    />
+  );
+}
+
+/** True once `ms` have passed: the loading spinner then offers help instead of spinning forever. */
+function useSlow(ms: number): boolean {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setSlow(true), ms);
+    return () => clearTimeout(t);
+  }, [ms]);
+  return slow;
+}
+
 function AppStack({ fontsReady }: { fontsReady: boolean }) {
   const { ready } = useApp();
   const scheme = useColorScheme();
   const c = Colors[scheme === 'dark' ? 'dark' : 'light'];
+  const slow = useSlow(15000);
+  if ((!ready || !fontsReady) && slow) return <StartupHelp onRetry={reloadPage} />;
   if (!ready || !fontsReady) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
@@ -56,6 +110,8 @@ export default function RootLayout() {
     ...Ionicons.font,
   });
   const tabReady = useSingleTab();
+  const slow = useSlow(15000);
+  if (!tabReady && slow) return <StartupHelp onRetry={reloadPage} />;
   if (!tabReady) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: c.background }}>
