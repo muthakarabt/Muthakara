@@ -55,8 +55,8 @@ function arabic(f: boolean) {
     passLabel: 'النسبة المطلوبة عشان ينحسب محفوظ',
     modes: { verbatim: 'حرفي', meaning: 'بالمعنى' } as Record<RecallMode, string>,
     modeHints: {
-      verbatim: 'للقرآن والشعر والمتون: كل كلمة لازم تكون نفسها. التشكيل والهمزات ما تفرق.',
-      meaning: 'للتعريفات والمفاهيم: يسامح في الصيغة، ولو النتيجة مو واضحة يسأل Claude عن المعنى.',
+      verbatim: 'للأدعية والقرآن والشعر والمتون: تحفظه بالتكرار والتسميع بدون أسئلة، وكل كلمة لازم تكون نفسها. التشكيل والهمزات ما تفرق.',
+      meaning: 'للمحاضرات والتعريفات والمفاهيم: مع كلمات مفتاحية وأسئلة، ويسامح في الصيغة، ولو النتيجة مو واضحة يسأل Claude عن المعنى.',
     } as Record<RecallMode, string>,
     reviewBadge: 'مراجعة',
     newBadge: 'جديد',
@@ -112,8 +112,8 @@ function english(): WriteDict {
     passLabel: 'Score needed to count as learnt',
     modes: { verbatim: 'Word for word', meaning: 'By meaning' },
     modeHints: {
-      verbatim: 'For Quran, poetry and set texts: every word must match. Diacritics and hamza forms are ignored.',
-      meaning: 'For definitions and concepts: wording can differ, and when the score is unclear Claude checks the meaning.',
+      verbatim: 'For duas, Quran, poetry and set texts: learnt by repetition and recitation with no questions, and every word must match. Diacritics and hamza forms are ignored.',
+      meaning: 'For lectures, definitions and concepts: with key words and questions; wording can differ, and when the score is unclear Claude checks the meaning.',
     },
     reviewBadge: 'Review',
     newBadge: 'New',

@@ -196,7 +196,7 @@ export default function PageScreen() {
 
         {page.uri ? <PageView page={page} height={320} /> : null}
 
-        {!qa ? (
+        {!qa && page.subject_mode !== 'verbatim' ? (
           <Section
             title={s.keywords}
             action={

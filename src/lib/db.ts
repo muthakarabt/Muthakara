@@ -52,7 +52,13 @@ export type Page = {
   created_at: string;
 };
 
-export type PageWithSubject = Page & { subject_title: string; subject_game: GameType; subject_exam?: string };
+export type PageWithSubject = Page & {
+  subject_title: string;
+  subject_game: GameType;
+  subject_exam?: string;
+  /** 'verbatim' subjects (duas, Quran, poetry) are learnt by repetition only: no key words or questions. */
+  subject_mode?: RecallMode;
+};
 
 export type Language = 'ar' | 'en';
 
@@ -332,7 +338,7 @@ export async function upcomingExams(db: SQLiteDatabase, today = todayStr()): Pro
  */
 export async function examPages(db: SQLiteDatabase, subjectId: number): Promise<PageWithSubject[]> {
   return db.getAllAsync<PageWithSubject>(
-    `SELECT p.*, s.title AS subject_title, s.game AS subject_game, s.exam_date AS subject_exam
+    `SELECT p.*, s.title AS subject_title, s.game AS subject_game, COALESCE((SELECT r.mode FROM recall_subjects r WHERE r.subject_id = s.id), 'verbatim') AS subject_mode, s.exam_date AS subject_exam
      FROM pages p JOIN subjects s ON s.id = p.subject_id
      WHERE p.subject_id = ?
      ORDER BY p.important DESC, (p.studied_on IS NULL), p.lapses DESC, p.stage, p.position`,
@@ -407,7 +413,7 @@ export async function countPages(db: SQLiteDatabase, subjectId: number): Promise
 
 export async function getPage(db: SQLiteDatabase, id: number): Promise<PageWithSubject | null> {
   return db.getFirstAsync<PageWithSubject>(
-    `SELECT p.*, s.title AS subject_title, s.game AS subject_game FROM pages p JOIN subjects s ON s.id = p.subject_id WHERE p.id = ?`,
+    `SELECT p.*, s.title AS subject_title, s.game AS subject_game, COALESCE((SELECT r.mode FROM recall_subjects r WHERE r.subject_id = s.id), 'verbatim') AS subject_mode FROM pages p JOIN subjects s ON s.id = p.subject_id WHERE p.id = ?`,
     id,
   );
 }
@@ -470,7 +476,7 @@ export async function nextNewPages(
   const where = subjectId ? 'AND p.subject_id = ?' : '';
   const params: (number | string)[] = subjectId ? [subjectId, limit] : [limit];
   return db.getAllAsync<PageWithSubject>(
-    `SELECT p.*, s.title AS subject_title, s.game AS subject_game FROM pages p JOIN subjects s ON s.id = p.subject_id
+    `SELECT p.*, s.title AS subject_title, s.game AS subject_game, COALESCE((SELECT r.mode FROM recall_subjects r WHERE r.subject_id = s.id), 'verbatim') AS subject_mode FROM pages p JOIN subjects s ON s.id = p.subject_id
      WHERE p.studied_on IS NULL ${where}
      ORDER BY s.created_at, p.important DESC, p.position LIMIT ?`,
     ...params,
@@ -486,7 +492,7 @@ export async function duePages(db: SQLiteDatabase, today = todayStr(), subjectId
   const where = subjectId ? 'AND p.subject_id = ?' : '';
   const params: (number | string)[] = subjectId ? [today, subjectId] : [today];
   return db.getAllAsync<PageWithSubject>(
-    `SELECT p.*, s.title AS subject_title, s.game AS subject_game, s.exam_date AS subject_exam
+    `SELECT p.*, s.title AS subject_title, s.game AS subject_game, COALESCE((SELECT r.mode FROM recall_subjects r WHERE r.subject_id = s.id), 'verbatim') AS subject_mode, s.exam_date AS subject_exam
      FROM pages p JOIN subjects s ON s.id = p.subject_id
      WHERE p.due IS NOT NULL AND p.due <= ? ${where}
      ORDER BY p.due, p.important DESC, s.created_at, p.position`,
@@ -625,7 +631,7 @@ export async function gamePool(db: SQLiteDatabase, subjectId?: number): Promise<
   const where = subjectId ? 'AND p.subject_id = ?' : '';
   const params: number[] = subjectId ? [subjectId] : [];
   return db.getAllAsync<PageWithSubject>(
-    `SELECT p.*, s.title AS subject_title, s.game AS subject_game FROM pages p JOIN subjects s ON s.id = p.subject_id
+    `SELECT p.*, s.title AS subject_title, s.game AS subject_game, COALESCE((SELECT r.mode FROM recall_subjects r WHERE r.subject_id = s.id), 'verbatim') AS subject_mode FROM pages p JOIN subjects s ON s.id = p.subject_id
      WHERE (TRIM(p.text) <> '' OR TRIM(p.keywords) <> '') ${where}
      ORDER BY (p.studied_on IS NULL), RANDOM() LIMIT 60`,
     ...params,
