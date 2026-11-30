@@ -38,7 +38,7 @@ async function rpc(name: string, token: string): Promise<number | null> {
 /** The account id inside a token that Supabase has just accepted. */
 function subject(token: string): string {
   try {
-    const payload = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString('utf8'));
+    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
     return String(payload.sub ?? '').replace(/[^\w-]/g, '');
   } catch {
     return '';

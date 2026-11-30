@@ -28,7 +28,7 @@ export default function ImportScreen() {
   const { subject, mode } = useLocalSearchParams<{ subject: string; mode?: string }>();
   const subjectId = Number(subject);
   const db = useSQLiteContext();
-  const { s, settings } = useApp();
+  const { s } = useApp();
   const { toast } = useRewards();
   const c = useTheme();
   const [uris] = useState(() => (mode === 'text' ? [] : getPendingImages(subjectId)));
