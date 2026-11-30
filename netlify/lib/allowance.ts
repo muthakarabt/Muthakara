@@ -76,8 +76,30 @@ export async function admit(req: Request, kind: string, spendsFree = true): Prom
     [`${day}/user/${userId}`, num('AI_USER_DAILY', 50)],
   ]);
   if (!allowed) return { ok: false, status: 429, error: 'limit' };
+  await noteAccount(day, ip, userId);
   return { ok: true, userId, token };
 }
+
+/**
+ * Remembers which accounts use the AI from which internet address, and when each
+ * account was first seen, for the owner's page (signs of fake accounts).
+ */
+async function noteAccount(day: string, ip: string, userId: string): Promise<void> {
+  const store = getStore('ai-usage');
+  const firstSeen = `account/${userId}`;
+  await Promise.all([
+    store.set(`${day}/ipuser/${ip}/${userId}`, '1'),
+    store.get(firstSeen).then((v) => (v ? undefined : store.set(firstSeen, day))),
+  ]);
+}
+
+/** Today's ceilings, for the owner's page. */
+export const limits = () => ({
+  total: num('AI_TOTAL_DAILY', 1000),
+  user: num('AI_USER_DAILY', 50),
+  ip: num('AI_IP_DAILY', 300),
+  accountsPerIp: num('ALERT_ACCOUNTS_PER_IP', 3),
+});
 
 /** Spends one free use after the AI answered (failed requests cost the person nothing). */
 export function spendFreeUse(token: string): Promise<number | null> {
