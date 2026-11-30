@@ -337,6 +337,7 @@ function arabic(f: boolean, profile: Profile) {
     // Claude helper
     aiOrganize: g('رتّب بـ Claude', 'رتّبي بـ Claude'),
     aiOrganizing: 'Claude يرتّب النص…',
+    aiOpenSettings: g('افتح الإعدادات', 'افتحي الإعدادات'),
     aiOrganizeHint: 'يصحّح أخطاء القراءة، ويقسّم النص، ويكتب لكل مقطع كلمات مفتاحية وسؤال.',
     aiOrganizeHintPlain: 'يصحّح أخطاء القراءة ويقسّم النص لمقاطع قصيرة، بدون أسئلة: هذي المادة تنحفظ حرفيًا بالتكرار.',
     aiSuggest: g('اقترح بـ Claude', 'اقترحي بـ Claude'),
@@ -764,6 +765,7 @@ function english(profile: Profile): Dict {
 
     aiOrganize: 'Organise with Claude',
     aiOrganizing: 'Claude is organising the text…',
+    aiOpenSettings: 'Open settings',
     aiOrganizeHint: 'Fixes reading mistakes, splits the text, and writes key words and a question for each part.',
     aiOrganizeHintPlain: 'Fixes reading mistakes and splits the text into short parts, with no questions: this subject is learnt word for word by repetition.',
     aiSuggest: 'Suggest with Claude',

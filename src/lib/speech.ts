@@ -1,4 +1,5 @@
 import * as Speech from 'expo-speech';
+import { Platform } from 'react-native';
 
 import { detectLanguage } from '@/lib/text';
 
@@ -26,7 +27,13 @@ async function loadVoices(): Promise<Voice[]> {
 
 /** The best installed voice for the language, or null when the device has none. */
 export async function findVoice(lang: 'ar' | 'en'): Promise<Voice | null> {
-  const voices = (await loadVoices()).filter((v) => v.language?.toLowerCase().replace('_', '-').startsWith(lang));
+  const all = await loadVoices();
+  // Some phone browsers (Chrome and Edge on iPhone) can speak but list no voices at all.
+  // Then let the browser pick its own voice for the language instead of giving up.
+  if (!all.length && Platform.OS === 'web' && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    return { identifier: '', name: '', language: lang === 'ar' ? 'ar-SA' : 'en-US', quality: Speech.VoiceQuality.Default };
+  }
+  const voices = all.filter((v) => v.language?.toLowerCase().replace('_', '-').startsWith(lang));
   if (!voices.length) return null;
   const score = (v: Voice) =>
     (v.quality === Speech.VoiceQuality.Enhanced ? 4 : 0) +
@@ -69,7 +76,7 @@ export function readAloud(
     };
     Speech.speak(parts[index], {
       language: opts.voice?.language ?? (lang === 'ar' ? 'ar-SA' : 'en-US'),
-      voice: opts.voice?.identifier,
+      voice: opts.voice?.identifier || undefined,
       rate: lang === 'ar' ? 0.85 : 0.92,
       onDone: next,
       onStopped: () => {},
