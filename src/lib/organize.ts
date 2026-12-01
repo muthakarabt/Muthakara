@@ -38,6 +38,14 @@ function isQuestionLine(line: string): boolean {
 
 const strip = (line: string, mark: RegExp) => line.replace(mark, '').trim();
 
+/** A line that starts a question on its own ("ما هو…", "هل…", "What is…"), so nothing before it belongs to it. */
+const QUESTION_START =
+  /^\s*(?:(?:\d+|[٠-٩]+)\s*[-.)]\s*)?(?:[وف]?(?:ما|ماذا|لماذا|لم|هل|أ?كيف|متى|أين|اين|من|كم|أي|اي|علل|عرف|عرّف|اذكر|بين|بيّن|وضح|وضّح|قارن)|what|why|how|when|where|who|which|is|are|do|does|can|define|explain|list|name)(?=\s)/iu;
+/** Ends a sentence, so the next line starts something new. */
+const SENTENCE_END = /[.!؟?:：»"]\s*$/u;
+/** At most this many earlier lines are pulled into a question that wraps over lines. */
+const MAX_LEAD_LINES = 3;
+
 export function organize(pages: string[], pageLabel: (n: number) => string): Organized {
   const lessons: { title: string; lines: string[] }[] = [];
   const questions: FoundQuestion[] = [];
@@ -82,6 +90,22 @@ export function organize(pages: string[], pageLabel: (n: number) => string): Org
     if (isQuestionLine(text) && !A_MARK.test(text)) {
       // Collect the rest of the question (when marked "س:" it may run over lines), then its answer.
       let question = strip(strip(text, Q_MARK), LIST_NUMBER);
+      // A question that wraps over lines in the book ends in "؟" only on its last line: take the
+      // lines just before it in the same paragraph too, so the question is not cut in half.
+      let lead = 0;
+      if (!Q_MARK.test(text) && !QUESTION_START.test(cleanOcrText(text))) {
+        const ls = current.lines;
+        while (lead < MAX_LEAD_LINES && lead < ls.length) {
+          const prev = ls[ls.length - 1 - lead];
+          // A short line (a title such as "أسئلة") is not the start of a sentence that runs on.
+          const short = prev.split(/\s+/).filter(Boolean).length < 4;
+          if (!prev || short || SENTENCE_END.test(prev) || isQuestionLine(prev)) break;
+          lead++;
+          if (QUESTION_START.test(prev) || Q_MARK.test(prev)) break;
+        }
+      }
+      const leadLines = lead ? current.lines.slice(current.lines.length - lead) : [];
+      if (leadLines.length) question = [...leadLines.map((l) => strip(strip(l, Q_MARK), LIST_NUMBER)), question].join(' ');
       let j = i + 1;
       if (Q_MARK.test(text) && !/[؟?]\s*$/.test(text)) {
         while (j < lines.length && lines[j].text && !A_MARK.test(lines[j].text) && !/[؟?]\s*$/.test(question)) {
@@ -100,8 +124,11 @@ export function organize(pages: string[], pageLabel: (n: number) => string): Org
         if (isHeading(t) || (Q_MARK.test(t) && !A_MARK.test(t)) || (answer.length && isQuestionLine(t))) break;
         answer.push(answer.length === 0 ? strip(t, A_MARK) : t);
       }
-      const a = answer.join(' ').trim();
+      // Drop OCR's stray symbols (#, ©, …) from both, the same way lessons are cleaned.
+      const a = cleanOcrText(answer.join(' ')).replace(/\s+/g, ' ').trim();
+      question = cleanOcrText(question).replace(/\s+/g, ' ').trim();
       if (question && a) {
+        if (lead) current.lines.splice(current.lines.length - lead, lead);
         questions.push({ question, answer: a, lesson: current.title });
         i = j - 1;
         continue;

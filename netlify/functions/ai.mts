@@ -45,6 +45,7 @@ const KINDS = [
   ['notes', 'كلمات وسؤال', 0.0003],
   ['judge', 'فحص المعنى', 0.00015],
   ['exam', 'نماذج الاختبار', 0.004],
+  ['fix', 'تصحيح القراءة', 0.001],
 ] as const;
 
 async function usagePage(token: string | null): Promise<Response> {
