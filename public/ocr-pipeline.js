@@ -252,6 +252,31 @@
     return result.trim();
   }
 
+  /*
+   * Spots a broken hidden text layer: some Arabic PDFs map their letters to the
+   * wrong characters, so the copied text reads "gLY8 Jq ,..!>&0" instead of Arabic.
+   * Same check as src/lib/text-quality.ts: keep the two in step.
+   */
+  const EDGE_PUNCT = /^[\s.,،؛;:!?؟()[\]{}«»"'“”‘’\-–—…*•·]+|[\s.,،؛;:!?؟()[\]{}«»"'“”‘’\-–—…*•·]+$/g;
+  const ARABIC_WORD = /^[\u0621-\u063A\u0641-\u064A\u066E-\u06D3\u06D5\u06FA-\u06FF\u0640\u064B-\u065F\u0670]+$/;
+  const LATIN_WORD = /^[A-Za-z]+(?:['’-][A-Za-z]+)*$/;
+  const NUMBER = /^[0-9٠-٩۰-۹]+(?:[.,/:-][0-9٠-٩۰-۹]+)*%?$/;
+
+  function isCleanWord(token) {
+    const t = token.replace(EDGE_PUNCT, '');
+    if (!t) return true;
+    if (ARABIC_WORD.test(t) || NUMBER.test(t)) return true;
+    if (!LATIN_WORD.test(t)) return false;
+    if (t.length === 1) return /^[aAI]$/.test(t);
+    return /^[a-z'’-]+$/.test(t) || /^[A-Z][a-z'’-]+$/.test(t) || /^[A-Z'’-]+$/.test(t);
+  }
+
+  function looksGarbled(text) {
+    const tokens = text.split(/\s+/).filter(Boolean);
+    if (tokens.length < 4) return false;
+    return tokens.filter(isCleanWord).length / tokens.length < 0.6;
+  }
+
   async function renderPage(page) {
     const base = page.getViewport({ scale: 1 });
     const scale = Math.min(3, 2000 / base.width);
@@ -298,8 +323,8 @@
     for (let i = from; i <= last; i++) {
       const page = await doc.getPage(i);
       let text = await pageText(page);
-      if (text.replace(/\s/g, '').length < 40) {
-        // A scanned page: no text inside the file, so read the picture.
+      if (text.replace(/\s/g, '').length < 40 || looksGarbled(text)) {
+        // A scanned page (no text inside the file), or text whose font is broken: read the picture.
         const image = await renderPage(page);
         text = await recognize(image, function (p) {
           if (onProgress) onProgress((i - from + p) / n, i);

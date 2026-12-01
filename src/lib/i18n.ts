@@ -181,6 +181,12 @@ function arabic(f: boolean, profile: Profile) {
     fileTooBig: 'الملف كبير على الجوال (أكثر من 15 ميغا). قسّمه أو صوّر الصفحات المهمة.',
     pagesReadOf: (from: number, to: number, total: number) => `قريت الصفحات من ${from} إلى ${to}، من أصل ${total}.`,
     countingPages: 'أعدّ صفحات الملف…',
+    pagesSkippedGarbled: (n: number) =>
+      n === 1
+        ? `صفحة وحدة ما قدرت أقرأها صح، فتركتها. ${g('صوّرها', 'صوّريها')} إذا ${g('تحتاجها', 'تحتاجينها')}.`
+        : n === 2
+          ? `صفحتين ما قدرت أقرأهم صح، فتركتهم. ${g('صوّرهم', 'صوّريهم')} إذا ${g('تحتاجهم', 'تحتاجينهم')}.`
+          : `${n} صفحات ما قدرت أقرأها صح، فتركتها. ${g('صوّرها', 'صوّريها')} إذا ${g('تحتاجها', 'تحتاجينها')}.`,
     pdfPagesTotal: (n: number) => `الملف فيه ${n} صفحة`,
     pdfChooseHint: (max: number) =>
       g(
@@ -667,6 +673,8 @@ function english(profile: Profile): Dict {
     fileTooBig: 'The file is too big for the phone (over 15 MB). Split it or snap the important pages.',
     pagesReadOf: (from, to, total) => `Read pages ${from} to ${to} of ${total}.`,
     countingPages: 'Counting the pages…',
+    pagesSkippedGarbled: (n) =>
+      n === 1 ? "1 page couldn't be read properly, so I left it out. Snap it if you need it." : `${n} pages couldn't be read properly, so I left them out. Snap them if you need them.`,
     pdfPagesTotal: (n) => `The file has ${n} pages`,
     pdfChooseHint: (max) => `I read up to ${max} pages at a time. Pick which pages, and upload the file again for the rest.`,
     pdfFrom: 'From page',
