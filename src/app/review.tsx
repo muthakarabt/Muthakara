@@ -5,6 +5,7 @@ import { View } from 'react-native';
 import Animated, { FlipInEasyY, ZoomIn } from 'react-native-reanimated';
 
 import { GoalClock, useStudyClock } from '@/components/goal-clock';
+import { KeyTerms } from '@/components/key-terms';
 import { PageView } from '@/components/page-view';
 import { BreakScreen, useBreaks } from '@/components/break-time';
 import { Quiz, gradeFor, type QuizOutcome } from '@/components/quiz';
@@ -236,7 +237,7 @@ function FlipReview({ page, onGrade }: { page: PageWithSubject; onGrade: (g: Gra
               <Txt variant="caption" muted>
                 {s.keywords}
               </Txt>
-              <Txt variant="heading">{keywords}</Txt>
+              <KeyTerms text={keywords} />
             </Card>
           ) : null}
           {page.uri ? <PageView page={page} height={340} /> : null}
