@@ -42,9 +42,9 @@ export function aiAvailable(): boolean {
 }
 
 async function call<T>(
-  mode: 'split' | 'notes' | 'judge' | 'exam' | 'fix',
+  mode: 'split' | 'notes' | 'judge' | 'exam' | 'fix' | 'fixqa',
   text: string,
-  extra: Record<string, string | boolean> = {},
+  extra: Record<string, unknown> = {},
 ): Promise<T> {
   const token = await accessToken();
   if (!token) throw new HelperError('sign_in');
@@ -119,4 +119,20 @@ export async function aiExamPoints(examText: string, parts: { id: number; text: 
  */
 export function aiFixReading(text: string, question = ''): Promise<{ text: string; question: string }> {
   return call('fix', text, question ? { question } : {});
+}
+
+/** Pages per request for aiFixQuestions (the function accepts up to 3 photos). */
+export const FIX_QA_PAGES = 3;
+
+/**
+ * Copies question-and-answer pairs exactly from photos of the book pages they came from
+ * (base64 JPEG), fixing OCR mistakes and questions that were cut. Returns the pairs in the
+ * same order. Spends one free use per request.
+ */
+export async function aiFixQuestions(
+  items: { question: string; answer: string }[],
+  images: string[],
+): Promise<{ question: string; answer: string }[]> {
+  const { items: fixed } = await call<{ items: { question: string; answer: string }[] }>('fixqa', '', { items, images });
+  return fixed;
 }
