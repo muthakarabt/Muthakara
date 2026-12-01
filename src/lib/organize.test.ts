@@ -59,3 +59,35 @@ test('English lecture notes with Q/A', () => {
   assert.equal(r.lessons[0].title, 'Lecture 4: Cells');
   assert.deepEqual(r.questions[0], { question: 'What do mitochondria do?', answer: 'They produce energy.', lesson: 'Lecture 4: Cells' });
 });
+
+test('a question that wraps over lines is taken whole, not cut', () => {
+  const r = organize(
+    [
+      `الدرس الأول: التوحيد
+العبادة اسم جامع لكل ما يحبه الله ويرضاه من الأقوال والأعمال.
+
+فإن قال: أنا أطعت الله ونحرت له وسألته وحده
+فقل له: إذا ذبحت لمخلوق هل هذا عبادة؟
+فلابد أن يقول: نعم، فقل له: فقد أشركت في هذه العبادة غير الله.`,
+    ],
+    label,
+  );
+  assert.equal(r.questions.length, 1);
+  assert.equal(
+    r.questions[0].question,
+    'فإن قال: أنا أطعت الله ونحرت له وسألته وحده فقل له: إذا ذبحت لمخلوق هل هذا عبادة؟',
+  );
+  // The first line of the question is no longer left in the lesson.
+  assert.ok(!r.lessons[0].text.includes('ونحرت له'));
+});
+
+test('a question line that starts on its own does not take the line before it', () => {
+  const r = organize(['أسئلة\nهذا سطر من الشرح بدون نقطة\nما هو التوحيد؟\nإفراد الله بالعبادة.'], label);
+  assert.equal(r.questions[0].question, 'ما هو التوحيد؟');
+});
+
+test("OCR's stray symbols are dropped from questions and answers", () => {
+  const r = organize(['أسئلة\n# © هل الذبح عبادة؟\nنعم © الذبح عبادة #.'], label);
+  assert.equal(r.questions[0].question, 'هل الذبح عبادة؟');
+  assert.equal(r.questions[0].answer, 'نعم الذبح عبادة.');
+});

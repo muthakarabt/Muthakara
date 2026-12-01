@@ -42,7 +42,7 @@ export function aiAvailable(): boolean {
 }
 
 async function call<T>(
-  mode: 'split' | 'notes' | 'judge' | 'exam',
+  mode: 'split' | 'notes' | 'judge' | 'exam' | 'fix',
   text: string,
   extra: Record<string, string | boolean> = {},
 ): Promise<T> {
@@ -110,4 +110,13 @@ export async function aiExamPoints(examText: string, parts: { id: number; text: 
     .slice(0, EXAM_MATERIAL_MAX);
   const { points } = await call<{ points: ExamPoint[] }>('exam', examText.slice(0, EXAM_TEXT_MAX), { material });
   return points;
+}
+
+/**
+ * Fixes reading mistakes in one lesson (and its question, for a question-and-answer lesson),
+ * keeping the wording. The screen shows the result for the student to review before saving.
+ * Spends one free use.
+ */
+export function aiFixReading(text: string, question = ''): Promise<{ text: string; question: string }> {
+  return call('fix', text, question ? { question } : {});
 }

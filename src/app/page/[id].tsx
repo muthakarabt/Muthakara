@@ -7,7 +7,7 @@ import { PageView } from '@/components/page-view';
 import { Button, Card, Icon, Input, Pill, Row, Screen, Section, Txt, confirmAction, haptic, notify } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { HelperError, aiAvailable, aiNotes } from '@/lib/claude-helper';
+import { HelperError, aiAvailable, aiFixReading, aiNotes } from '@/lib/claude-helper';
 import { useApp } from '@/lib/app-context';
 import { deletePage, getPage, resetPage, setPageImportant, updatePageNotes, type PageWithSubject } from '@/lib/db';
 import { relativeDay } from '@/lib/i18n';
@@ -29,6 +29,9 @@ export default function PageScreen() {
   const [question, setQuestion] = useState('');
   const [saved, setSaved] = useState(false);
   const [suggesting, setSuggesting] = useState(false);
+  const [fixing, setFixing] = useState(false);
+  /** The text and question before the AI fix, so the student can go back before saving. */
+  const [beforeFix, setBeforeFix] = useState<null | { text: string; question: string }>(null);
   const [speaking, setSpeaking] = useState<null | (() => void)>(null);
 
   const load = useCallback(async () => {
@@ -37,6 +40,7 @@ export default function PageScreen() {
     setText(p?.text ?? '');
     setKeywords(p?.keywords ?? '');
     setQuestion(p?.question ?? '');
+    setBeforeFix(null);
   }, [db, pageId]);
 
   useFocusEffect(
@@ -67,6 +71,29 @@ export default function PageScreen() {
     } finally {
       setSuggesting(false);
     }
+  };
+
+  /** The AI fixes reading mistakes in the text (and the question); nothing is saved until the student taps save. */
+  const fixReading = async () => {
+    setFixing(true);
+    try {
+      const withQuestion = page?.qa === 1 && question.trim() ? question.trim() : '';
+      const fixed = await aiFixReading(text.trim(), withQuestion);
+      setBeforeFix({ text, question });
+      setText(fixed.text);
+      if (withQuestion) setQuestion(fixed.question);
+    } catch (e) {
+      notify(s.aiErrors[e instanceof HelperError ? e.code : 'failed']);
+    } finally {
+      setFixing(false);
+    }
+  };
+
+  const undoFix = () => {
+    if (!beforeFix) return;
+    setText(beforeFix.text);
+    setQuestion(beforeFix.question);
+    setBeforeFix(null);
   };
 
   const listen = async () => {
@@ -192,6 +219,26 @@ export default function PageScreen() {
             dir={text ? dir : undefined}
             style={{ fontSize: 17, minHeight: 140 }}
           />
+          {beforeFix ? (
+            <Card style={{ backgroundColor: c.accentSoft }}>
+              <Txt>{s.aiFixed}</Txt>
+              <Button small variant="ghost" icon="arrow-undo-outline" title={s.aiFixUndo} onPress={undoFix} />
+            </Card>
+          ) : aiAvailable() && text.trim() ? (
+            <View style={{ gap: Spacing.one }}>
+              <Button
+                small
+                variant="secondary"
+                icon="sparkles-outline"
+                title={s.aiFixReading}
+                onPress={fixReading}
+                loading={fixing}
+              />
+              <Txt variant="caption" muted>
+                {s.aiFixHint}
+              </Txt>
+            </View>
+          ) : null}
         </Section>
 
         {page.uri ? <PageView page={page} height={320} /> : null}
