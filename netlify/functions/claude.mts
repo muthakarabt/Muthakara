@@ -28,13 +28,13 @@ You receive one passage, in Arabic or English, often read from a photo by OCR, s
 1. Fix obvious OCR mistakes (broken words, wrong letters, stray symbols). Do not paraphrase, summarise or add information: keep the author's wording.
 2. Split the passage into short study parts of about 15 to 40 words. Break at sentence ends so each part reads on its own, and keep the original order. Together the parts must cover the whole passage.
 3. For each part write:
-   - "keywords": the 3 to 6 most important words or terms from that part, separated by " · ", copied as they appear in the part.
+   - "keywords": the 2 to 5 key terms of that part, one per line (separated by "\n"). Write each term IN FULL: whole words and the whole term (e.g. "التنفس الخلوي", never "التنفس" alone or a cut word). After each term put ": " and a short, clear definition of it in one sentence, taken from the part (do not add information that is not in it).
    - "question": one short question whose answer is the main fact of that part.
 Write keywords and questions in the same language as the passage. For Arabic use clear Modern Standard Arabic.`;
 
 const NOTES_SYSTEM = `You help a student memorise one short study passage (Arabic or English) with spaced repetition.
 Write:
-- "keywords": the 3 to 6 most important words or terms from the passage, separated by " · ", copied as they appear in it.
+- "keywords": the 2 to 5 key terms of the passage, one per line (separated by "\n"). Write each term IN FULL: whole words and the whole term (e.g. "التنفس الخلوي", never "التنفس" alone or a cut word). After each term put ": " and a short, clear definition of it in one sentence, taken from the passage (do not add information that is not in it).
 - "question": one short question whose answer is the main fact of the passage.
 Use the same language as the passage. For Arabic use clear Modern Standard Arabic.`;
 
