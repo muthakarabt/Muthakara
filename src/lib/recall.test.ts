@@ -114,3 +114,11 @@ test('combined score: Claude can lift a gray-zone answer but not sink the words 
   assert.equal(combinedPercent(60, { correct: false, percent: 30 }, 80), 60);
   assert.equal(combinedPercent(60, { correct: false, percent: 95 }, 80), 79);
 });
+
+test('a spoken answer in meaning mode always goes to Claude unless the words are already perfect', () => {
+  assert.equal(needsMeaningCheck('meaning', 10, 80, true), true);
+  assert.equal(needsMeaningCheck('meaning', 95, 80, true), true);
+  assert.equal(needsMeaningCheck('meaning', 100, 80, true), false);
+  // Word-for-word texts are still scored on the device only.
+  assert.equal(needsMeaningCheck('verbatim', 60, 90, true), false);
+});

@@ -41,7 +41,11 @@ export function aiAvailable(): boolean {
   return ENDPOINT !== '';
 }
 
-async function call<T>(mode: 'split' | 'notes' | 'judge', text: string, extra: Record<string, string> = {}): Promise<T> {
+async function call<T>(
+  mode: 'split' | 'notes' | 'judge',
+  text: string,
+  extra: Record<string, string | boolean> = {},
+): Promise<T> {
   const token = await accessToken();
   if (!token) throw new HelperError('sign_in');
   let res: Response;
@@ -78,9 +82,11 @@ export type MeaningVerdict = { correct: boolean; percent: number; note: string }
 
 /**
  * Asks Claude whether a line recalled in the student's own words keeps the original's meaning.
- * Only used in 'meaning' mode when the on-device score is unclear; never for word-for-word texts.
- * Needs a signed-in account but does not spend the free uses.
+ * Only used in 'meaning' mode (when the on-device score is unclear, or for every spoken
+ * answer); never for word-for-word texts. `spoken` tells Claude the answer came from speech
+ * recognition, so it forgives recognition slips. Needs a signed-in account but does not
+ * spend the free uses.
  */
-export function aiJudgeMeaning(original: string, answer: string): Promise<MeaningVerdict> {
-  return call('judge', original, { answer });
+export function aiJudgeMeaning(original: string, answer: string, spoken = false): Promise<MeaningVerdict> {
+  return call('judge', original, spoken ? { answer, spoken: true } : { answer });
 }

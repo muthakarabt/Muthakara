@@ -9,6 +9,13 @@
   NODE_VERSION = "22"
   EXPO_NO_TELEMETRY = "1"
 
+# New features behind a flag are switched on in deploy previews only, so they can be tried
+# before they reach the live site. To turn one on for everyone, add the same variable to
+# [build.environment] above (or in the Netlify UI).
+#   EXPO_PUBLIC_VOICE_ANSWER  answer by voice in "write from memory" (needs AZURE_SPEECH_KEY / AZURE_SPEECH_REGION)
+[context.deploy-preview.environment]
+  EXPO_PUBLIC_VOICE_ANSWER = "1"
+
 # expo-sqlite runs in the browser through SharedArrayBuffer, which needs
 # cross-origin isolation. "require-corp" (not "credentialless") because Safari on
 # iPhone only supports require-corp; everything the app loads is same-origin.
