@@ -15,6 +15,7 @@ import { persistFile } from '@/lib/media';
 import { useOcr } from '@/lib/ocr';
 import { organize, type FoundQuestion, type Lesson } from '@/lib/organize';
 import { MAX_PDF_PAGES, checkRange, defaultRange, type PdfRange } from '@/lib/pdf-range';
+import { looksGarbled } from '@/lib/text-quality';
 import { detectLanguage } from '@/lib/text';
 
 type Choice = { include: boolean; important: boolean };
@@ -22,7 +23,7 @@ type State =
   | { step: 'counting' }
   | { step: 'choose'; total: number }
   | { step: 'reading'; progress: number; page: number }
-  | { step: 'done'; lessons: Lesson[]; questions: FoundQuestion[]; range: PdfRange; total: number }
+  | { step: 'done'; lessons: Lesson[]; questions: FoundQuestion[]; range: PdfRange; total: number; skipped: number }
   | { step: 'failed'; reason: 'unreadable' | 'too-big' };
 
 /**
@@ -71,14 +72,19 @@ export default function FileScreen() {
       )
         .then(({ pages, from }) => {
           if (!alive.current) return;
-          const { lessons, questions } = organize(pages, (n) => s.pageN(n + from - 1));
+          // A page that still reads as nonsense (even as a picture) is left out, never saved.
+          const skipped = pages.filter((p) => looksGarbled(p)).length;
+          const usable = pages.map((p) => (looksGarbled(p) ? '' : p));
+          const found = organize(usable, (n) => s.pageN(n + from - 1));
+          const lessons = found.lessons.filter((l) => !looksGarbled(`${l.title} ${l.text}`));
+          const questions = found.questions.filter((q) => !looksGarbled(`${q.question} ${q.answer}`));
           if (lessons.length === 0 && questions.length === 0) {
             setState({ step: 'failed', reason: 'unreadable' });
             return;
           }
           setLessonPicks(lessons.map(() => ({ include: true, important: false })));
           setQuestionPicks(questions.map(() => ({ include: true, important: false })));
-          setState({ step: 'done', lessons, questions, range: { from, to: from + pages.length - 1 }, total });
+          setState({ step: 'done', lessons, questions, range: { from, to: from + pages.length - 1 }, total, skipped });
         })
         .catch((e: Error) => {
           if (alive.current) setState({ step: 'failed', reason: e.message === 'too-big' ? 'too-big' : 'unreadable' });
@@ -342,6 +348,11 @@ export default function FileScreen() {
             {state.range.to - state.range.from + 1 < state.total ? (
               <Txt variant="caption" muted>
                 {s.pagesReadOf(state.range.from, state.range.to, state.total)}
+              </Txt>
+            ) : null}
+            {state.skipped > 0 ? (
+              <Txt variant="caption" muted>
+                {s.pagesSkippedGarbled(state.skipped)}
               </Txt>
             ) : null}
           </Card>
