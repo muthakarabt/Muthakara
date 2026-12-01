@@ -100,6 +100,7 @@ function arabic(f: boolean, profile: Profile) {
     // games
     games: {
       mix: 'منوّع',
+      ladder: 'سلّم التلميحات',
       cloze: 'أكمل الفراغ',
       type: 'اكتب من ذاكرتك',
       order: 'رتّب الكلمات',
@@ -107,6 +108,7 @@ function arabic(f: boolean, profile: Profile) {
     } as Record<GameType, string>,
     gameDescs: {
       mix: 'كل سؤال بطريقة مختلفة',
+      ladder: g('اكتب من ذاكرتك، وكل تلميح ينقّص نقاطك', 'اكتبي من ذاكرتك، وكل تلميح ينقّص نقاطك'),
       cloze: 'كلمة ناقصة واختيارات',
       type: g('تكتب الكلمات الناقصة بنفسك', 'تكتبين الكلمات الناقصة بنفسك'),
       order: 'الجملة مبعثرة ورتّبها',
@@ -121,6 +123,11 @@ function arabic(f: boolean, profile: Profile) {
     choicePrompt: g('اختر الجواب الصح', 'اختاري الجواب الصح'),
     trueFalsePrompt: 'هذا جوابه؟ صح ولا خطأ',
     answerPrompt: g('اكتب الجواب', 'اكتبي الجواب'),
+    ladderSteps: ['أول حرف', 'أول كلمة', 'اعرض الجواب'],
+    ladderStep: (step: string, points: number) => (points > 0 ? `${step} (تنزل النقاط إلى ${points})` : `${step} (بدون نقاط)`),
+    ladderPointsNow: (n: number) => `الجواب الحين بـ ${n} نقاط`,
+    ladderEarned: (n: number) => `+${n} نقاط`,
+    ladderRevealed: g('هذا هو الجواب. ركّز عليه وبيرجع لك المرة الجاية', 'هذا هو الجواب. ركّزي عليه وبيرجع لك المرة الجاية'),
     trueLabel: 'صح',
     falseLabel: 'خطأ',
 
@@ -572,9 +579,17 @@ function english(profile: Profile): Dict {
     testStyle: 'Test style',
     testStyleHint: 'You can change it any time',
 
-    games: { mix: 'Mixed', cloze: 'Fill the gap', type: 'Write from memory', order: 'Order the words', match: 'Match' },
+    games: {
+      mix: 'Mixed',
+      ladder: 'Hint ladder',
+      cloze: 'Fill the gap',
+      type: 'Write from memory',
+      order: 'Order the words',
+      match: 'Match',
+    },
     gameDescs: {
       mix: 'A different style each question',
+      ladder: 'Write from memory; every hint costs points',
       cloze: 'A missing word and choices',
       type: 'Type the missing words yourself',
       order: 'Put the scrambled sentence back',
@@ -589,6 +604,11 @@ function english(profile: Profile): Dict {
     choicePrompt: 'Pick the right answer',
     trueFalsePrompt: 'Is this the answer? True or false',
     answerPrompt: 'Type the answer',
+    ladderSteps: ['First letter', 'First word', 'Show the answer'],
+    ladderStep: (step, points) => (points > 0 ? `${step} (points drop to ${points})` : `${step} (no points)`),
+    ladderPointsNow: (n) => `Worth ${n} points now`,
+    ladderEarned: (n) => `+${n} points`,
+    ladderRevealed: 'Here is the answer. Look at it closely; it will come back next time.',
     trueLabel: 'True',
     falseLabel: 'False',
 

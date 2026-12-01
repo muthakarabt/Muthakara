@@ -3,6 +3,8 @@
  * Everything here is pure so it can be unit tested.
  */
 
+import { firstLetters } from './recall.ts';
+
 export const XP = {
   study: 10,
   testCorrect: 5,
@@ -190,6 +192,8 @@ export type TypeRound = {
   answer: string;
   /** "Finish it": only the opening words are shown and the rest is typed word for word. */
   finish?: boolean;
+  /** Hint ladder: the student may ask for hints, and each one lowers the points. */
+  ladder?: boolean;
 };
 
 /**
@@ -436,6 +440,47 @@ export function makeQaRound(
   return null;
 }
 
+// Hint ladder
+
+/** Hints in the ladder: the first letter, then the first word, then the whole answer. */
+export const LADDER_STEPS = 3;
+
+/** Points for a right answer after `hints` hints (the last step shows the answer: no points). */
+export function ladderPoints(hints: number): number {
+  return [10, 6, 3, 0][Math.min(Math.max(0, hints), LADDER_STEPS)];
+}
+
+/**
+ * What the ladder shows after `level` hints: 1 = the start of the first word,
+ * 2 = the first word (or half of a single word), 3 = the whole answer.
+ * Words still hidden are shown as blanks.
+ */
+export function ladderHint(answer: string, level: number): string {
+  const words = answer.trim().split(/\s+/).filter(Boolean);
+  if (!words.length || level <= 0) return '';
+  if (level >= LADDER_STEPS) return words.join(' ');
+  // Every hidden word stays a blank, so the student also sees how many words are missing.
+  const blanks = words.slice(1).map(() => '___');
+  if (level === 1) return [firstLetters(words[0]), ...blanks].join(' ');
+  if (words.length > 1) return [words[0], ...blanks].join(' ');
+  // A single word: show its first half, never the whole word.
+  const letters = [...words[0]];
+  const keep = Math.max(1, Math.min(letters.length - 1, Math.ceil(letters.length / 2)));
+  return `${letters.slice(0, keep).join('')}…`;
+}
+
+/** A typed round with the hint ladder: the whole answer on a question card, a missing phrase otherwise. */
+export function makeLadderRound(card: PlayCard, rng: Rng = Math.random): TypeRound | null {
+  if (isQa(card)) {
+    const whole = makeAnswerRound(card);
+    if (whole) return { ...whole, ladder: true };
+    const part = makeTypeRound({ ...card, keywords: '' }, rng);
+    return part ? { ...part, prompt: card.question.trim(), ladder: true } : null;
+  }
+  const r = makeTypeRound(card, rng);
+  return r ? { ...r, ladder: true } : null;
+}
+
 // Choosing a round
 
 export type SingleRound = ClozeRound | TypeRound | OrderRound | ChoiceRound | TrueFalseRound;
@@ -445,9 +490,14 @@ export type SingleGame = 'cloze' | 'type' | 'order';
 export function makeRound(
   card: PlayCard,
   pool: readonly PlayCard[],
-  game: SingleGame | 'mix',
+  requested: SingleGame | 'mix' | 'ladder',
   rng: Rng = Math.random,
 ): SingleRound | null {
+  if (requested === 'ladder') {
+    const r = makeLadderRound(card, rng);
+    if (r) return r;
+  }
+  const game = requested === 'ladder' ? 'mix' : requested;
   if (isQa(card)) return makeQaRound(card, pool, game, rng);
   const order: SingleGame[] =
     game === 'mix' ? shuffle(['cloze', 'type', 'order'] as SingleGame[], rng) : [game, 'cloze', 'type', 'order'];

@@ -7,13 +7,14 @@ import type { GameType } from '@/lib/db';
 
 export const GAME_ICONS: Record<GameType, IconName> = {
   mix: 'shuffle',
+  ladder: 'bulb-outline',
   cloze: 'extension-puzzle-outline',
   type: 'create-outline',
   order: 'swap-horizontal',
   match: 'git-compare-outline',
 };
 
-export const GAME_ORDER: GameType[] = ['mix', 'cloze', 'type', 'order', 'match'];
+export const GAME_ORDER: GameType[] = ['mix', 'ladder', 'cloze', 'type', 'order', 'match'];
 
 /** Lets the user choose how a subject tests them. */
 export function GamePicker({ value, onChange }: { value: GameType; onChange: (g: GameType) => void }) {

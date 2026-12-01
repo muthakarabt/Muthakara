@@ -9,7 +9,7 @@ export const DATABASE_NAME = 'muthakara.db';
 
 export type PageKind = 'image' | 'pdf' | 'text';
 
-export type GameType = 'mix' | 'cloze' | 'type' | 'order' | 'match';
+export type GameType = 'mix' | 'ladder' | 'cloze' | 'type' | 'order' | 'match';
 
 export type Profile = 'university' | 'school' | 'self';
 

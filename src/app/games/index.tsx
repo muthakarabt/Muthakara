@@ -13,7 +13,7 @@ import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useApp } from '@/lib/app-context';
 import { gamePool, type GameType, type PageWithSubject } from '@/lib/db';
-import { XP, makeMatch, makeRound, shuffle, type MatchRound, type SingleRound } from '@/lib/game';
+import { XP, ladderPoints, makeMatch, makeRound, shuffle, type MatchRound, type SingleRound } from '@/lib/game';
 import { pickForDay, withName } from '@/lib/i18n';
 import { playSound } from '@/lib/sound';
 import { todayStr } from '@/lib/srs';
@@ -81,10 +81,11 @@ export default function Games() {
     return () => clearTimeout(t);
   }, [pool, game, run]);
 
-  const finishStep = async (right: number, total: number) => {
+  /** `points` overrides the usual reward (the hint ladder pays less for each hint). */
+  const finishStep = async (right: number, total: number, points = right * XP.gameCorrect) => {
     const next = { right: score.right + right, total: score.total + total };
     setScore(next);
-    if (right > 0) await award(right * XP.gameCorrect, 'game');
+    if (points > 0) await award(points, 'game');
     if (session && index + 1 >= session.steps.length) {
       playSound('complete');
       if (next.total > 0 && next.right === next.total) await award(XP.gamePerfectBonus, 'game_perfect');
@@ -173,7 +174,11 @@ export default function Games() {
           key={`${run}-${index}`}
           round={step.round}
           seconds={settings.answerSeconds}
-          onFinish={(o: QuizOutcome) => finishStep(o.verdict === 'correct' ? 1 : 0, 1)}
+          onFinish={(o: QuizOutcome) => {
+            const right = o.verdict === 'correct' ? 1 : 0;
+            const ladder = step.round.type === 'type' && step.round.ladder;
+            void finishStep(right, 1, ladder ? right * ladderPoints(o.hints) : undefined);
+          }}
         />
       )}
     </Screen>

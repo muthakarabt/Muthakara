@@ -211,7 +211,7 @@ function TextCard({
     const r = makeRound(page, pool, game);
     if (!r) {
       // Too short to test: count it as studied.
-      onDone({ verdict: 'correct', firstTry: true });
+      onDone({ verdict: 'correct', firstTry: true, hints: 0 });
       return;
     }
     playSound('flip');
