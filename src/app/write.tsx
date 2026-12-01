@@ -41,6 +41,7 @@ import { findVoice, readAloud, stopReading } from '@/lib/speech';
 import { afterStudy, todayStr } from '@/lib/srs';
 import { detectLanguage } from '@/lib/text';
 import { getWriteStrings } from '@/lib/write-strings';
+import { MAX_RECORD_SECONDS, VoiceError, startRecording, transcribe, voiceAnswerEnabled, type Recording } from '@/lib/voice-answer';
 
 type Item = { page: PageWithSubject; review: boolean };
 
@@ -145,11 +146,29 @@ function ItemSession({
   const [outcome, setOutcome] = useState<{ text: string; percent?: number } | null>(null);
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const breaks = useBreaks();
+  // Answer by voice: the text came from speech recognition (graded by meaning, audio never kept).
+  const [spoken, setSpoken] = useState(false);
+  const [voice, setVoice] = useState<'idle' | 'recording' | 'transcribing'>('idle');
+  const [recSecs, setRecSecs] = useState(0);
+  const recRef = useRef<Recording | null>(null);
+  const canSpeak = useMemo(() => voiceAnswerEnabled(), []);
 
   useEffect(() => {
     getRecallPrefs(db, page.subject_id).then(setPrefs);
   }, [db, page.subject_id]);
-  useEffect(() => () => stopReading(), []);
+  useEffect(
+    () => () => {
+      stopReading();
+      recRef.current?.cancel();
+    },
+    [],
+  );
+  useEffect(() => {
+    if (voice !== 'recording') return;
+    const started = Date.now();
+    const t = setInterval(() => setRecSecs(Math.floor((Date.now() - started) / 1000)), 500);
+    return () => clearInterval(t);
+  }, [voice]);
 
   const line = lines[li] ?? '';
   const pass = prefs?.pass ?? 90;
@@ -165,6 +184,45 @@ function ItemSession({
       return;
     }
     setInput(next);
+    if (!next.trim()) setSpoken(false);
+  };
+
+  const stopSpeaking = async () => {
+    const rec = recRef.current;
+    recRef.current = null;
+    if (!rec) return;
+    setVoice('transcribing');
+    try {
+      const clip = await rec.stop();
+      const text = clip && clip.seconds >= 0.4 ? await transcribe(clip.wav, lang) : '';
+      if (!text) {
+        notify(w.heardNothing);
+        haptic('error');
+      } else {
+        setInput(text);
+        setSpoken(true);
+      }
+    } catch (e) {
+      notify(w.voiceErrors[e instanceof VoiceError ? e.code : 'busy']);
+      haptic('error');
+    } finally {
+      setVoice('idle');
+    }
+  };
+
+  const startSpeaking = async () => {
+    if (voice !== 'idle') return;
+    stopReading();
+    setRecSecs(0);
+    setVoice('recording');
+    try {
+      recRef.current = await startRecording(() => void stopSpeaking());
+      haptic('light');
+    } catch (e) {
+      setVoice('idle');
+      notify(w.voiceErrors[e instanceof VoiceError ? e.code : 'busy']);
+      haptic('error');
+    }
   };
 
   const check = async () => {
@@ -173,10 +231,10 @@ function ItemSession({
     setResult(r);
     setPhase('feedback');
     let verdict: MeaningVerdict | null = null;
-    if (needsMeaningCheck(prefs.mode, r.percent, pass) && aiAvailable() && signedIn) {
+    if (needsMeaningCheck(prefs.mode, r.percent, pass, spoken) && aiAvailable() && signedIn) {
       setAi('checking');
       try {
-        verdict = await aiJudgeMeaning(line, input);
+        verdict = await aiJudgeMeaning(line, input, spoken);
         setAi(verdict);
       } catch (e) {
         setAi('failed');
@@ -201,6 +259,7 @@ function ItemSession({
   const nextLine = () => {
     breaks.check();
     setInput('');
+    setSpoken(false);
     setResult(null);
     setAi(null);
     if (li + 1 < lines.length) {
@@ -227,6 +286,7 @@ function ItemSession({
     }
     setLevel(step.level);
     setInput('');
+    setSpoken(false);
     setResult(null);
     setAi(null);
     setPhase('typing');
@@ -397,8 +457,34 @@ function ItemSession({
               }}
             />
 
+            {phase === 'typing' && spoken && input.trim() ? (
+              <Txt variant="caption" muted>
+                {w.spokenHint}
+              </Txt>
+            ) : null}
+
             {phase === 'typing' ? (
-              <Button icon="checkmark" title={w.check} onPress={check} disabled={!input.trim()} />
+              <>
+                {canSpeak ? (
+                  voice === 'recording' ? (
+                    <Button
+                      variant="secondary"
+                      icon="stop-circle-outline"
+                      title={`${w.stopSpeak} · ${w.listening(Math.min(recSecs, MAX_RECORD_SECONDS))}`}
+                      onPress={() => void stopSpeaking()}
+                    />
+                  ) : (
+                    <Button
+                      variant="secondary"
+                      icon="mic-outline"
+                      title={voice === 'transcribing' ? w.transcribing : w.speak}
+                      onPress={() => void startSpeaking()}
+                      disabled={voice !== 'idle'}
+                    />
+                  )
+                ) : null}
+                <Button icon="checkmark" title={w.check} onPress={check} disabled={!input.trim() || voice !== 'idle'} />
+              </>
             ) : result ? (
               <Feedback
                 result={result}

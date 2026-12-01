@@ -190,8 +190,17 @@ export function gradeFromPercent(percent: number, pass = PASS): 'good' | 'hard' 
  */
 export const GRAY_ZONE_FLOOR = 40;
 
-export function needsMeaningCheck(mode: RecallMode, percent: number, pass = DEFAULT_PASS.meaning): boolean {
-  return mode === 'meaning' && percent >= GRAY_ZONE_FLOOR && percent < pass;
+export function needsMeaningCheck(
+  mode: RecallMode,
+  percent: number,
+  pass = DEFAULT_PASS.meaning,
+  spoken = false,
+): boolean {
+  if (mode !== 'meaning') return false;
+  // A spoken answer is graded by meaning: speech recognition spells words its own way,
+  // so the word score alone can't be trusted unless it is already full.
+  if (spoken) return percent < 100;
+  return percent >= GRAY_ZONE_FLOOR && percent < pass;
 }
 
 /**
