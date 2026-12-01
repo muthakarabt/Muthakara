@@ -66,6 +66,8 @@ export function Quiz({
   const [placed, setPlaced] = useState<number[]>([]); // positions in round.shuffled
   const [hints, setHints] = useState(0);
   const ladder = round.type === 'type' && !!round.ladder;
+  // The ladder first shows the whole text for a short look; the clock starts once it is hidden.
+  const [looking, setLooking] = useState(ladder);
 
   const done = outcome !== null;
 
@@ -107,7 +109,7 @@ export function Quiz({
   const onTimeUp = useEffectEvent(() => grade('wrong', true));
 
   useEffect(() => {
-    if (done) return;
+    if (done || looking) return;
     const started = Date.now();
     const id = setInterval(() => {
       const remaining = seconds - Math.floor((Date.now() - started) / 1000);
@@ -118,7 +120,7 @@ export function Quiz({
       }
     }, 250);
     return () => clearInterval(id);
-  }, [attempt, done, seconds]);
+  }, [attempt, done, seconds, looking]);
 
   const lang = detectLanguage(
     round.type === 'order'
@@ -192,6 +194,18 @@ export function Quiz({
       {filled ? ` ${filled} ` : ' ________ '}
     </Text>
   );
+
+  if (looking && round.type === 'type') {
+    return (
+      <LookFirst
+        question={question}
+        qDir={qDir}
+        text={`${round.before}${round.answer}${round.after}`.trim()}
+        dir={dir}
+        onDone={() => setLooking(false)}
+      />
+    );
+  }
 
   return (
     <View style={{ gap: Spacing.four }}>
@@ -500,5 +514,77 @@ function HintLadder({
         onPress={onHint}
       />
     </Card>
+  );
+}
+
+/** Seconds the hint ladder shows the whole text before it is hidden. */
+export const LOOK_SECONDS = 15;
+
+/** Shows the whole text with a countdown, then hides it; the student may start early. */
+function LookFirst({
+  question,
+  qDir,
+  text,
+  dir,
+  onDone,
+}: {
+  question?: string;
+  qDir: 'rtl' | 'ltr';
+  text: string;
+  dir: 'rtl' | 'ltr';
+  onDone: () => void;
+}) {
+  const { s } = useApp();
+  const c = useTheme();
+  const [left, setLeft] = useState(LOOK_SECONDS);
+  const finish = useEffectEvent(onDone);
+
+  useEffect(() => {
+    const started = Date.now();
+    const id = setInterval(() => {
+      const remaining = LOOK_SECONDS - Math.floor((Date.now() - started) / 1000);
+      setLeft(remaining);
+      if (remaining <= 0) {
+        clearInterval(id);
+        finish();
+      }
+    }, 250);
+    return () => clearInterval(id);
+  }, []);
+
+  return (
+    <View style={{ gap: Spacing.four }}>
+      <Card tone="accent">
+        <Row style={{ justifyContent: 'space-between' }}>
+          <Row gap={Spacing.two}>
+            <Icon name="eye-outline" size={20} color={c.accent} />
+            <Txt variant="heading">{s.lookFirst}</Txt>
+          </Row>
+          <Txt variant="title" color={c.accent}>
+            {Math.max(0, left)}
+          </Txt>
+        </Row>
+        <ProgressBar value={Math.max(0, left) / LOOK_SECONDS} height={6} color={c.accent} />
+        <Txt variant="caption" muted>
+          {s.lookFirstHint}
+        </Txt>
+      </Card>
+      {question ? (
+        <Card>
+          <Row align="flex-start">
+            <Icon name="help-circle-outline" size={24} color={c.accent} />
+            <Txt variant="heading" dir={qDir} style={{ flex: 1 }}>
+              {question}
+            </Txt>
+          </Row>
+        </Card>
+      ) : null}
+      <Card>
+        <Txt variant="reading" dir={dir}>
+          {text}
+        </Txt>
+      </Card>
+      <Button title={s.lookFirstStart} icon="create-outline" onPress={onDone} />
+    </View>
   );
 }
