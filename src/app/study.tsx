@@ -27,6 +27,7 @@ import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useApp } from '@/lib/app-context';
 import {
+  gameOf,
   getPage,
   markStudied,
   nextNewPages,
@@ -132,7 +133,7 @@ export default function Study() {
           <Pill text={page.label} />
         </Row>
         {page.text.trim() ? (
-          <TextCard key={`${page.id}-${page.text.length}`} page={page} pool={queue} onDone={(o) => finishPage({ correct: o.verdict === 'correct' })} />
+          <TextCard key={`${page.id}-${page.text.length}`} page={page} onDone={(o) => finishPage({ correct: o.verdict === 'correct' })} />
         ) : (
           <NotesCard key={`${page.id}-${page.text.length}`} page={page} onDone={(notes) => finishPage({ notes })} />
         )}
@@ -158,11 +159,9 @@ type Phase = 'listen' | 'look' | 'test';
 /** A passage: listen to it, take a last look, then a quick timed test. */
 function TextCard({
   page,
-  pool,
   onDone,
 }: {
   page: PageWithSubject;
-  pool: PageWithSubject[];
   onDone: (o: QuizOutcome) => void;
 }) {
   const { s, settings } = useApp();
@@ -207,8 +206,8 @@ function TextCard({
 
   const startTest = () => {
     stopReading();
-    const game = page.subject_game === 'match' ? 'mix' : page.subject_game;
-    const r = makeRound(page, pool, game);
+    const game = gameOf(page.subject_game);
+    const r = makeRound(page, game);
     if (!r) {
       // Too short to test: count it as studied.
       onDone({ verdict: 'correct', firstTry: true, hints: 0 });

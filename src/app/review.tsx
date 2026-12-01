@@ -26,7 +26,7 @@ import {
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useApp } from '@/lib/app-context';
-import { duePages, examPages, recordReview, type PageWithSubject } from '@/lib/db';
+import { duePages, examPages, gameOf, recordReview, type PageWithSubject } from '@/lib/db';
 import { XP, makeFinishRound, makeRound, type SingleRound } from '@/lib/game';
 import { pickForDay, relativeDay, withName } from '@/lib/i18n';
 import { playSound } from '@/lib/sound';
@@ -136,7 +136,7 @@ export default function Review() {
         <Pill tone="accent" text={page.label} />
       </Row>
       {page.text.trim() ? (
-        <TextReview key={`${page.id}-${index}`} page={page} pool={queue} cram={cram} onGrade={grade} />
+        <TextReview key={`${page.id}-${index}`} page={page} cram={cram} onGrade={grade} />
       ) : (
         <FlipReview key={`${page.id}-${index}`} page={page} onGrade={grade} />
       )}
@@ -151,12 +151,10 @@ export default function Review() {
  */
 function TextReview({
   page,
-  pool,
   cram,
   onGrade,
 }: {
   page: PageWithSubject;
-  pool: PageWithSubject[];
   cram: boolean;
   onGrade: (g: Grade) => void;
 }) {
@@ -164,7 +162,7 @@ function TextReview({
   const [round] = useState<SingleRound | null>(
     () =>
       (cram && page.subject_mode === 'verbatim' && !page.qa ? makeFinishRound(page, page.stage) : null) ??
-      makeRound(page, pool, page.subject_game === 'match' ? 'mix' : page.subject_game),
+      makeRound(page, gameOf(page.subject_game)),
   );
   if (!round) return <FlipReview page={page} onGrade={onGrade} />;
   return (

@@ -5,42 +5,29 @@ import { View } from 'react-native';
 import Animated, { ZoomIn } from 'react-native-reanimated';
 
 import { GAME_ICONS, GAME_ORDER } from '@/components/game-picker';
-import { MatchBoard } from '@/components/match-board';
 import { Quiz, type QuizOutcome } from '@/components/quiz';
 import { useRewards } from '@/components/rewards';
 import { Button, Card, Empty, GradientCard, Icon, IconBadge, Pill, ProgressBar, Row, Screen, Txt } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useApp } from '@/lib/app-context';
-import { gamePool, type GameType, type PageWithSubject } from '@/lib/db';
-import { XP, ladderPoints, makeMatch, makeRound, shuffle, type MatchRound, type SingleRound } from '@/lib/game';
+import { gameOf, gamePool, type GameType, type PageWithSubject } from '@/lib/db';
+import { XP, ladderPoints, makeRound, shuffle, type SingleRound } from '@/lib/game';
 import { pickForDay, withName } from '@/lib/i18n';
 import { playSound } from '@/lib/sound';
 import { todayStr } from '@/lib/srs';
 
 const ROUND_SIZE = 8;
 
-type Step = { kind: 'single'; round: SingleRound } | { kind: 'match'; round: MatchRound };
-
 /** Builds a short session of questions from the user's own text. */
-function buildSession(pool: PageWithSubject[], game: GameType): { steps: Step[]; fellBack: boolean } {
-  if (game === 'match') {
-    const steps: Step[] = [];
-    const cards = shuffle(pool);
-    for (let i = 0; i < cards.length && steps.length < 3; i += 4) {
-      const r = makeMatch(cards.slice(i, i + 4));
-      if (r) steps.push({ kind: 'match', round: r });
-    }
-    if (steps.length) return { steps, fellBack: false };
-    return { steps: buildSession(pool, 'cloze').steps, fellBack: true };
-  }
-  const steps: Step[] = [];
+function buildSession(pool: PageWithSubject[], game: GameType): SingleRound[] {
+  const steps: SingleRound[] = [];
   for (const card of shuffle(pool)) {
     if (steps.length >= ROUND_SIZE) break;
-    const r = makeRound(card, pool, game);
-    if (r) steps.push({ kind: 'single', round: r });
+    const r = makeRound(card, game);
+    if (r) steps.push(r);
   }
-  return { steps, fellBack: false };
+  return steps;
 }
 
 export default function Games() {
@@ -52,8 +39,8 @@ export default function Games() {
   const c = useTheme();
 
   const [pool, setPool] = useState<PageWithSubject[] | null>(null);
-  const [game, setGame] = useState<GameType | null>((params.game as GameType) ?? null);
-  const [session, setSession] = useState<{ steps: Step[]; fellBack: boolean } | null>(null);
+  const [game, setGame] = useState<GameType | null>(params.game ? gameOf(params.game) : null);
+  const [session, setSession] = useState<{ steps: SingleRound[] } | null>(null);
   const [index, setIndex] = useState(0);
   const [score, setScore] = useState({ right: 0, total: 0 });
   const [run, setRun] = useState(0);
@@ -74,7 +61,7 @@ export default function Games() {
     const built = buildSession(pool, game);
     // Building is synchronous but cheap; schedule it so the state update happens outside the effect body.
     const t = setTimeout(() => {
-      setSession(built);
+      setSession({ steps: built });
       setIndex(0);
       setScore({ right: 0, total: 0 });
     }, 0);
@@ -162,25 +149,16 @@ export default function Games() {
   return (
     <Screen title={title} right={<Pill tone="sky" text={`${index + 1}/${session.steps.length}`} />}>
       <ProgressBar value={index / session.steps.length} color={c.sky} height={6} />
-      {session.fellBack && index === 0 ? (
-        <Card tone="warning">
-          <Txt variant="caption">{s.needTwoForMatch}</Txt>
-        </Card>
-      ) : null}
-      {step.kind === 'match' ? (
-        <MatchBoard key={`${run}-${index}`} round={step.round} onFinish={finishStep} />
-      ) : (
-        <Quiz
-          key={`${run}-${index}`}
-          round={step.round}
-          seconds={settings.answerSeconds}
-          onFinish={(o: QuizOutcome) => {
-            const right = o.verdict === 'correct' ? 1 : 0;
-            const ladder = step.round.type === 'type' && step.round.ladder;
-            void finishStep(right, 1, ladder ? right * ladderPoints(o.hints) : undefined);
-          }}
-        />
-      )}
+      <Quiz
+        key={`${run}-${index}`}
+        round={step}
+        seconds={settings.answerSeconds}
+        onFinish={(o: QuizOutcome) => {
+          const right = o.verdict === 'correct' ? 1 : 0;
+          const ladder = step.type === 'type' && step.ladder;
+          void finishStep(right, 1, ladder ? right * ladderPoints(o.hints) : undefined);
+        }}
+      />
     </Screen>
   );
 }

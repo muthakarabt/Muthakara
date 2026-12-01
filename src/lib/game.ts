@@ -133,7 +133,7 @@ function pickKeyWord(candidates: { word: string; index: number }[], rng: Rng) {
   return ranked[Math.floor(rng() * Math.min(3, ranked.length))];
 }
 
-// Fill the gap (multiple choice)
+// Fill the gap: one key word is hidden and typed from memory, with its first letter as a hint.
 
 export type ClozeRound = {
   type: 'cloze';
@@ -144,31 +144,15 @@ export type ClozeRound = {
   before: string;
   after: string;
   answer: string;
-  options: string[];
+  /** The start of the hidden word (e.g. "الم…"), shown in the blank. */
+  hint: string;
 };
 
-export function makeCloze(card: PlayCard, pool: readonly PlayCard[], rng: Rng = Math.random): ClozeRound | null {
+export function makeCloze(card: PlayCard, rng: Rng = Math.random): ClozeRound | null {
   const text = passageOf(card);
   const candidates = candidateWords(text);
   if (candidates.length < 2) return null; // a single word leaves no context to recall from
   const pick = pickKeyWord(candidates, rng);
-
-  const seen = new Set([pick.word.toLowerCase()]);
-  const distractors: string[] = [];
-  const others = shuffle(
-    pool.filter((p) => p.id !== card.id).flatMap((p) => candidateWords(passageOf(p)).map((c) => c.word)),
-    rng,
-  );
-  const sameText = shuffle(candidates.map((c) => c.word), rng);
-  for (const w of [...others, ...sameText]) {
-    if (distractors.length === 3) break;
-    const key = w.toLowerCase();
-    if (seen.has(key)) continue;
-    seen.add(key);
-    distractors.push(w);
-  }
-  if (distractors.length < 1) return null;
-
   return {
     type: 'cloze',
     cardId: card.id,
@@ -176,7 +160,7 @@ export function makeCloze(card: PlayCard, pool: readonly PlayCard[], rng: Rng = 
     before: text.slice(0, pick.index),
     after: text.slice(pick.index + pick.word.length),
     answer: pick.word,
-    options: shuffle([pick.word, ...distractors], rng),
+    hint: firstLetters(pick.word),
   };
 }
 
@@ -284,127 +268,7 @@ export function orderScore(answer: readonly string[], attempt: readonly string[]
   return answer.filter((w, i) => attempt[i] === w).length / answer.length;
 }
 
-// Match the pairs
-
-export type MatchCard = {
-  key: string;
-  pairId: number;
-  side: 'prompt' | 'answer';
-  text: string;
-  imageUri?: string;
-};
-
-export type MatchRound = { type: 'match'; prompts: MatchCard[]; answers: MatchCard[] };
-
-function clip(text: string, max = 70): string {
-  const t = text.trim().replace(/\s+/g, ' ');
-  return [...t].length > max ? [...t].slice(0, max - 1).join('') + '…' : t;
-}
-
-/**
- * Pairs the start of each passage with its ending (or a question with its notes).
- * Needs at least two cards; prompts and answers are shuffled independently.
- */
-export function makeMatch(pool: readonly PlayCard[], size = 4, rng: Rng = Math.random): MatchRound | null {
-  const usable = shuffle(
-    pool.filter((p) => isQa(p) || passageOf(p).split(/\s+/).length >= 4 || (p.question.trim() && p.keywords.trim())),
-    rng,
-  ).slice(0, size);
-  if (usable.length < 2) return null;
-  const prompts: MatchCard[] = [];
-  const answers: MatchCard[] = [];
-  for (const p of usable) {
-    if (isQa(p)) {
-      prompts.push({ key: `q${p.id}`, pairId: p.id, side: 'prompt', text: clip(p.question) });
-      answers.push({ key: `a${p.id}`, pairId: p.id, side: 'answer', text: clip(p.text) });
-      continue;
-    }
-    if (!p.text.trim() && p.question.trim() && p.keywords.trim()) {
-      prompts.push({ key: `q${p.id}`, pairId: p.id, side: 'prompt', text: clip(p.question) });
-      answers.push({ key: `a${p.id}`, pairId: p.id, side: 'answer', text: clip(p.keywords) });
-      continue;
-    }
-    const w = passageOf(p).split(/\s+/);
-    const cut = Math.max(2, Math.min(w.length - 2, Math.round(w.length / 2)));
-    prompts.push({ key: `q${p.id}`, pairId: p.id, side: 'prompt', text: clip(w.slice(0, cut).join(' ')) + ' …' });
-    answers.push({ key: `a${p.id}`, pairId: p.id, side: 'answer', text: '… ' + clip(w.slice(cut).join(' ')) });
-  }
-  return { type: 'match', prompts: shuffle(prompts, rng), answers: shuffle(answers, rng) };
-}
-
 // Question cards
-
-/** Pick the right answer to the question among answers of other question cards. */
-export type ChoiceRound = {
-  type: 'choice';
-  cardId: number;
-  subject: string;
-  prompt: string;
-  answer: string;
-  options: string[];
-};
-
-/** Is this the answer to the question? */
-export type TrueFalseRound = {
-  type: 'truefalse';
-  cardId: number;
-  subject: string;
-  prompt: string;
-  shown: string;
-  /** The real answer, shown afterwards. */
-  answer: string;
-  isTrue: boolean;
-};
-
-function otherAnswers(card: PlayCard, pool: readonly PlayCard[], rng: Rng): string[] {
-  const own = card.text.trim().replace(/\s+/g, ' ');
-  const seen = new Set([own]);
-  const out: string[] = [];
-  // Same subject first: those answers look most alike.
-  const sorted = shuffle(pool.filter((p) => p.id !== card.id && isQa(p)), rng).sort(
-    (a, b) => Number(b.subject_title === card.subject_title) - Number(a.subject_title === card.subject_title),
-  );
-  for (const p of sorted) {
-    const t = p.text.trim().replace(/\s+/g, ' ');
-    if (!seen.has(t)) {
-      seen.add(t);
-      out.push(t);
-    }
-  }
-  return out;
-}
-
-export function makeChoice(card: PlayCard, pool: readonly PlayCard[], rng: Rng = Math.random): ChoiceRound | null {
-  if (!isQa(card)) return null;
-  const others = otherAnswers(card, pool, rng).slice(0, 3);
-  if (others.length < 1) return null;
-  const answer = card.text.trim().replace(/\s+/g, ' ');
-  return {
-    type: 'choice',
-    cardId: card.id,
-    subject: card.subject_title,
-    prompt: card.question.trim(),
-    answer,
-    options: shuffle([answer, ...others], rng),
-  };
-}
-
-export function makeTrueFalse(card: PlayCard, pool: readonly PlayCard[], rng: Rng = Math.random): TrueFalseRound | null {
-  if (!isQa(card)) return null;
-  const others = otherAnswers(card, pool, rng);
-  if (others.length < 1) return null;
-  const answer = card.text.trim().replace(/\s+/g, ' ');
-  const isTrue = rng() < 0.5;
-  return {
-    type: 'truefalse',
-    cardId: card.id,
-    subject: card.subject_title,
-    prompt: card.question.trim(),
-    shown: isTrue ? answer : others[0],
-    answer,
-    isTrue,
-  };
-}
 
 /** Type the whole answer: only for short answers, long ones are tested in parts. */
 export function makeAnswerRound(card: PlayCard): TypeRound | null {
@@ -414,28 +278,25 @@ export function makeAnswerRound(card: PlayCard): TypeRound | null {
   return { type: 'type', cardId: card.id, subject: card.subject_title, prompt: card.question.trim(), before: '', after: '', answer };
 }
 
-type QaGame = 'choice' | 'truefalse' | 'answer' | 'cloze' | 'type' | 'order';
+type QaGame = 'answer' | 'cloze' | 'type' | 'order';
 
 /** A question card gets a different kind of question each time. */
 export function makeQaRound(
   card: PlayCard,
-  pool: readonly PlayCard[],
   game: SingleGame | 'mix',
   rng: Rng = Math.random,
 ): SingleRound | null {
   const prompt = card.question.trim();
   const answerCard = { ...card, keywords: '' };
-  const all: QaGame[] = shuffle(['choice', 'truefalse', 'answer', 'cloze', 'type', 'order'] as QaGame[], rng);
+  const all: QaGame[] = shuffle(['answer', 'cloze', 'type', 'order'] as QaGame[], rng);
   const order: QaGame[] = game === 'mix' ? all : [game, ...all.filter((g) => g !== game)];
   for (const g of order) {
     let r: SingleRound | null = null;
-    if (g === 'choice') r = makeChoice(card, pool, rng);
-    else if (g === 'truefalse') r = makeTrueFalse(card, pool, rng);
-    else if (g === 'answer') r = makeAnswerRound(card);
-    else if (g === 'cloze') r = makeCloze(answerCard, pool.filter((p) => p.id !== card.id), rng);
+    if (g === 'answer') r = makeAnswerRound(card);
+    else if (g === 'cloze') r = makeCloze(answerCard, rng);
     else if (g === 'type') r = makeTypeRound(answerCard, rng);
     else r = makeOrderRound(answerCard, rng);
-    if (r) return r.type === 'choice' || r.type === 'truefalse' ? r : { ...r, prompt };
+    if (r) return { ...r, prompt };
   }
   return null;
 }
@@ -483,13 +344,12 @@ export function makeLadderRound(card: PlayCard, rng: Rng = Math.random): TypeRou
 
 // Choosing a round
 
-export type SingleRound = ClozeRound | TypeRound | OrderRound | ChoiceRound | TrueFalseRound;
+export type SingleRound = ClozeRound | TypeRound | OrderRound;
 export type SingleGame = 'cloze' | 'type' | 'order';
 
 /** Builds one round for a card, trying the requested game first and falling back to any that fits. */
 export function makeRound(
   card: PlayCard,
-  pool: readonly PlayCard[],
   requested: SingleGame | 'mix' | 'ladder',
   rng: Rng = Math.random,
 ): SingleRound | null {
@@ -498,11 +358,11 @@ export function makeRound(
     if (r) return r;
   }
   const game = requested === 'ladder' ? 'mix' : requested;
-  if (isQa(card)) return makeQaRound(card, pool, game, rng);
+  if (isQa(card)) return makeQaRound(card, game, rng);
   const order: SingleGame[] =
     game === 'mix' ? shuffle(['cloze', 'type', 'order'] as SingleGame[], rng) : [game, 'cloze', 'type', 'order'];
   for (const g of order) {
-    const r = g === 'cloze' ? makeCloze(card, pool, rng) : g === 'type' ? makeTypeRound(card, rng) : makeOrderRound(card, rng);
+    const r = g === 'cloze' ? makeCloze(card, rng) : g === 'type' ? makeTypeRound(card, rng) : makeOrderRound(card, rng);
     if (r) return r;
   }
   return null;

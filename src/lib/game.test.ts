@@ -5,11 +5,8 @@ import {
   ACHIEVEMENTS,
   candidateWords,
   levelFor,
-  makeChoice,
   makeCloze,
-  makeMatch,
   makeQaRound,
-  makeTrueFalse,
   makeOrderRound,
   makeRound,
   makeTypeRound,
@@ -44,18 +41,20 @@ test('candidate words skip short and stop words, keep Arabic', () => {
   assert.deepEqual(w, ['الميتوكوندريا', 'مصنع', 'الطاقة', 'الخلية']);
 });
 
-test('cloze works with a single card and rebuilds the passage', () => {
+test('cloze hides one key word to type, shows its first letters, and rebuilds the passage', () => {
   for (let seed = 1; seed < 25; seed++) {
-    const r = makeCloze(card(1, P1), [card(1, P1)], seeded(seed));
+    const r = makeCloze(card(1, P1), seeded(seed));
     assert.ok(r);
-    assert.ok(r.options.includes(r.answer));
-    assert.equal(new Set(r.options).size, r.options.length);
     assert.equal(r.before + r.answer + r.after, P1);
+    assert.ok(r.hint.endsWith('…'));
+    assert.ok(r.answer.startsWith(r.hint.slice(0, -1)), `${r.hint} ${r.answer}`);
+    assert.notEqual(r.hint.slice(0, -1), r.answer);
+    assert.equal('options' in r, false);
   }
 });
 
 test('cloze falls back to notes when a card has no passage', () => {
-  const r = makeCloze(card(1, '', { keywords: 'الطاقة تنتجها الميتوكوندريا' }), [], seeded(2));
+  const r = makeCloze(card(1, '', { keywords: 'الطاقة تنتجها الميتوكوندريا' }), seeded(2));
   assert.ok(r);
 });
 
@@ -79,18 +78,10 @@ test('order round is never pre-solved and scores positions', () => {
   assert.equal(orderScore(['a', 'b', 'c', 'd'], ['a', 'b', 'd', 'c']), 0.5);
 });
 
-test('match pairs passage starts with endings, from two cards', () => {
-  const m = makeMatch([card(1, P1), card(2, P2)], 4, seeded(3));
-  assert.ok(m);
-  assert.equal(m.prompts.length, 2);
-  assert.deepEqual(m.prompts.map((p) => p.pairId).sort(), m.answers.map((a) => a.pairId).sort());
-  assert.equal(makeMatch([card(1, P1)]), null);
-});
-
 test('makeRound falls back when the chosen game does not fit', () => {
-  const r = makeRound(card(1, 'كلمتان فقط'), [card(1, 'كلمتان فقط')], 'order', seeded(1));
+  const r = makeRound(card(1, 'كلمتان فقط'), 'order', seeded(1));
   assert.ok(r === null || r.type !== 'order' || r.answer.length >= 3);
-  const mix = makeRound(card(1, P3), [card(1, P3)], 'mix', seeded(5));
+  const mix = makeRound(card(1, P3), 'mix', seeded(5));
   assert.ok(mix);
 });
 
@@ -102,49 +93,22 @@ test('achievements unlock from stats', () => {
 
 const qa = (id: number, question: string, answer: string) => ({ ...card(id, answer, { question }), qa: 1 });
 const Q1 = qa(11, 'وش وظيفة الميتوكوندريا؟', 'إنتاج الطاقة');
-const Q2 = qa(12, 'وين توجد المادة الوراثية؟', 'في النواة');
 const Q3 = qa(13, 'وش يسوي البلاستيد الأخضر؟', 'البناء الضوئي في الخلايا النباتية وتخزين النشا');
-
-test('question cards: multiple choice uses other cards\' answers', () => {
-  const r = makeChoice(Q1, [Q1, Q2, Q3], seeded(3));
-  assert.ok(r);
-  assert.equal(r.prompt, 'وش وظيفة الميتوكوندريا؟');
-  assert.equal(r.answer, 'إنتاج الطاقة');
-  assert.equal(r.options.length, 3);
-  assert.ok(r.options.includes('في النواة'));
-  assert.equal(makeChoice(Q1, [Q1], seeded(3)), null);
-});
-
-test('question cards: true/false shows the real answer or another one', () => {
-  const seen = new Set<boolean>();
-  for (let seed = 1; seed < 20; seed++) {
-    const r = makeTrueFalse(Q1, [Q1, Q2], seeded(seed));
-    assert.ok(r);
-    assert.equal(r.shown === 'إنتاج الطاقة', r.isTrue);
-    seen.add(r.isTrue);
-  }
-  assert.equal(seen.size, 2);
-});
 
 test('question cards get varied rounds and always carry the question', () => {
   const types = new Set<string>();
   for (let seed = 1; seed < 40; seed++) {
-    const r = makeRound(Q3, [Q1, Q2, Q3], 'mix', seeded(seed));
+    const r = makeRound(Q3, 'mix', seeded(seed));
     assert.ok(r);
     assert.ok('prompt' in r && r.prompt === 'وش يسوي البلاستيد الأخضر؟');
     types.add(r.type);
   }
-  assert.ok(types.size >= 4, [...types].join(','));
+  assert.ok(types.size >= 3, [...types].join(','));
+  // Only recall: no choices, no true/false.
+  assert.ok([...types].every((t) => ['cloze', 'type', 'order'].includes(t)), [...types].join(','));
   // A lone card with a short answer can still be asked.
-  const lone = makeQaRound(Q1, [Q1], 'mix', seeded(1));
+  const lone = makeQaRound(Q1, 'mix', seeded(1));
   assert.ok(lone);
-});
-
-test('match pairs a question with its answer', () => {
-  const r = makeMatch([Q1, Q2], 4, seeded(1));
-  assert.ok(r);
-  assert.ok(r.prompts.some((p) => p.text === 'وش وظيفة الميتوكوندريا؟'));
-  assert.ok(r.answers.some((p) => p.text === 'إنتاج الطاقة'));
 });
 
 test('finish it: shows the opening words and asks for the rest, less each stage', async () => {
@@ -184,7 +148,7 @@ test('hint ladder: first letter, then first word, then the answer; points drop e
 
 test('makeRound with the ladder game builds ladder rounds', () => {
   for (let seed = 1; seed < 10; seed++) {
-    const r = makeRound(card(1, P2), [card(1, P2)], 'ladder', seeded(seed));
+    const r = makeRound(card(1, P2), 'ladder', seeded(seed));
     assert.ok(r && r.type === 'type' && r.ladder);
   }
 });

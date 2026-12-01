@@ -9,7 +9,14 @@ export const DATABASE_NAME = 'muthakara.db';
 
 export type PageKind = 'image' | 'pdf' | 'text';
 
-export type GameType = 'mix' | 'ladder' | 'cloze' | 'type' | 'order' | 'match';
+export type GameType = 'mix' | 'ladder' | 'cloze' | 'type' | 'order';
+
+const GAMES: readonly string[] = ['mix', 'ladder', 'cloze', 'type', 'order'];
+
+/** A stored test style, or "mixed" for one that no longer exists (matching was removed). */
+export function gameOf(value: string | null | undefined): GameType {
+  return GAMES.includes(value ?? '') ? (value as GameType) : 'mix';
+}
 
 export type Profile = 'university' | 'school' | 'self';
 
@@ -118,7 +125,7 @@ export const DEFAULT_SETTINGS: Settings = {
   breakMinutes: 10,
 };
 
-const SCHEMA_VERSION = 4;
+const SCHEMA_VERSION = 5;
 
 export async function migrate(db: SQLiteDatabase): Promise<void> {
   await db.execAsync('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
@@ -207,6 +214,10 @@ async function migrateVersions(db: SQLiteDatabase, version: number): Promise<voi
   }
   if (version < 4) {
     await db.execAsync(`ALTER TABLE subjects ADD COLUMN exam_date TEXT NOT NULL DEFAULT '';`);
+  }
+  if (version < 5) {
+    // Matching was removed: those subjects become "mixed".
+    await db.execAsync(`UPDATE subjects SET game = 'mix' WHERE game = 'match';`);
   }
   await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
 }

@@ -43,6 +43,7 @@ import {
   getRecallPrefs,
   setRecallPrefs,
   type RecallPrefs,
+  gameOf,
 } from '@/lib/db';
 import { getWriteStrings } from '@/lib/write-strings';
 import { relativeDay } from '@/lib/i18n';
@@ -144,7 +145,7 @@ export default function SubjectScreen() {
   const fresh = pages.filter((p) => !p.studied_on).length;
   const due = pages.filter((p) => p.due && p.due <= today).length;
   const playable = pages.some((p) => p.text.trim() || p.keywords.trim());
-  const game = subject?.game ?? 'mix';
+  const game = gameOf(subject?.game);
 
   const addButtons: { icon: IconName; title: string; onPress: () => void }[] = [
     { icon: 'help-circle-outline', title: s.questionCard, onPress: () => router.push(`/question?subject=${subjectId}`) },
