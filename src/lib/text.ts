@@ -55,10 +55,35 @@ export function cleanOcrText(raw: string): string {
 const SENTENCE_END = /(?<=[.!?؟؛;:])\s+|\n+/u;
 
 /**
+ * Where an objection starts in books written as objection and reply (كشف الشبهات and the like):
+ * "فإن قال: …" or "فإن قيل: …", then its answer ("فقل له: …", "فالجواب: …").
+ */
+const OBJECTION = /(?:^|\s)(?=[فو](?:إن|ان)\s+(?:قال|قالوا|قيل|قلت)(?:\s|:|$))/u;
+/** An objection kept with its answer can be long, but not a whole chapter. */
+const MAX_OBJECTION_WORDS = 250;
+
+/**
+ * Cuts a text into parts of about `maxWords` words at sentence ends. In a book of objections
+ * and replies, each "فإن قال: …" stays in one part with its answer, even when that part is
+ * longer, so a part never ends at "فإن قال:" with the reply in the next one.
+ */
+export function splitIntoParts(text: string, maxWords = 30): string[] {
+  const blocks = text.split(OBJECTION).map((b) => b.trim()).filter(Boolean);
+  if (blocks.length < 2) return splitPlain(text, maxWords);
+  const parts: string[] = [];
+  blocks.forEach((block, i) => {
+    const isObjection = i > 0 || OBJECTION.test(' ' + block);
+    if (isObjection && words(block.replace(/\n+/g, ' ')).length <= MAX_OBJECTION_WORDS) parts.push(block.replace(/\s*\n+\s*/g, ' '));
+    else parts.push(...splitPlain(block, isObjection ? MAX_OBJECTION_WORDS : maxWords));
+  });
+  return parts;
+}
+
+/**
  * Splits a passage into study parts of roughly `maxWords` words, breaking at
  * sentence ends where possible so each part reads on its own.
  */
-export function splitIntoParts(text: string, maxWords = 30): string[] {
+function splitPlain(text: string, maxWords: number): string[] {
   const sentences = text
     .split(SENTENCE_END)
     .map((s) => s.trim())
