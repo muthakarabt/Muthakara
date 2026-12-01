@@ -267,11 +267,13 @@
   }
 
   /**
-   * Reads every page of a PDF (a URL or data: URI). Pages with a text layer are
+   * Reads the pages of a PDF (a URL or data: URI). Pages with a text layer are
    * read directly; scanned pages are drawn and read like photos.
-   * Returns { pages: string[], total: number }. onProgress gets (done 0..1, page number).
+   * `range` is { from, to } (from 1, both included); { from: 1, to: 0 } only counts
+   * the pages. Without it the first 20 pages are read.
+   * Returns { pages: string[], total: number, from: number }. onProgress gets (done 0..1, page number).
    */
-  async function readPdf(src, onProgress, maxPages) {
+  async function readPdf(src, onProgress, range) {
     const pdfjs = await getPdfjs();
     let data;
     if (src.startsWith('data:')) {
@@ -287,25 +289,28 @@
       cMapPacked: true,
       standardFontDataUrl: '/ocr/pdf/standard_fonts/',
     }).promise;
-    const n = Math.min(doc.numPages, maxPages || 150);
+    const total = doc.numPages;
+    const from = Math.max(1, Math.min(total, (range && range.from) || 1));
+    const wanted = range && typeof range.to === 'number' ? range.to : from + 19;
+    const last = Math.min(total, wanted, from + 19);
+    const n = Math.max(0, last - from + 1);
     const pages = [];
-    for (let i = 1; i <= n; i++) {
+    for (let i = from; i <= last; i++) {
       const page = await doc.getPage(i);
       let text = await pageText(page);
       if (text.replace(/\s/g, '').length < 40) {
         // A scanned page: no text inside the file, so read the picture.
         const image = await renderPage(page);
         text = await recognize(image, function (p) {
-          if (onProgress) onProgress((i - 1 + p) / n, i);
+          if (onProgress) onProgress((i - from + p) / n, i);
         });
       }
       pages.push(text);
       page.cleanup();
-      if (onProgress) onProgress(i / n, i);
+      if (onProgress) onProgress((i - from + 1) / n, i);
     }
-    const total = doc.numPages;
     doc.destroy();
-    return { pages: pages, total: total };
+    return { pages: pages, total: total, from: from };
   }
 
   window.MuthakaraOCR = {
