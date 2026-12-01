@@ -6,7 +6,7 @@ import { Button, Card, Icon, Input, ProgressBar, Row, Txt, haptic, type IconName
 import { Font, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useApp, useDirection } from '@/lib/app-context';
-import { orderScore, type SingleRound } from '@/lib/game';
+import { LADDER_STEPS, ladderHint, ladderPoints, orderScore, type SingleRound } from '@/lib/game';
 import { pickRandom } from '@/lib/i18n';
 import { playSound } from '@/lib/sound';
 import { PASS, scoreRecall } from '@/lib/recall';
@@ -17,16 +17,18 @@ export type QuizOutcome = {
   verdict: Verdict;
   /** Right on the first try. */
   firstTry: boolean;
+  /** Hint ladder: how many hints were used (0 when the round has no ladder). */
+  hints: number;
 };
 
 /** Maps a test result to a spaced-repetition grade. */
 export function gradeFor(o: QuizOutcome): 'good' | 'hard' | 'again' {
-  if (o.verdict === 'correct' && o.firstTry) return 'good';
+  if (o.verdict === 'correct' && o.firstTry && o.hints === 0) return 'good';
   if (o.verdict === 'wrong') return 'again';
   return 'hard';
 }
 
-type Feedback = { verdict: Verdict; final: boolean; timeUp?: boolean; text: string };
+type Feedback = { verdict: Verdict; final: boolean; timeUp?: boolean; text: string; points?: number };
 
 function formatClock(sec: number): string {
   const s = Math.max(0, sec);
@@ -62,6 +64,8 @@ export function Quiz({
   const [wrongPicks, setWrongPicks] = useState<string[]>([]);
   const [picked, setPicked] = useState<string | null>(null);
   const [placed, setPlaced] = useState<number[]>([]); // positions in round.shuffled
+  const [hints, setHints] = useState(0);
+  const ladder = round.type === 'type' && !!round.ladder;
 
   const done = outcome !== null;
 
@@ -70,8 +74,8 @@ export function Quiz({
     if (verdict === 'correct') {
       haptic('success');
       playSound('correct');
-      setFeedback({ verdict, final: true, text: pickRandom(s.correct) });
-      setOutcome({ verdict, firstTry: attempt === 1 });
+      setFeedback({ verdict, final: true, text: pickRandom(s.correct), points: ladder ? ladderPoints(hints) : undefined });
+      setOutcome({ verdict, firstTry: attempt === 1, hints });
       return;
     }
     if (attempt === 1) {
@@ -85,7 +89,19 @@ export function Quiz({
     haptic('error');
     playSound(verdict === 'close' ? 'close' : 'wrong');
     setFeedback({ verdict, final: true, timeUp, text: verdict === 'close' ? s.close : s.wrongFinal });
-    setOutcome({ verdict, firstTry: false });
+    setOutcome({ verdict, firstTry: false, hints });
+  };
+
+  /** Climbs one step of the hint ladder; the last step shows the answer and ends the round without points. */
+  const takeHint = () => {
+    if (done || !ladder) return;
+    const next = hints + 1;
+    setHints(next);
+    haptic();
+    if (next >= LADDER_STEPS) {
+      setFeedback({ verdict: 'wrong', final: true, text: s.ladderRevealed });
+      setOutcome({ verdict: 'wrong', firstTry: false, hints: next });
+    }
   };
 
   const onTimeUp = useEffectEvent(() => grade('wrong', true));
@@ -261,6 +277,10 @@ export function Quiz({
         </View>
       ) : null}
 
+      {ladder && round.type === 'type' && !done ? (
+        <HintLadder answer={round.answer} hints={hints} onHint={takeHint} dir={dir} />
+      ) : null}
+
       {round.type === 'type' && !done ? (
         <View style={{ gap: Spacing.three }}>
           <Input
@@ -346,6 +366,11 @@ function FeedbackBanner({ feedback }: { feedback: Feedback }) {
         <Txt variant="heading" color={l.fg}>
           {feedback.text}
         </Txt>
+        {feedback.points !== undefined ? (
+          <Txt variant="caption" color={l.fg}>
+            {s.ladderEarned(feedback.points)}
+          </Txt>
+        ) : null}
       </View>
     </Animated.View>
   );
@@ -419,5 +444,61 @@ function OrderBoard({
         <Button small variant="ghost" icon="backspace-outline" title={s.clear} onPress={() => setPlaced(() => [])} />
       ) : null}
     </View>
+  );
+}
+
+/** The hint ladder: each step shows a little more of the answer and lowers the points for it. */
+function HintLadder({
+  answer,
+  hints,
+  onHint,
+  dir,
+}: {
+  answer: string;
+  hints: number;
+  onHint: () => void;
+  dir: 'rtl' | 'ltr';
+}) {
+  const { s } = useApp();
+  const c = useTheme();
+  const next = Math.min(hints, LADDER_STEPS - 1);
+  return (
+    <Card>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <Row gap={Spacing.two}>
+          <Icon name="bulb-outline" size={20} color={c.accent} />
+          <Txt variant="caption" muted>
+            {s.ladderPointsNow(ladderPoints(hints))}
+          </Txt>
+        </Row>
+        <Row gap={4}>
+          {Array.from({ length: LADDER_STEPS }, (_, i) => (
+            <View
+              key={i}
+              style={{
+                width: 10,
+                height: 10,
+                borderRadius: 5,
+                backgroundColor: i < hints ? c.accent : c.border,
+              }}
+            />
+          ))}
+        </Row>
+      </Row>
+      {hints > 0 ? (
+        <Animated.View entering={FadeIn}>
+          <Txt variant="reading" dir={dir}>
+            {ladderHint(answer, hints)}
+          </Txt>
+        </Animated.View>
+      ) : null}
+      <Button
+        small
+        variant="ghost"
+        icon="bulb-outline"
+        title={s.ladderStep(s.ladderSteps[next], ladderPoints(hints + 1))}
+        onPress={onHint}
+      />
+    </Card>
   );
 }

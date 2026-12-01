@@ -159,3 +159,32 @@ test('finish it: shows the opening words and asks for the rest, less each stage'
   assert.ok(finishShare(0) > finishShare(1) && finishShare(1) > finishShare(2) && finishShare(2) > finishShare(3));
   assert.equal(makeFinishRound({ ...card, text: 'قصير جدا' }, 0), null);
 });
+
+test('hint ladder: first letter, then first word, then the answer; points drop each step', async () => {
+  const { ladderHint, ladderPoints, makeLadderRound, LADDER_STEPS } = await import('./game.ts');
+  assert.equal(LADDER_STEPS, 3);
+  assert.equal(ladderHint('التنفس الخلوي', 1), 'الت… ___');
+  assert.equal(ladderHint('التنفس الخلوي', 2), 'التنفس ___');
+  assert.equal(ladderHint('التنفس الخلوي', 3), 'التنفس الخلوي');
+  // A single word never shows whole before the last step.
+  assert.equal(ladderHint('الطاقة', 2), 'الط…');
+  assert.equal(ladderHint('energy', 1), 'e…');
+  assert.deepEqual([0, 1, 2, 3].map(ladderPoints), [10, 6, 3, 0]);
+
+  const r = makeLadderRound(card(1, P1), seeded(4));
+  assert.ok(r && r.ladder && r.type === 'type');
+  assert.equal(r.before + r.answer + r.after, P1);
+  const q = makeLadderRound(Q1, seeded(4));
+  assert.ok(q && q.ladder);
+  assert.equal(q.answer, 'إنتاج الطاقة');
+  assert.equal(q.prompt, 'وش وظيفة الميتوكوندريا؟');
+  const long = makeLadderRound(Q3, seeded(4));
+  assert.ok(long && long.ladder && long.prompt === 'وش يسوي البلاستيد الأخضر؟');
+});
+
+test('makeRound with the ladder game builds ladder rounds', () => {
+  for (let seed = 1; seed < 10; seed++) {
+    const r = makeRound(card(1, P2), [card(1, P2)], 'ladder', seeded(seed));
+    assert.ok(r && r.type === 'type' && r.ladder);
+  }
+});

@@ -49,6 +49,10 @@ function arabic(f: boolean, profile: Profile) {
     minutesOf: (done: number, goal: number) => `${done} من ${goal} دقيقة`,
     streakDays: (n: number) =>
       n === 0 ? g('ابدأ سلسلتك اليوم', 'ابدئي سلسلتك اليوم') : n === 1 ? 'يوم واحد متتالي' : n === 2 ? 'يومين متتالية' : `${n} أيام متتالية`,
+    streakTitle: 'سلسلة الأيام',
+    streakLast7: 'آخر ٧ أيام',
+    streakTodayDone: g('ذاكرت اليوم، والسلسلة مستمرة', 'ذاكرتي اليوم، والسلسلة مستمرة'),
+    streakTodayPending: g('ذاكر اليوم ولو دقائق عشان ما تنقطع السلسلة', 'ذاكري اليوم ولو دقائق عشان ما تنقطع السلسلة'),
     reviewsDue: 'مراجعات اليوم',
     newToday: 'مقاطع جديدة',
     partsCount: (n: number) => (n === 0 ? 'ولا شيء' : n === 1 ? 'مقطع واحد' : n === 2 ? 'مقطعين' : n <= 10 ? `${n} مقاطع` : `${n} مقطع`),
@@ -100,6 +104,7 @@ function arabic(f: boolean, profile: Profile) {
     // games
     games: {
       mix: 'منوّع',
+      ladder: 'سلّم التلميحات',
       cloze: 'أكمل الفراغ',
       type: 'اكتب من ذاكرتك',
       order: 'رتّب الكلمات',
@@ -107,6 +112,7 @@ function arabic(f: boolean, profile: Profile) {
     } as Record<GameType, string>,
     gameDescs: {
       mix: 'كل سؤال بطريقة مختلفة',
+      ladder: g('اكتب من ذاكرتك، وكل تلميح ينقّص نقاطك', 'اكتبي من ذاكرتك، وكل تلميح ينقّص نقاطك'),
       cloze: 'كلمة ناقصة واختيارات',
       type: g('تكتب الكلمات الناقصة بنفسك', 'تكتبين الكلمات الناقصة بنفسك'),
       order: 'الجملة مبعثرة ورتّبها',
@@ -121,6 +127,11 @@ function arabic(f: boolean, profile: Profile) {
     choicePrompt: g('اختر الجواب الصح', 'اختاري الجواب الصح'),
     trueFalsePrompt: 'هذا جوابه؟ صح ولا خطأ',
     answerPrompt: g('اكتب الجواب', 'اكتبي الجواب'),
+    ladderSteps: ['أول حرف', 'أول كلمة', 'اعرض الجواب'],
+    ladderStep: (step: string, points: number) => (points > 0 ? `${step} (تنزل النقاط إلى ${points})` : `${step} (بدون نقاط)`),
+    ladderPointsNow: (n: number) => `الجواب الحين بـ ${n} نقاط`,
+    ladderEarned: (n: number) => `+${n} نقاط`,
+    ladderRevealed: g('هذا هو الجواب. ركّز عليه وبيرجع لك المرة الجاية', 'هذا هو الجواب. ركّزي عليه وبيرجع لك المرة الجاية'),
     trueLabel: 'صح',
     falseLabel: 'خطأ',
 
@@ -525,6 +536,10 @@ function english(profile: Profile): Dict {
     todayGoal: "Today's goal",
     minutesOf: (done, goal) => `${done} of ${goal} min`,
     streakDays: (n) => (n === 0 ? 'Start your streak today' : n === 1 ? '1 day in a row' : `${n} days in a row`),
+    streakTitle: 'Day streak',
+    streakLast7: 'Last 7 days',
+    streakTodayDone: 'You studied today, the streak goes on',
+    streakTodayPending: 'Study a few minutes today to keep the streak',
     reviewsDue: 'Reviews today',
     newToday: 'New parts',
     partsCount: (n) => (n === 0 ? 'None' : n === 1 ? '1 part' : `${n} parts`),
@@ -572,9 +587,17 @@ function english(profile: Profile): Dict {
     testStyle: 'Test style',
     testStyleHint: 'You can change it any time',
 
-    games: { mix: 'Mixed', cloze: 'Fill the gap', type: 'Write from memory', order: 'Order the words', match: 'Match' },
+    games: {
+      mix: 'Mixed',
+      ladder: 'Hint ladder',
+      cloze: 'Fill the gap',
+      type: 'Write from memory',
+      order: 'Order the words',
+      match: 'Match',
+    },
     gameDescs: {
       mix: 'A different style each question',
+      ladder: 'Write from memory; every hint costs points',
       cloze: 'A missing word and choices',
       type: 'Type the missing words yourself',
       order: 'Put the scrambled sentence back',
@@ -589,6 +612,11 @@ function english(profile: Profile): Dict {
     choicePrompt: 'Pick the right answer',
     trueFalsePrompt: 'Is this the answer? True or false',
     answerPrompt: 'Type the answer',
+    ladderSteps: ['First letter', 'First word', 'Show the answer'],
+    ladderStep: (step, points) => (points > 0 ? `${step} (points drop to ${points})` : `${step} (no points)`),
+    ladderPointsNow: (n) => `Worth ${n} points now`,
+    ladderEarned: (n) => `+${n} points`,
+    ladderRevealed: 'Here is the answer. Look at it closely; it will come back next time.',
     trueLabel: 'True',
     falseLabel: 'False',
 

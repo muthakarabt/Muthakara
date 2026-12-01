@@ -9,7 +9,7 @@ export const DATABASE_NAME = 'muthakara.db';
 
 export type PageKind = 'image' | 'pdf' | 'text';
 
-export type GameType = 'mix' | 'cloze' | 'type' | 'order' | 'match';
+export type GameType = 'mix' | 'ladder' | 'cloze' | 'type' | 'order' | 'match';
 
 export type Profile = 'university' | 'school' | 'self';
 
@@ -574,6 +574,19 @@ export async function streak(db: SQLiteDatabase, today = todayStr()): Promise<nu
     cursor = addDays(cursor, -1);
   }
   return n;
+}
+
+/** For each of the last `n` days (oldest first, ending today): did the user study that day? */
+export async function recentStudyDays(db: SQLiteDatabase, today = todayStr(), n = 7): Promise<boolean[]> {
+  const from = addDays(today, -(n - 1));
+  const rows = await db.getAllAsync<{ day: string }>(
+    `SELECT day FROM (SELECT day, seconds FROM study_log UNION ALL SELECT day, seconds FROM study_remote)
+     WHERE seconds > 0 AND day >= ? AND day <= ? GROUP BY day`,
+    from,
+    today,
+  );
+  const days = new Set(rows.map((r) => r.day));
+  return Array.from({ length: n }, (_, i) => days.has(addDays(from, i)));
 }
 
 // ---------- points & stats ----------
