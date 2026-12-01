@@ -5,10 +5,13 @@ import { ActivityIndicator, Pressable, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { useRewards } from '@/components/rewards';
-import { Button, Card, Icon, Input, ProgressBar, Row, Screen, Section, Txt, haptic } from '@/components/ui';
+import { Button, Card, Icon, Input, ProgressBar, Row, Screen, Section, Txt, haptic, notify } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useApp } from '@/lib/app-context';
+import { useAccount } from '@/lib/account';
+import { AiError } from '@/lib/ai';
+import { cloudRead } from '@/lib/cloud-ai';
 import { addPages, type NewPage } from '@/lib/db';
 import { takePendingFile } from '@/lib/import-queue';
 import { persistFile } from '@/lib/media';
@@ -23,7 +26,17 @@ type State =
   | { step: 'counting' }
   | { step: 'choose'; total: number }
   | { step: 'reading'; progress: number; page: number }
-  | { step: 'done'; lessons: Lesson[]; questions: FoundQuestion[]; range: PdfRange; total: number; skipped: number }
+  | {
+      step: 'done';
+      lessons: Lesson[];
+      questions: FoundQuestion[];
+      range: PdfRange;
+      total: number;
+      /** The text of every page read, from `range.from` on; '' for a page left out. */
+      pages: string[];
+      /** Page numbers left out because they still read as nonsense. */
+      skipped: number[];
+    }
   | { step: 'failed'; reason: 'unreadable' | 'too-big' };
 
 /**
@@ -36,7 +49,8 @@ export default function FileScreen() {
   const { subject } = useLocalSearchParams<{ subject: string }>();
   const subjectId = Number(subject);
   const db = useSQLiteContext();
-  const { s } = useApp();
+  const { s, settings } = useApp();
+  const { signedIn } = useAccount();
   const { toast } = useRewards();
   const c = useTheme();
   const engine = useOcr();
@@ -49,6 +63,7 @@ export default function FileScreen() {
   const [fromText, setFromText] = useState('1');
   const [toText, setToText] = useState(String(MAX_PDF_PAGES));
   const [rangeError, setRangeError] = useState<'invalid' | 'too-many' | null>(null);
+  const [aiReading, setAiReading] = useState<{ done: number; of: number } | null>(null);
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
@@ -58,6 +73,58 @@ export default function FileScreen() {
   }, []);
 
   const { status, readPdf, pageCount: countPages } = engine;
+
+  /** Splits the pages read into lessons and questions; a page that still reads as nonsense is left out. */
+  const finish = useCallback(
+    (pages: string[], from: number, total: number) => {
+      const skipped = pages.flatMap((p, i) => (p.trim() && looksGarbled(p) ? [from + i] : []));
+      const usable = pages.map((p) => (looksGarbled(p) ? '' : p));
+      const found = organize(usable, (n) => s.pageN(n + from - 1));
+      const lessons = found.lessons.filter((l) => !looksGarbled(`${l.title} ${l.text}`));
+      const questions = found.questions.filter((q) => !looksGarbled(`${q.question} ${q.answer}`));
+      if (lessons.length === 0 && questions.length === 0 && skipped.length === 0) {
+        setState({ step: 'failed', reason: 'unreadable' });
+        return;
+      }
+      setLessonPicks(lessons.map(() => ({ include: true, important: false })));
+      setQuestionPicks(questions.map(() => ({ include: true, important: false })));
+      setState({ step: 'done', lessons, questions, range: { from, to: from + pages.length - 1 }, total, pages, skipped });
+    },
+    [s],
+  );
+
+  /** Reads the pages left out with the built-in AI (one free use each), until done or the uses run out. */
+  const readHardPages = async () => {
+    if (!file || progress.step !== 'done' || progress.skipped.length === 0) return;
+    const { pages, range, total, skipped } = progress;
+    const next = [...pages];
+    setAiReading({ done: 0, of: skipped.length });
+    let stop: string | null = null;
+    for (let i = 0; i < skipped.length; i++) {
+      const n = skipped[i];
+      try {
+        const url = await engine.pageImage(file.uri, n);
+        const text = await cloudRead(settings.deviceId, {
+          mediaType: 'image/jpeg',
+          base64: url.slice(url.indexOf(',') + 1),
+        });
+        if (text.trim()) next[n - range.from] = text;
+      } catch (e) {
+        const kind = e instanceof AiError ? e.kind : 'other';
+        stop =
+          kind === 'sign_in' || kind === 'free_used' || kind === 'limit' || kind === 'network'
+            ? s.aiErrors[kind]
+            : s.aiErrors.failed;
+        break;
+      }
+      if (!alive.current) return;
+      setAiReading({ done: i + 1, of: skipped.length });
+    }
+    setAiReading(null);
+    if (!alive.current) return;
+    if (stop) notify(stop);
+    finish(next, range.from, total);
+  };
 
   const read = useCallback(
     (range: PdfRange, total: number) => {
@@ -71,26 +138,13 @@ export default function FileScreen() {
         range,
       )
         .then(({ pages, from }) => {
-          if (!alive.current) return;
-          // A page that still reads as nonsense (even as a picture) is left out, never saved.
-          const skipped = pages.filter((p) => looksGarbled(p)).length;
-          const usable = pages.map((p) => (looksGarbled(p) ? '' : p));
-          const found = organize(usable, (n) => s.pageN(n + from - 1));
-          const lessons = found.lessons.filter((l) => !looksGarbled(`${l.title} ${l.text}`));
-          const questions = found.questions.filter((q) => !looksGarbled(`${q.question} ${q.answer}`));
-          if (lessons.length === 0 && questions.length === 0) {
-            setState({ step: 'failed', reason: 'unreadable' });
-            return;
-          }
-          setLessonPicks(lessons.map(() => ({ include: true, important: false })));
-          setQuestionPicks(questions.map(() => ({ include: true, important: false })));
-          setState({ step: 'done', lessons, questions, range: { from, to: from + pages.length - 1 }, total, skipped });
+          if (alive.current) finish(pages, from, total);
         })
         .catch((e: Error) => {
           if (alive.current) setState({ step: 'failed', reason: e.message === 'too-big' ? 'too-big' : 'unreadable' });
         });
     },
-    [file, readPdf, s],
+    [file, readPdf, finish],
   );
 
   // First count the pages: a short file is read whole, a long one asks which pages.
@@ -350,10 +404,28 @@ export default function FileScreen() {
                 {s.pagesReadOf(state.range.from, state.range.to, state.total)}
               </Txt>
             ) : null}
-            {state.skipped > 0 ? (
+            {state.skipped.length > 0 ? (
               <Txt variant="caption" muted>
-                {s.pagesSkippedGarbled(state.skipped)}
+                {s.pagesSkippedGarbled(state.skipped.length)}
               </Txt>
+            ) : null}
+            {state.skipped.length > 0 && settings.aiCloud && signedIn ? (
+              aiReading ? (
+                <Row>
+                  <ActivityIndicator color={c.primary} />
+                  <Txt variant="caption" style={{ flex: 1 }}>
+                    {s.aiReadingPages(aiReading.done, aiReading.of)}
+                  </Txt>
+                </Row>
+              ) : (
+                <Button
+                  small
+                  variant="secondary"
+                  icon="sparkles-outline"
+                  title={s.aiReadHardPages(state.skipped.length)}
+                  onPress={readHardPages}
+                />
+              )
             ) : null}
           </Card>
 

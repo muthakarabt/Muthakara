@@ -338,9 +338,45 @@
     return { pages: pages, total: total, from: from };
   }
 
+  /** One page of a PDF as a JPEG data: URL (at most 1600px wide), for reading it with the AI. */
+  async function pdfPageImage(src, pageNumber) {
+    const pdfjs = await getPdfjs();
+    let data;
+    if (src.startsWith('data:')) {
+      const bin = atob(src.slice(src.indexOf(',') + 1));
+      data = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) data[i] = bin.charCodeAt(i);
+    } else {
+      data = new Uint8Array(await (await fetch(src)).arrayBuffer());
+    }
+    const doc = await pdfjs.getDocument({
+      data: data,
+      cMapUrl: '/ocr/pdf/cmaps/',
+      cMapPacked: true,
+      standardFontDataUrl: '/ocr/pdf/standard_fonts/',
+    }).promise;
+    try {
+      const page = await doc.getPage(Math.max(1, Math.min(doc.numPages, pageNumber)));
+      const base = page.getViewport({ scale: 1 });
+      const viewport = page.getViewport({ scale: Math.min(3, 1600 / base.width) });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(viewport.width);
+      canvas.height = Math.round(viewport.height);
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      await page.render({ canvasContext: ctx, viewport: viewport }).promise;
+      page.cleanup();
+      return canvas.toDataURL('image/jpeg', 0.85);
+    } finally {
+      doc.destroy();
+    }
+  }
+
   window.MuthakaraOCR = {
     recognize: recognize,
     readPdf: readPdf,
+    pdfPageImage: pdfPageImage,
     warmUp: function () {
       return getWorker('ara');
     },
