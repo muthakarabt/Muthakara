@@ -61,8 +61,6 @@ export function Quiz({
 
   // answers
   const [typed, setTyped] = useState('');
-  const [wrongPicks, setWrongPicks] = useState<string[]>([]);
-  const [picked, setPicked] = useState<string | null>(null);
   const [placed, setPlaced] = useState<number[]>([]); // positions in round.shuffled
   const [hints, setHints] = useState(0);
   const ladder = round.type === 'type' && !!round.ladder;
@@ -120,39 +118,22 @@ export function Quiz({
     return () => clearInterval(id);
   }, [attempt, done, seconds]);
 
-  const lang = detectLanguage(
-    round.type === 'order'
-      ? round.answer.join(' ')
-      : round.type === 'choice' || round.type === 'truefalse'
-        ? `${round.prompt} ${round.answer}`
-        : `${round.before} ${round.answer} ${round.after}`,
-  );
+  const lang = detectLanguage(round.type === 'order' ? round.answer.join(' ') : `${round.before} ${round.answer} ${round.after}`);
   const dir = lang === 'ar' ? 'rtl' : 'ltr';
   const question = 'prompt' in round ? round.prompt : undefined;
   const qDir = question && detectLanguage(question) === 'en' ? 'ltr' : 'rtl';
   const wholeAnswer = round.type === 'type' && !round.before && !round.after;
-  const trueFalseOptions = [s.trueLabel, s.falseLabel];
-  const options =
-    round.type === 'cloze' || round.type === 'choice'
-      ? round.options
-      : round.type === 'truefalse'
-        ? trueFalseOptions
-        : null;
-  const rightOption =
-    round.type === 'truefalse' ? (round.isTrue ? s.trueLabel : s.falseLabel) : round.type === 'order' ? '' : round.answer;
+  const typed_ = round.type === 'type' || round.type === 'cloze';
+  const finish = round.type === 'type' && !!round.finish;
 
   // ---------- checking ----------
-  const checkCloze = (option: string) => {
-    if (done || !options) return;
-    setPicked(option);
-    if (option === rightOption) grade('correct');
-    else {
-      setWrongPicks((w) => [...w, option]);
-      grade('wrong');
-    }
-  };
   const checkTyped = () => {
-    if (done || round.type !== 'type' || !typed.trim()) return;
+    if (done || !typed.trim()) return;
+    if (round.type === 'cloze') {
+      grade(judge(typed, round.answer));
+      return;
+    }
+    if (round.type !== 'type') return;
     if (round.finish) {
       // Word for word, like the writing practice: the same scoring and the same bar.
       const { percent } = scoreRecall(typed, round.answer, 'verbatim');
@@ -171,17 +152,13 @@ export function Quiz({
   const prompt =
     round.type === 'cloze'
       ? s.clozePrompt
-      : round.type === 'choice'
-        ? s.choicePrompt
-        : round.type === 'truefalse'
-          ? s.trueFalsePrompt
-          : round.type === 'type'
-            ? round.finish
-              ? s.finishPrompt
-              : wholeAnswer
-              ? s.answerPrompt
-              : s.typePrompt
-            : s.orderPrompt;
+      : round.type === 'type'
+        ? round.finish
+          ? s.finishPrompt
+          : wholeAnswer
+            ? s.answerPrompt
+            : s.typePrompt
+        : s.orderPrompt;
   const blank = (filled?: string, ok?: boolean) => (
     <Text
       style={{
@@ -189,7 +166,7 @@ export function Quiz({
         fontFamily: Font.bold,
         backgroundColor: ok ? c.primarySoft : c.accentSoft,
       }}>
-      {filled ? ` ${filled} ` : ' ________ '}
+      {filled ? ` ${filled} ` : round.type === 'cloze' ? ` ${round.hint}____ ` : ' ________ '}
     </Text>
   );
 
@@ -221,81 +198,39 @@ export function Quiz({
         </Card>
       ) : null}
 
-      {round.type === 'choice' || wholeAnswer ? null : (
+      {wholeAnswer ? null : (
         <Card>
           {round.type === 'order' ? (
             <OrderBoard round={round} placed={placed} setPlaced={setPlaced} locked={done} dir={dir} />
-          ) : round.type === 'truefalse' ? (
-            <Txt variant="reading" dir={dir}>
-              {round.shown}
-            </Txt>
           ) : (
             <Txt variant="reading" dir={dir}>
               {round.before}
-              {done || (round.type === 'cloze' && picked === round.answer)
-                ? blank(round.answer, feedback?.verdict === 'correct')
-                : blank()}
+              {done ? blank(round.answer, feedback?.verdict === 'correct') : blank()}
               {round.after}
             </Txt>
           )}
         </Card>
       )}
 
-      {options ? (
-        <View style={{ gap: Spacing.two, flexDirection: round.type === 'truefalse' ? 'row' : 'column' }}>
-          {options.map((o) => {
-            const isWrong = wrongPicks.includes(o);
-            const isRight = done && o === rightOption;
-            return (
-              <Pressable
-                key={o}
-                accessibilityRole="button"
-                disabled={done || isWrong}
-                onPress={() => checkCloze(o)}
-                style={({ pressed }) => ({
-                  flex: round.type === 'truefalse' ? 1 : undefined,
-                  padding: Spacing.four,
-                  borderRadius: Radius.medium,
-                  borderWidth: 1.5,
-                  borderColor: isRight ? c.primary : isWrong ? c.danger : c.border,
-                  backgroundColor: isRight ? c.primarySoft : isWrong ? c.dangerSoft : c.cardSolid,
-                  opacity: pressed ? 0.8 : isWrong ? 0.7 : 1,
-                })}>
-                <Text
-                  style={{
-                    textAlign: 'center',
-                    fontFamily: Font.semibold,
-                    fontSize: 17,
-                    color: isRight ? c.primary : isWrong ? c.danger : c.text,
-                    writingDirection: dir,
-                  }}>
-                  {o}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      ) : null}
-
       {ladder && round.type === 'type' && !done ? (
         <HintLadder answer={round.answer} hints={hints} onHint={takeHint} dir={dir} />
       ) : null}
 
-      {round.type === 'type' && !done ? (
+      {typed_ && !done ? (
         <View style={{ gap: Spacing.three }}>
           <Input
             value={typed}
             onChangeText={setTyped}
-            placeholder={round.finish ? s.finishPlaceholder : s.typePlaceholder}
+            placeholder={finish ? s.finishPlaceholder : round.type === 'cloze' ? s.clozePlaceholder : s.typePlaceholder}
             dir={dir}
             autoFocus
-            multiline={round.finish}
+            multiline={finish}
             // Suggestions and autocorrect would type the answer for you.
-            autoCorrect={!round.finish}
-            spellCheck={!round.finish}
-            style={round.finish ? { minHeight: 120 } : undefined}
-            onSubmitEditing={round.finish ? undefined : checkTyped}
-            returnKeyType={round.finish ? 'default' : 'done'}
+            autoCorrect={!finish}
+            spellCheck={!finish}
+            style={finish ? { minHeight: 120 } : undefined}
+            onSubmitEditing={finish ? undefined : checkTyped}
+            returnKeyType={finish ? 'default' : 'done'}
           />
           <Button title={s.check} icon="checkmark" onPress={checkTyped} disabled={!typed.trim()} />
         </View>

@@ -28,6 +28,7 @@ import {
   countNewPages,
   duePages,
   gamePool,
+  gameOf,
   getStats,
   listSubjects,
   recentStudyDays,
@@ -287,7 +288,7 @@ export default function Home() {
         {data?.subjects.map((sub) => (
           <Card key={sub.id} onPress={() => router.push(`/subject/${sub.id}`)}>
             <Row>
-              <IconBadge icon={GAME_ICONS[sub.game]} tone="primary" size={40} />
+              <IconBadge icon={GAME_ICONS[gameOf(sub.game)]} tone="primary" size={40} />
               <View style={{ flex: 1, gap: 2 }}>
                 <Row style={{ justifyContent: 'space-between' }}>
                   <Txt variant="heading" style={{ flex: 1 }} numberOfLines={1}>

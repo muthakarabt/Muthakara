@@ -11,10 +11,9 @@ export const GAME_ICONS: Record<GameType, IconName> = {
   cloze: 'extension-puzzle-outline',
   type: 'create-outline',
   order: 'swap-horizontal',
-  match: 'git-compare-outline',
 };
 
-export const GAME_ORDER: GameType[] = ['mix', 'ladder', 'cloze', 'type', 'order', 'match'];
+export const GAME_ORDER: GameType[] = ['mix', 'ladder', 'cloze', 'type', 'order'];
 
 /** Lets the user choose how a subject tests them. */
 export function GamePicker({ value, onChange }: { value: GameType; onChange: (g: GameType) => void }) {
