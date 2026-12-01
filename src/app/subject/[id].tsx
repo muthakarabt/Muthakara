@@ -214,7 +214,7 @@ export default function SubjectScreen() {
           await setSubjectExam(db, subjectId, date);
           setSubject((sub) => (sub ? { ...sub, exam_date: date } : sub));
         }}
-        onCram={() => router.push(`/review?subject=${subjectId}&exam=1`)}
+        onCram={() => router.push(`/exam?subject=${subjectId}`)}
       />
 
       <Section title={s.addContent}>

@@ -42,7 +42,7 @@ export function aiAvailable(): boolean {
 }
 
 async function call<T>(
-  mode: 'split' | 'notes' | 'judge',
+  mode: 'split' | 'notes' | 'judge' | 'exam',
   text: string,
   extra: Record<string, string | boolean> = {},
 ): Promise<T> {
@@ -89,4 +89,25 @@ export type MeaningVerdict = { correct: boolean; percent: number; note: string }
  */
 export function aiJudgeMeaning(original: string, answer: string, spoken = false): Promise<MeaningVerdict> {
   return call('judge', original, spoken ? { answer, spoken: true } : { answer });
+}
+
+export type ExamPoint = { term: string; definition: string; parts: number[] };
+
+/** Room for the exam papers and the subject's parts in one request (the server allows 24 000 characters). */
+export const EXAM_TEXT_MAX = 8000;
+export const EXAM_MATERIAL_MAX = 15000;
+
+/**
+ * Reads sample exam papers against the subject's parts and returns the points the exam
+ * focuses on, each written in full with a clear definition, and the parts that cover it.
+ * `parts` are sent as "[id] text", each cut short so the whole subject fits. Spends one free use.
+ */
+export async function aiExamPoints(examText: string, parts: { id: number; text: string }[]): Promise<ExamPoint[]> {
+  const each = Math.max(120, Math.floor(EXAM_MATERIAL_MAX / Math.max(1, parts.length)) - 10);
+  const material = parts
+    .map((p) => `[${p.id}] ${p.text.replace(/\s+/g, ' ').trim().slice(0, each)}`)
+    .join('\n')
+    .slice(0, EXAM_MATERIAL_MAX);
+  const { points } = await call<{ points: ExamPoint[] }>('exam', examText.slice(0, EXAM_TEXT_MAX), { material });
+  return points;
 }
