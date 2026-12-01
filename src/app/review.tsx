@@ -34,7 +34,7 @@ import { playSound } from '@/lib/sound';
 import { afterReview, todayStr, type Grade } from '@/lib/srs';
 
 export default function Review() {
-  const { subject, exam } = useLocalSearchParams<{ subject?: string; exam?: string }>();
+  const { subject, exam, ids } = useLocalSearchParams<{ subject?: string; exam?: string; ids?: string }>();
   const subjectId = subject ? Number(subject) : undefined;
   // Exam cram: the whole subject, whatever is due, with breaks.
   const cram = exam === '1' && !!subjectId;
@@ -53,7 +53,10 @@ export default function Review() {
 
   useEffect(() => {
     let alive = true;
-    (cram ? examPages(db, subjectId!) : duePages(db, todayStr(), subjectId)).then((list) => {
+    // `ids`: today's parts from the exam plan, in the plan's order.
+    const only = ids ? ids.split(',').map(Number).filter(Number.isInteger) : null;
+    (cram ? examPages(db, subjectId!) : duePages(db, todayStr(), subjectId)).then((all) => {
+      const list = only ? only.map((id) => all.find((p) => p.id === id)).filter((p): p is PageWithSubject => !!p) : all;
       if (alive) {
         setQueue(list);
         setIndex(0);
@@ -62,7 +65,7 @@ export default function Review() {
     return () => {
       alive = false;
     };
-  }, [db, subjectId, cram, round]);
+  }, [db, subjectId, cram, round, ids]);
 
   const page = queue?.[index];
   const today = todayStr();

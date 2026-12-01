@@ -44,6 +44,7 @@ const KINDS = [
   ['split', 'رتّب', 0.0012],
   ['notes', 'كلمات وسؤال', 0.0003],
   ['judge', 'فحص المعنى', 0.00015],
+  ['exam', 'نماذج الاختبار', 0.004],
 ] as const;
 
 async function usagePage(token: string | null): Promise<Response> {

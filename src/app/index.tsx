@@ -217,7 +217,7 @@ export default function Home() {
       {data?.exams.slice(0, 2).map((ex) => {
         const left = daysToExam(ex.exam_date, today) ?? 0;
         return (
-          <Card key={ex.id} tone="accent" onPress={() => router.push(`/review?subject=${ex.id}&exam=1`)}>
+          <Card key={ex.id} tone="accent" onPress={() => router.push(`/exam?subject=${ex.id}`)}>
             <Row>
               <IconBadge icon="flash" tone="accent" size={44} />
               <View style={{ flex: 1 }}>
