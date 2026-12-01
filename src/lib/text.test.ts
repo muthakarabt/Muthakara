@@ -50,3 +50,26 @@ test('cleanOcrText drops stray symbols and speck lines that OCR invents', () => 
   const raw = '| ~\nالطلب هو الكمية | المطلوبة » ؛\n_ .\nعند السعر 5 + 3 = 8 .';
   assert.equal(cleanOcrText(raw), 'الطلب هو الكمية المطلوبة؛ عند السعر 5 + 3 = 8.');
 });
+
+test('an objection stays in one part with its answer', () => {
+  const text =
+    'واعلم أن هذه الشبه الثلاثة هي أكبر ما عندهم، فإذا عرفت أن الله وضحها في كتابه وفهمتها فهماً جيداً؛ فما بعدها أيسر منها. ' +
+    'فإن قال: أنا لا أعبد إلا الله، وهذا الالتجاء إلى الصالحين ودعاؤهم ليس بعبادة. ' +
+    'فقل له: أنت تقر أن الله افترض عليك إخلاص العبادة، وهو حقه عليك. فإذا قال: نعم، فقل له: بيّن لي هذا الذي فرضه عليك وهو إخلاص العبادة لله وحده، وهو حقه عليك. ' +
+    'فإن قيل: فما الفرق؟ فالجواب: أن هذا شرك.';
+  const parts = splitIntoParts(text, 30);
+  // The text before the first objection, then one part per objection with its answer.
+  assert.ok(parts[0].startsWith('واعلم'));
+  assert.ok(!parts[0].includes('فإن قال'));
+  const objection = parts.find((p) => p.startsWith('فإن قال'));
+  assert.ok(objection?.includes('فقل له: أنت تقر'), 'the answer stays with the objection');
+  // "فإذا قال: نعم" is part of the same exchange, not a new objection.
+  assert.ok(objection?.includes('فإذا قال: نعم، فقل له: بيّن لي'));
+  assert.ok(!parts.some((p) => /فإن قال:$/.test(p.trim())), 'no part ends at "فإن قال:"');
+  assert.ok(parts.at(-1)?.startsWith('فإن قيل') && parts.at(-1)?.includes('فالجواب'));
+});
+
+test('text without objections splits as before', () => {
+  const text = 'الطلب هو الكميات التي يرغب المستهلك في شرائها. ' + 'وينص قانون الطلب على علاقة عكسية بين السعر والكمية. '.repeat(4);
+  assert.ok(splitIntoParts(text, 30).length >= 2);
+});
