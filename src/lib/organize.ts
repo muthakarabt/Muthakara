@@ -7,7 +7,8 @@
 import { cleanOcrText, splitIntoParts } from './text.ts';
 
 export type Lesson = { title: string; text: string; parts: string[] };
-export type FoundQuestion = { question: string; answer: string; lesson: string };
+/** `page`: which of the given pages (from 1) the question starts on. */
+export type FoundQuestion = { question: string; answer: string; lesson: string; page: number };
 export type Organized = { lessons: Lesson[]; questions: FoundQuestion[] };
 
 const HEADING =
@@ -141,7 +142,7 @@ export function organize(pages: string[], pageLabel: (n: number) => string): Org
       question = cleanOcrText(question).replace(/\s+/g, ' ').trim();
       if (question && a) {
         if (lead) current.lines.splice(current.lines.length - lead, lead);
-        questions.push({ question, answer: a, lesson: current.title });
+        questions.push({ question, answer: a, lesson: current.title, page });
         i = j - 1;
         continue;
       }

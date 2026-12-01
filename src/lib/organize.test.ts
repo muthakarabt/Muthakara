@@ -28,8 +28,10 @@ test('headings start lessons and marked questions become cards', () => {
     question: 'ما هو قانون الطلب؟',
     answer: 'علاقة عكسية بين السعر والكمية المطلوبة.',
     lesson: 'المحاضرة الأولى: العرض والطلب',
+    page: 1,
   });
   assert.equal(r.questions[1].lesson, 'المحاضرة الثانية: المرونة');
+  assert.equal(r.questions[1].page, 2);
   // Questions are taken out of the lesson text.
   assert.ok(!r.lessons[0].text.includes('س1'));
   assert.ok(r.lessons[0].parts.length >= 1);
@@ -57,7 +59,7 @@ test('English lecture notes with Q/A', () => {
     label,
   );
   assert.equal(r.lessons[0].title, 'Lecture 4: Cells');
-  assert.deepEqual(r.questions[0], { question: 'What do mitochondria do?', answer: 'They produce energy.', lesson: 'Lecture 4: Cells' });
+  assert.deepEqual(r.questions[0], { question: 'What do mitochondria do?', answer: 'They produce energy.', lesson: 'Lecture 4: Cells', page: 1 });
 });
 
 test('a question that wraps over lines is taken whole, not cut', () => {

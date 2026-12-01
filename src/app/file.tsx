@@ -11,7 +11,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useApp } from '@/lib/app-context';
 import { useAccount } from '@/lib/account';
 import { AiError } from '@/lib/ai';
-import { HelperError, aiAvailable, aiFixReading } from '@/lib/claude-helper';
+import { FIX_QA_PAGES, HelperError, aiAvailable, aiFixQuestions, aiFixReading } from '@/lib/claude-helper';
 import { cloudRead } from '@/lib/cloud-ai';
 import { addPages, type NewPage } from '@/lib/db';
 import { takePendingFile } from '@/lib/import-queue';
@@ -68,6 +68,8 @@ export default function FileScreen() {
   /** The question being fixed by the AI, and each fixed question as it was before, for going back. */
   const [fixingQ, setFixingQ] = useState<number | null>(null);
   const [beforeFixQ, setBeforeFixQ] = useState<Record<number, FoundQuestion>>({});
+  /** Progress of "fix all": requests done of all. */
+  const [fixingAll, setFixingAll] = useState<{ done: number; of: number } | null>(null);
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
@@ -277,6 +279,80 @@ export default function FileScreen() {
     }
   };
 
+  /**
+   * The questions chosen, grouped by the PDF pages they came from, a few pages per request:
+   * each request sends the photos of its pages with their questions, so the AI copies them
+   * exactly as printed. One free use per request.
+   */
+  const fixAllBatches = () => {
+    if (state.step !== 'done') return [];
+    const byPage = new Map<number, number[]>();
+    state.questions.forEach((q, i) => {
+      if (!questionPicks[i]?.include) return;
+      const pdfPage = state.range.from + q.page - 1;
+      byPage.set(pdfPage, [...(byPage.get(pdfPage) ?? []), i]);
+    });
+    const pages = [...byPage.keys()].sort((a, b) => a - b);
+    const batches: { pages: number[]; indices: number[] }[] = [];
+    for (let k = 0; k < pages.length; k += FIX_QA_PAGES) {
+      const chunk = pages.slice(k, k + FIX_QA_PAGES);
+      batches.push({ pages: chunk, indices: chunk.flatMap((n) => byPage.get(n) ?? []) });
+    }
+    return batches;
+  };
+
+  const fixAllQuestions = async () => {
+    if (!file || state.step !== 'done' || fixingAll || fixingQ !== null) return;
+    const batches = fixAllBatches();
+    if (batches.length === 0) return;
+    const original = state.questions;
+    setFixingAll({ done: 0, of: batches.length });
+    try {
+      for (let b = 0; b < batches.length; b++) {
+        const { pages, indices } = batches[b];
+        const images: string[] = [];
+        for (const n of pages) {
+          const url = await engine.pageImage(file.uri, n);
+          images.push(url.slice(url.indexOf(',') + 1));
+        }
+        const current = indices.map((i) => original[i]);
+        const fixed = await aiFixQuestions(
+          current.map((q) => ({ question: q.question, answer: q.answer })),
+          images,
+        );
+        if (!alive.current) return;
+        setBeforeFixQ((before) => {
+          const next = { ...before };
+          for (const i of indices) next[i] ??= original[i];
+          return next;
+        });
+        setState((st) =>
+          st.step === 'done'
+            ? {
+                ...st,
+                questions: st.questions.map((x, j) => {
+                  const k = indices.indexOf(j);
+                  return k < 0 || !fixed[k] ? x : { ...x, question: fixed[k].question, answer: fixed[k].answer };
+                }),
+              }
+            : st,
+        );
+        setFixingAll({ done: b + 1, of: batches.length });
+      }
+    } catch (e) {
+      notify(s.aiErrors[e instanceof HelperError ? e.code : 'failed']);
+    } finally {
+      if (alive.current) setFixingAll(null);
+    }
+  };
+
+  const undoAllFixes = () => {
+    setState((st) =>
+      st.step === 'done' ? { ...st, questions: st.questions.map((x, j) => beforeFixQ[j] ?? x) } : st,
+    );
+    setBeforeFixQ({});
+  };
+
   const undoFixQuestion = (i: number) => {
     const old = beforeFixQ[i];
     if (!old) return;
@@ -330,7 +406,7 @@ export default function FileScreen() {
                   title={s.aiFixQuestion}
                   onPress={() => fixQuestion(i)}
                   loading={fixingQ === i}
-                  disabled={fixingQ !== null && fixingQ !== i}
+                  disabled={!!fixingAll || (fixingQ !== null && fixingQ !== i)}
                 />
               </View>
             ) : null}
@@ -496,7 +572,32 @@ export default function FileScreen() {
           </Card>
 
           {state.questions.length > 0 ? (
-            <Section title={s.questionsTitle}>
+            <Section
+              title={s.questionsTitle}
+              action={
+                Object.keys(beforeFixQ).length > 0 && !fixingAll ? (
+                  <Button small variant="ghost" icon="arrow-undo-outline" title={s.aiFixUndoAll} onPress={undoAllFixes} />
+                ) : file && aiAvailable() && fixAllBatches().length > 0 ? (
+                  <Button
+                    small
+                    variant="secondary"
+                    icon="sparkles-outline"
+                    title={s.aiFixAll(fixAllBatches().length)}
+                    onPress={fixAllQuestions}
+                    loading={!!fixingAll}
+                    disabled={fixingQ !== null}
+                  />
+                ) : null
+              }>
+              {fixingAll ? (
+                <Txt variant="caption" muted>
+                  {s.aiFixingAll(fixingAll.done, fixingAll.of)}
+                </Txt>
+              ) : Object.keys(beforeFixQ).length > 1 ? (
+                <Txt variant="caption" style={{ color: c.primary }}>
+                  {s.aiFixedAll}
+                </Txt>
+              ) : null}
               <View style={{ gap: Spacing.two }}>
                 {state.questions.map((q, i) => row('question', i, q.question, q.answer))}
               </View>
