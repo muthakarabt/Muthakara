@@ -1,4 +1,6 @@
 # Deploys the web version of the app to Netlify (free plan).
+# Environment variables set in the Netlify UI (e.g. AZURE_SPEECH_KEY / AZURE_SPEECH_REGION)
+# only reach the functions after a new deploy; any push to main triggers one.
 [build]
   command = "npx expo export --platform web && node scripts/fix-web-assets.js dist"
   publish = "dist"
