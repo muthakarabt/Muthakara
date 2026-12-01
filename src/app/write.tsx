@@ -26,6 +26,7 @@ import {
 import { XP } from '@/lib/game';
 import { relativeDay } from '@/lib/i18n';
 import {
+  DEFAULT_PASS,
   combinedPercent,
   firstLetters,
   gradeFromPercent,
@@ -34,6 +35,7 @@ import {
   scoreRecall,
   splitIntoLines,
   type Level,
+  type RecallMode,
   type RecallResult,
   type Token,
 } from '@/lib/recall';
@@ -131,7 +133,10 @@ function ItemSession({
   const d = useDirection();
   const { page, review } = item;
 
-  const lines = useMemo(() => splitIntoLines(page.text), [page.text]);
+  // A question card: the question stays shown and the whole answer is one thing to write,
+  // checked by meaning (whatever the subject's own mode), so the wording can differ.
+  const isQa = !!page.qa && !!page.question?.trim();
+  const lines = useMemo(() => (isQa ? [page.text.trim()] : splitIntoLines(page.text)), [isQa, page.text]);
   const lang = detectLanguage(page.text);
   const dir = lang === 'ar' ? 'rtl' : 'ltr';
 
@@ -171,7 +176,8 @@ function ItemSession({
   }, [voice]);
 
   const line = lines[li] ?? '';
-  const pass = prefs?.pass ?? 90;
+  const mode: RecallMode = isQa ? 'meaning' : (prefs?.mode ?? 'verbatim');
+  const pass = isQa ? Math.min(prefs?.pass ?? DEFAULT_PASS.meaning, DEFAULT_PASS.meaning) : (prefs?.pass ?? 90);
   const finalPercent =
     result && ai !== 'checking'
       ? combinedPercent(result.percent, ai && ai !== 'failed' ? ai : null, pass)
@@ -227,11 +233,11 @@ function ItemSession({
 
   const check = async () => {
     if (!prefs || !input.trim()) return;
-    const r = scoreRecall(input, line, prefs.mode);
+    const r = scoreRecall(input, line, mode);
     setResult(r);
     setPhase('feedback');
     let verdict: MeaningVerdict | null = null;
-    if (needsMeaningCheck(prefs.mode, r.percent, pass, spoken) && aiAvailable() && signedIn) {
+    if (needsMeaningCheck(mode, r.percent, pass, spoken) && aiAvailable() && signedIn) {
       setAi('checking');
       try {
         verdict = await aiJudgeMeaning(line, input, spoken);
@@ -249,7 +255,7 @@ function ItemSession({
       pageId: page.id,
       line,
       typed: input,
-      mode: prefs.mode,
+      mode,
       localPercent: r.percent,
       ai: verdict,
       finalPercent: final,
@@ -339,10 +345,10 @@ function ItemSession({
           <ProgressBar value={phase === 'done' ? 1 : progress} />
           <Row style={{ justifyContent: 'space-between' }}>
             <Txt variant="caption" muted>
-              {w.lineOf(Math.min(li + 1, lines.length), lines.length)}
+              {isQa ? w.answerLabel : w.lineOf(Math.min(li + 1, lines.length), lines.length)}
             </Txt>
             <Txt variant="caption" muted>
-              {w.modes[prefs.mode]} · {pass}%
+              {w.modes[mode]} · {pass}%
             </Txt>
           </Row>
         </Card>
@@ -382,10 +388,20 @@ function ItemSession({
           </Animated.View>
         ) : (
           <>
+            {isQa ? (
+              <Card tone="primary">
+                <Txt variant="caption" muted>
+                  {w.questionLabel}
+                </Txt>
+                <Txt variant="heading" dir={detectLanguage(page.question) === 'ar' ? 'rtl' : 'ltr'}>
+                  {page.question.trim()}
+                </Txt>
+              </Card>
+            ) : null}
             <Card>
               <Txt variant="heading">{w.levels[level]}</Txt>
               <Txt variant="caption" muted>
-                {w.levelHint[level]}
+                {(isQa ? w.qaLevelHint : w.levelHint)[level]}
               </Txt>
               {!review ? (
                 <Row gap={Spacing.one}>
@@ -412,7 +428,7 @@ function ItemSession({
                 }}>
                 {level === 'recall' ? (
                   <Txt muted center>
-                    {w.hidden}
+                    {isQa ? w.answerHidden : w.hidden}
                   </Txt>
                 ) : (
                   <Txt variant="reading" dir={dir} style={{ textAlign: d.alignFor(dir) }}>
@@ -493,6 +509,7 @@ function ItemSession({
                 pass={pass}
                 dir={dir}
                 original={line}
+                originalLabel={isQa ? w.correctAnswer : w.original}
                 level={level}
                 review={review}
                 onContinue={proceed}
@@ -512,6 +529,7 @@ function Feedback({
   pass,
   dir,
   original,
+  originalLabel,
   level,
   review,
   onContinue,
@@ -522,6 +540,7 @@ function Feedback({
   pass: number;
   dir: 'rtl' | 'ltr';
   original: string;
+  originalLabel: string;
   level: Level;
   review: boolean;
   onContinue: () => void;
@@ -588,7 +607,7 @@ function Feedback({
       {!ok || level !== 'copy' ? (
         <Card>
           <Txt variant="caption" muted>
-            {w.original}
+            {originalLabel}
           </Txt>
           <Txt variant="reading" dir={dir} style={{ textAlign: d.alignFor(dir) }}>
             {original}
