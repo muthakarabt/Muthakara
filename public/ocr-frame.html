@@ -46,6 +46,16 @@
             },
           );
         };
+        window.__pdfPage = function (msg) {
+          MuthakaraOCR.pdfPageImage(msg.data, msg.page).then(
+            function (image) {
+              send({ type: 'image', id: msg.id, image: image });
+            },
+            function (e) {
+              send({ type: 'error', id: msg.id, error: String(e && e.message ? e.message : e) });
+            },
+          );
+        };
         // Warm up the engine and Arabic language file so the first photo is quick.
         MuthakaraOCR.warmUp().then(
           function () {

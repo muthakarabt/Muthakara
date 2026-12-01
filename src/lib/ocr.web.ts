@@ -15,6 +15,7 @@ export type PdfProgress = (done: number, page: number) => void;
 type Pipeline = {
   recognize: (src: string, onProgress?: (p: number) => void) => Promise<string>;
   readPdf: (src: string, onProgress?: PdfProgress, range?: PdfRange) => Promise<PdfText>;
+  pdfPageImage: (src: string, page: number) => Promise<string>;
 };
 
 export type OcrStatus = 'loading' | 'ready' | 'failed';
@@ -59,6 +60,12 @@ async function readPdf(uri: string, onProgress?: PdfProgress, range?: PdfRange):
   return { pages: r.pages, total: r.total, from: r.from ?? range?.from ?? 1 };
 }
 
+/** One page of the PDF as a JPEG data: URL, for reading it with the AI. */
+async function pageImage(uri: string, page: number): Promise<string> {
+  const pipeline = await getPipeline();
+  return pipeline.pdfPageImage(uri, page);
+}
+
 /** How many pages the PDF has, without reading them. */
 async function pageCount(uri: string): Promise<number> {
   return (await readPdf(uri, undefined, { from: 1, to: 0 })).total;
@@ -70,7 +77,8 @@ export function useOcr(): {
   recognize: (uri: string, onProgress?: (p: number) => void) => Promise<string>;
   readPdf: (uri: string, onProgress?: PdfProgress, range?: PdfRange) => Promise<PdfText>;
   pageCount: (uri: string) => Promise<number>;
+  pageImage: (uri: string, page: number) => Promise<string>;
   element: ReactNode;
 } {
-  return { status: 'ready', recognize, readPdf, pageCount, element: null };
+  return { status: 'ready', recognize, readPdf, pageCount, pageImage, element: null };
 }

@@ -42,6 +42,8 @@ export function useOcr(): {
   readPdf: (uri: string, onProgress?: PdfProgress, range?: PdfRange) => Promise<PdfText>;
   /** How many pages the PDF has, without reading them. */
   pageCount: (uri: string) => Promise<number>;
+  /** One page of the PDF as a JPEG data: URL, for reading it with the AI. */
+  pageImage: (uri: string, page: number) => Promise<string>;
   /** Must be rendered for OCR to work (it is invisible). */
   element: ReactNode;
 } {
@@ -58,6 +60,7 @@ export function useOcr(): {
       progress?: number;
       page?: number;
       pages?: string[];
+      image?: string;
       total?: number;
       from?: number;
       error?: string;
@@ -72,9 +75,10 @@ export function useOcr(): {
     const job = msg.id !== undefined ? pending.current.get(msg.id) : undefined;
     if (!job) return;
     if (msg.type === 'progress') job.onProgress?.(msg.progress ?? 0, msg.page ?? 0);
-    if (msg.type === 'result' || msg.type === 'pdf' || msg.type === 'error') {
+    if (msg.type === 'result' || msg.type === 'pdf' || msg.type === 'image' || msg.type === 'error') {
       pending.current.delete(msg.id!);
       if (msg.type === 'result') (job.resolve as (t: string) => void)(msg.text ?? '');
+      else if (msg.type === 'image') (job.resolve as (t: string) => void)(msg.image ?? '');
       else if (msg.type === 'pdf') (job.resolve as (r: PdfText) => void)({ pages: msg.pages ?? [], total: msg.total ?? 0, from: msg.from ?? 1 });
       else job.reject(new Error(msg.error));
     }
@@ -111,6 +115,21 @@ export function useOcr(): {
     });
   }, []);
 
+  const pageImage = useCallback(async (uri: string, page: number) => {
+    const file = new File(uri);
+    if (file.size > MAX_PDF_BYTES) throw new Error('too-big');
+    const data = await file.base64();
+    const id = nextId.current++;
+    return new Promise<string>((resolve, reject) => {
+      pending.current.set(id, { resolve: resolve as (v: never) => void, reject });
+      const payload = JSON.stringify({ id, data: `data:application/pdf;base64,${data}`, page });
+      web.current?.injectJavaScript(`window.__pdfPage && window.__pdfPage(${payload}); true;`);
+      setTimeout(() => {
+        if (pending.current.delete(id)) reject(new Error('PDF page timed out'));
+      }, 120000);
+    });
+  }, []);
+
   const pageCount = useCallback(
     async (uri: string) => (await readPdf(uri, undefined, { from: 1, to: 0 })).total,
     [readPdf],
@@ -130,5 +149,5 @@ export function useOcr(): {
     </View>
   );
 
-  return { status, recognize, readPdf, pageCount, element };
+  return { status, recognize, readPdf, pageCount, pageImage, element };
 }

@@ -187,6 +187,9 @@ function arabic(f: boolean, profile: Profile) {
         : n === 2
           ? `صفحتين ما قدرت أقرأهم صح، فتركتهم. ${g('صوّرهم', 'صوّريهم')} إذا ${g('تحتاجهم', 'تحتاجينهم')}.`
           : `${n} صفحات ما قدرت أقرأها صح، فتركتها. ${g('صوّرها', 'صوّريها')} إذا ${g('تحتاجها', 'تحتاجينها')}.`,
+    aiReadHardPages: (n: number) =>
+      n === 1 ? 'اقرأها بالذكاء الاصطناعي (استخدام واحد)' : `اقرأها بالذكاء الاصطناعي (${n} استخدامات، وحدة لكل صفحة)`,
+    aiReadingPages: (done: number, of: number) => `الذكاء الاصطناعي يقرأ الصفحات الصعبة… ${done} من ${of}`,
     pdfPagesTotal: (n: number) => `الملف فيه ${n} صفحة`,
     pdfChooseHint: (max: number) =>
       g(
@@ -701,6 +704,8 @@ function english(profile: Profile): Dict {
     countingPages: 'Counting the pages…',
     pagesSkippedGarbled: (n) =>
       n === 1 ? "1 page couldn't be read properly, so I left it out. Snap it if you need it." : `${n} pages couldn't be read properly, so I left them out. Snap them if you need them.`,
+    aiReadHardPages: (n) => (n === 1 ? 'Read it with the AI (1 use)' : `Read them with the AI (${n} uses, one per page)`),
+    aiReadingPages: (done, of) => `The AI is reading the hard pages… ${done} of ${of}`,
     pdfPagesTotal: (n) => `The file has ${n} pages`,
     pdfChooseHint: (max) => `I read up to ${max} pages at a time. Pick which pages, and upload the file again for the rest.`,
     pdfFrom: 'From page',
