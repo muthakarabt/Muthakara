@@ -576,6 +576,19 @@ export async function streak(db: SQLiteDatabase, today = todayStr()): Promise<nu
   return n;
 }
 
+/** For each of the last `n` days (oldest first, ending today): did the user study that day? */
+export async function recentStudyDays(db: SQLiteDatabase, today = todayStr(), n = 7): Promise<boolean[]> {
+  const from = addDays(today, -(n - 1));
+  const rows = await db.getAllAsync<{ day: string }>(
+    `SELECT day FROM (SELECT day, seconds FROM study_log UNION ALL SELECT day, seconds FROM study_remote)
+     WHERE seconds > 0 AND day >= ? AND day <= ? GROUP BY day`,
+    from,
+    today,
+  );
+  const days = new Set(rows.map((r) => r.day));
+  return Array.from({ length: n }, (_, i) => days.has(addDays(from, i)));
+}
+
 // ---------- points & stats ----------
 
 export type XpReason = 'study' | 'review' | 'game' | 'game_perfect';

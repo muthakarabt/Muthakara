@@ -30,6 +30,7 @@ import {
   gamePool,
   getStats,
   listSubjects,
+  recentStudyDays,
   studySecondsToday,
   upcomingExams,
   upcomingReviews,
@@ -48,6 +49,8 @@ type HomeData = {
   playable: number;
   minutesToday: number;
   stats: Stats;
+  /** Last 7 days, oldest first: studied that day or not. */
+  week: boolean[];
   upcoming: { due: string; n: number }[];
   exams: Subject[];
 };
@@ -64,7 +67,7 @@ export default function Home() {
       let alive = true;
       (async () => {
         const today = todayStr();
-        const [subjects, due, fresh, pool, seconds, stats, upcoming, exams] = await Promise.all([
+        const [subjects, due, fresh, pool, seconds, stats, upcoming, exams, week] = await Promise.all([
           listSubjects(db, today),
           duePages(db, today),
           countNewPages(db),
@@ -73,6 +76,7 @@ export default function Home() {
           getStats(db, today),
           upcomingReviews(db, today, 7),
           upcomingExams(db, today),
+          recentStudyDays(db, today, 7),
         ]);
         if (!alive) return;
         setData({
@@ -82,6 +86,7 @@ export default function Home() {
           playable: pool.length,
           minutesToday: Math.floor(seconds / 60),
           stats,
+          week,
           upcoming,
           // Only exams in the next two weeks are worth a banner.
           exams: exams.filter((e) => (daysToExam(e.exam_date, today) ?? 99) <= 14),
@@ -150,12 +155,6 @@ export default function Home() {
           </Txt>
           <Row style={{ justifyContent: 'space-between' }}>
             <Pill tone="light" icon="star" text={s.level(lv.level)} />
-            <Row gap={4}>
-              <Icon name="flame" size={16} color="#FFD08A" />
-              <Txt color="#FFFFFFDD" variant="caption">
-                {data ? s.streakDays(data.stats.streak) : ' '}
-              </Txt>
-            </Row>
           </Row>
           <View style={{ gap: 6 }}>
             <Row style={{ justifyContent: 'space-between' }}>
@@ -181,6 +180,8 @@ export default function Home() {
           </View>
         </GradientCard>
       </Animated.View>
+
+      {data ? <StreakCard streak={data.stats.streak} week={data.week} /> : null}
 
       {Platform.OS === 'web' && !settings.reminderPrompted ? (
         <Card tone="accent">
@@ -363,5 +364,53 @@ export default function Home() {
         </View>
       </Section>
     </Screen>
+  );
+}
+
+/** Day streak: a tracking card, not a challenge. Shows the run of study days and the last week. */
+function StreakCard({ streak, week }: { streak: number; week: boolean[] }) {
+  const { s } = useApp();
+  const d = useDirection();
+  const c = useTheme();
+  const studiedToday = week[week.length - 1] ?? false;
+  return (
+    <Card>
+      <Row>
+        <IconBadge icon="flame" tone="accent" size={48} />
+        <View style={{ flex: 1 }}>
+          <Txt variant="caption" muted>
+            {s.streakTitle}
+          </Txt>
+          <Txt variant="title">{s.streakDays(streak)}</Txt>
+        </View>
+      </Row>
+      <View style={{ gap: 6 }}>
+        <Txt variant="caption" muted>
+          {s.streakLast7}
+        </Txt>
+        {/* Oldest day first, read in the app's direction. */}
+        <View style={{ flexDirection: d.row, gap: Spacing.two }}>
+          {week.map((done, i) => {
+            const isToday = i === week.length - 1;
+            return (
+              <View
+                key={i}
+                style={{
+                  flex: 1,
+                  height: 10,
+                  borderRadius: 5,
+                  backgroundColor: done ? c.accent : c.border,
+                  borderWidth: isToday ? 2 : 0,
+                  borderColor: c.accent,
+                }}
+              />
+            );
+          })}
+        </View>
+      </View>
+      <Txt variant="caption" color={studiedToday ? c.primary : c.textSecondary}>
+        {studiedToday ? s.streakTodayDone : s.streakTodayPending}
+      </Txt>
+    </Card>
   );
 }
