@@ -91,3 +91,15 @@ test("OCR's stray symbols are dropped from questions and answers", () => {
   assert.equal(r.questions[0].question, 'هل الذبح عبادة؟');
   assert.equal(r.questions[0].answer, 'نعم الذبح عبادة.');
 });
+
+test('"سؤال:" and "الجواب:" are found under direction marks and tatweel', () => {
+  const r = organize(['أسئلة\n‏سـؤال: هل الذبح عبادة؟\n‏الجـواب: نعم، الذبح عبادة.'], label);
+  assert.equal(r.questions[0].question, 'هل الذبح عبادة؟');
+  assert.equal(r.questions[0].answer, 'نعم، الذبح عبادة.');
+});
+
+test('a bullet before "سؤال:" still marks a question', () => {
+  const r = organize(['أسئلة\n- سؤال: هل الذبح عبادة؟\n• الجواب: نعم.'], label);
+  assert.equal(r.questions[0].question, 'هل الذبح عبادة؟');
+  assert.equal(r.questions[0].answer, 'نعم.');
+});

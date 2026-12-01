@@ -11,6 +11,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useApp } from '@/lib/app-context';
 import { useAccount } from '@/lib/account';
 import { AiError } from '@/lib/ai';
+import { HelperError, aiAvailable, aiFixReading } from '@/lib/claude-helper';
 import { cloudRead } from '@/lib/cloud-ai';
 import { addPages, type NewPage } from '@/lib/db';
 import { takePendingFile } from '@/lib/import-queue';
@@ -64,6 +65,9 @@ export default function FileScreen() {
   const [toText, setToText] = useState(String(MAX_PDF_PAGES));
   const [rangeError, setRangeError] = useState<'invalid' | 'too-many' | null>(null);
   const [aiReading, setAiReading] = useState<{ done: number; of: number } | null>(null);
+  /** The question being fixed by the AI, and each fixed question as it was before, for going back. */
+  const [fixingQ, setFixingQ] = useState<number | null>(null);
+  const [beforeFixQ, setBeforeFixQ] = useState<Record<number, FoundQuestion>>({});
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
@@ -252,6 +256,34 @@ export default function FileScreen() {
     );
   }
 
+  /** The AI fixes one found question and its answer; the result shows in the list to check before saving. One free use. */
+  const fixQuestion = async (i: number) => {
+    if (state.step !== 'done' || fixingQ !== null) return;
+    const q = state.questions[i];
+    setFixingQ(i);
+    try {
+      const fixed = await aiFixReading(q.answer, q.question);
+      if (!alive.current) return;
+      setBeforeFixQ((b) => ({ ...b, [i]: b[i] ?? q }));
+      setState((st) =>
+        st.step === 'done'
+          ? { ...st, questions: st.questions.map((x, j) => (j === i ? { ...x, question: fixed.question || x.question, answer: fixed.text } : x)) }
+          : st,
+      );
+    } catch (e) {
+      notify(s.aiErrors[e instanceof HelperError ? e.code : 'failed']);
+    } finally {
+      if (alive.current) setFixingQ(null);
+    }
+  };
+
+  const undoFixQuestion = (i: number) => {
+    const old = beforeFixQ[i];
+    if (!old) return;
+    setState((st) => (st.step === 'done' ? { ...st, questions: st.questions.map((x, j) => (j === i ? old : x)) } : st));
+    setBeforeFixQ(({ [i]: _, ...rest }) => rest);
+  };
+
   const toggle = (which: 'lesson' | 'question', i: number, key: keyof Choice) => {
     haptic();
     const set = which === 'lesson' ? setLessonPicks : setQuestionPicks;
@@ -261,6 +293,8 @@ export default function FileScreen() {
   const row = (which: 'lesson' | 'question', i: number, title: string, sub: string) => {
     const pick = (which === 'lesson' ? lessonPicks : questionPicks)[i];
     if (!pick) return null;
+    const fixed = which === 'question' && !!beforeFixQ[i];
+    const canFix = which === 'question' && pick.include && aiAvailable();
     const dir = detectLanguage(title + ' ' + sub) === 'ar' ? 'rtl' : 'ltr';
     return (
       <Card key={`${which}${i}`} style={{ padding: Spacing.three, opacity: pick.include ? 1 : 0.55 }}>
@@ -274,12 +308,32 @@ export default function FileScreen() {
             <Icon name={pick.include ? 'checkbox' : 'square-outline'} color={c.primary} />
           </Pressable>
           <View style={{ flex: 1, gap: 2 }}>
-            <Txt bold dir={dir} numberOfLines={3}>
+            <Txt bold dir={dir} numberOfLines={fixed ? undefined : 3}>
               {title}
             </Txt>
-            <Txt variant="caption" muted dir={dir} numberOfLines={2}>
+            <Txt variant="caption" muted dir={dir} numberOfLines={fixed ? undefined : 2}>
               {sub}
             </Txt>
+            {fixed ? (
+              <Row gap={Spacing.two} style={{ marginTop: Spacing.one, flexWrap: 'wrap' }}>
+                <Txt variant="caption" style={{ color: c.primary }}>
+                  {s.aiFixedQuestion}
+                </Txt>
+                <Button small variant="ghost" icon="arrow-undo-outline" title={s.aiFixUndoShort} onPress={() => undoFixQuestion(i)} />
+              </Row>
+            ) : canFix ? (
+              <View style={{ alignSelf: 'flex-start', marginTop: Spacing.one }}>
+                <Button
+                  small
+                  variant="secondary"
+                  icon="sparkles-outline"
+                  title={s.aiFixQuestion}
+                  onPress={() => fixQuestion(i)}
+                  loading={fixingQ === i}
+                  disabled={fixingQ !== null && fixingQ !== i}
+                />
+              </View>
+            ) : null}
           </View>
           <Pressable
             accessibilityRole="checkbox"

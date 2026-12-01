@@ -13,8 +13,8 @@ export type Organized = { lessons: Lesson[]; questions: FoundQuestion[] };
 const HEADING =
   /^\s*(?:ال)?(?:درس|محاضرة|فصل|وحدة|باب|مبحث|موضوع|lecture|chapter|unit|lesson|section|topic)(?:\s|:|$)/i;
 const NUMBERED_HEADING = /^\s*(?:\d+|[٠-٩]+)\s*[-.)]\s*\S.{0,50}$/u;
-const Q_MARK = /^\s*(?:س|سؤال|السؤال|q|question)\s*(?:\d+|[٠-٩]+)?\s*[:：.)\-–/]\s*/iu;
-const A_MARK = /^\s*(?:ج|جواب|الجواب|الإجابة|الاجابة|إجابة|اجابة|a|ans|answer)\s*(?:\d+|[٠-٩]+)?\s*[:：.)\-–/]\s*/iu;
+const Q_MARK = /^\s*(?:[-–•*▪◆►◄]\s*)?(?:س|سؤال|السؤال|q|question)\s*(?:\d+|[٠-٩]+)?\s*[:：.)\-–/]\s*/iu;
+const A_MARK = /^\s*(?:[-–•*▪◆►◄]\s*)?(?:ج|جواب|الجواب|الإجابة|الاجابة|إجابة|اجابة|a|ans|answer)\s*(?:\d+|[٠-٩]+)?\s*[:：.)\-–/]\s*/iu;
 const LIST_NUMBER = /^\s*(?:\d+|[٠-٩]+)\s*[-.)]\s*/u;
 
 function isHeading(line: string): boolean {
@@ -36,6 +36,18 @@ function isQuestionLine(line: string): boolean {
   return /[؟?]\s*$/.test(t) && [...t].length <= 220 && [...t].length >= 6;
 }
 
+/**
+ * Text from a PDF's own text layer can carry Arabic presentation forms, direction marks and
+ * tatweel ("سـؤال"), which hide marks like "سؤال:" and "الجواب:" from the patterns above.
+ */
+function normalizeLine(raw: string): string {
+  return raw
+    .normalize('NFKC')
+    .replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff\u0640]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 const strip = (line: string, mark: RegExp) => line.replace(mark, '').trim();
 
 /** A line that starts a question on its own ("ما هو…", "هل…", "What is…"), so nothing before it belongs to it. */
@@ -54,7 +66,7 @@ export function organize(pages: string[], pageLabel: (n: number) => string): Org
   // Lines tagged with the page they came from.
   const lines: { text: string; page: number }[] = [];
   pages.forEach((p, i) => {
-    for (const raw of p.split('\n')) lines.push({ text: raw.replace(/\s+/g, ' ').trim(), page: i + 1 });
+    for (const raw of p.split('\n')) lines.push({ text: normalizeLine(raw), page: i + 1 });
   });
 
   type Draft = { title: string; lines: string[] };
