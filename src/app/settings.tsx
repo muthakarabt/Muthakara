@@ -9,8 +9,6 @@ import { useAccount } from '@/lib/account';
 import { aiAvailable } from '@/lib/claude-helper';
 import { useApp } from '@/lib/app-context';
 import type { Profile } from '@/lib/db';
-import { AI_KEY_URL } from '@/lib/ai';
-import { CLAUDE_KEY_URL, CLAUDE_MODELS, isClaudeKey } from '@/lib/claude';
 import { buildIcs, downloadIcs, googleCalendarUrl } from '@/lib/calendar';
 import { pickForDay } from '@/lib/i18n';
 import { todayStr } from '@/lib/srs';
@@ -22,8 +20,6 @@ export default function Settings() {
   const account = useAccount();
   const c = useTheme();
   const [name, setName] = useState(settings.name);
-  const [aiKey, setAiKey] = useState(settings.aiKey);
-  const [showOwnKey, setShowOwnKey] = useState(!!settings.aiKey);
   const usesLeft = useAiUsesLeft(account.signedIn);
 
   const toggleReminder = async (enabled: boolean) => {
@@ -279,74 +275,7 @@ export default function Settings() {
               trackColor={{ true: c.primary }}
             />
           </Row>
-          {!showOwnKey ? (
-            <Button variant="ghost" small icon="key-outline" title={s.aiOwnKeyTitle} onPress={() => setShowOwnKey(true)} />
-          ) : null}
         </Card>
-        {showOwnKey ? (
-        <Card>
-          <Txt bold>{s.aiOwnKeyTitle}</Txt>
-          <Txt variant="caption" muted>
-            {s.aiSettingsBody}
-          </Txt>
-          <Input
-            label={s.aiKeyLabel}
-            value={aiKey}
-            onChangeText={setAiKey}
-            autoCapitalize="none"
-            autoCorrect={false}
-            secureTextEntry
-            dir="ltr"
-            placeholder="sk-ant-… / AIza…"
-          />
-          {isClaudeKey(settings.aiKey) ? (
-            <View style={{ gap: Spacing.two }}>
-              <Txt variant="caption" muted>
-                {s.aiModelLabel}
-              </Txt>
-              <Segmented
-                value={settings.aiModel}
-                options={CLAUDE_MODELS.map((m) => ({ value: m, label: s.aiModels[m] }))}
-                onChange={(m) => updateSettings({ aiModel: m })}
-              />
-              <Txt variant="caption" muted>
-                {s.aiModelHint}
-              </Txt>
-            </View>
-          ) : null}
-          <Row gap={Spacing.two}>
-            <Button
-              style={{ flex: 1 }}
-              small
-              icon="checkmark"
-              title={s.save}
-              disabled={aiKey.trim() === settings.aiKey}
-              onPress={async () => {
-                await updateSettings({ aiKey: aiKey.trim() });
-                notify(s.aiKeySaved);
-              }}
-            />
-          </Row>
-          <Row gap={Spacing.two}>
-            <Button
-              style={{ flex: 1 }}
-              small
-              variant="secondary"
-              icon="open-outline"
-              title={s.aiGetClaudeKey}
-              onPress={() => Linking.openURL(CLAUDE_KEY_URL)}
-            />
-            <Button
-              style={{ flex: 1 }}
-              small
-              variant="secondary"
-              icon="open-outline"
-              title={s.aiGetKey}
-              onPress={() => Linking.openURL(AI_KEY_URL)}
-            />
-          </Row>
-        </Card>
-        ) : null}
       </Section>
 
       <Section title={s.howItWorks}>
