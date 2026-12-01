@@ -11,6 +11,8 @@ import { useCallback, useRef, useState, type ComponentType, type ReactNode, type
 import { View } from 'react-native';
 import { WebView, type WebViewMessageEvent, type WebViewProps } from 'react-native-webview';
 
+import type { PdfRange } from '@/lib/pdf-range';
+
 // The package's class typings don't line up with React 19's JSX types.
 type WebViewHandle = { injectJavaScript: (script: string) => void };
 const HiddenWebView = WebView as unknown as ComponentType<WebViewProps & { ref?: Ref<WebViewHandle> }>;
@@ -20,7 +22,8 @@ export const OCR_ORIGIN = 'https://muthakara.netlify.app';
 
 export type OcrStatus = 'loading' | 'ready' | 'failed';
 
-export type PdfText = { pages: string[]; total: number };
+/** `from` is the number of the first page in `pages`. */
+export type PdfText = { pages: string[]; total: number; from: number };
 export type PdfProgress = (done: number, page: number) => void;
 
 type Pending = {
@@ -35,8 +38,10 @@ const MAX_PDF_BYTES = 15 * 1024 * 1024;
 export function useOcr(): {
   status: OcrStatus;
   recognize: (uri: string, onProgress?: (p: number) => void) => Promise<string>;
-  /** Reads the text of every page of a PDF (scanned pages are read like photos). */
-  readPdf: (uri: string, onProgress?: PdfProgress) => Promise<PdfText>;
+  /** Reads the text of some pages of a PDF (scanned pages are read like photos). */
+  readPdf: (uri: string, onProgress?: PdfProgress, range?: PdfRange) => Promise<PdfText>;
+  /** How many pages the PDF has, without reading them. */
+  pageCount: (uri: string) => Promise<number>;
   /** Must be rendered for OCR to work (it is invisible). */
   element: ReactNode;
 } {
@@ -54,6 +59,7 @@ export function useOcr(): {
       page?: number;
       pages?: string[];
       total?: number;
+      from?: number;
       error?: string;
     };
     try {
@@ -69,7 +75,7 @@ export function useOcr(): {
     if (msg.type === 'result' || msg.type === 'pdf' || msg.type === 'error') {
       pending.current.delete(msg.id!);
       if (msg.type === 'result') (job.resolve as (t: string) => void)(msg.text ?? '');
-      else if (msg.type === 'pdf') (job.resolve as (r: PdfText) => void)({ pages: msg.pages ?? [], total: msg.total ?? 0 });
+      else if (msg.type === 'pdf') (job.resolve as (r: PdfText) => void)({ pages: msg.pages ?? [], total: msg.total ?? 0, from: msg.from ?? 1 });
       else job.reject(new Error(msg.error));
     }
   }, []);
@@ -89,14 +95,14 @@ export function useOcr(): {
     });
   }, []);
 
-  const readPdf = useCallback(async (uri: string, onProgress?: PdfProgress) => {
+  const readPdf = useCallback(async (uri: string, onProgress?: PdfProgress, range?: PdfRange) => {
     const file = new File(uri);
     if (file.size > MAX_PDF_BYTES) throw new Error('too-big');
     const data = await file.base64();
     const id = nextId.current++;
     return new Promise<PdfText>((resolve, reject) => {
       pending.current.set(id, { resolve: resolve as (v: never) => void, reject, onProgress });
-      const payload = JSON.stringify({ id, data: `data:application/pdf;base64,${data}` });
+      const payload = JSON.stringify({ id, data: `data:application/pdf;base64,${data}`, range });
       web.current?.injectJavaScript(`window.__pdf && window.__pdf(${payload}); true;`);
       // Scanned pages take a while each; allow plenty of time for a long file.
       setTimeout(() => {
@@ -104,6 +110,11 @@ export function useOcr(): {
       }, 30 * 60_000);
     });
   }, []);
+
+  const pageCount = useCallback(
+    async (uri: string) => (await readPdf(uri, undefined, { from: 1, to: 0 })).total,
+    [readPdf],
+  );
 
   const element = (
     <View style={{ width: 1, height: 1, opacity: 0, position: 'absolute' }} pointerEvents="none">
@@ -119,5 +130,5 @@ export function useOcr(): {
     </View>
   );
 
-  return { status, recognize, readPdf, element };
+  return { status, recognize, readPdf, pageCount, element };
 }

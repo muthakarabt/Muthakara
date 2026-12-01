@@ -1,11 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { useRewards } from '@/components/rewards';
-import { Button, Card, Icon, ProgressBar, Row, Screen, Section, Txt, haptic } from '@/components/ui';
+import { Button, Card, Icon, Input, ProgressBar, Row, Screen, Section, Txt, haptic } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useApp } from '@/lib/app-context';
@@ -14,18 +14,20 @@ import { takePendingFile } from '@/lib/import-queue';
 import { persistFile } from '@/lib/media';
 import { useOcr } from '@/lib/ocr';
 import { organize, type FoundQuestion, type Lesson } from '@/lib/organize';
+import { MAX_PDF_PAGES, checkRange, defaultRange, type PdfRange } from '@/lib/pdf-range';
 import { detectLanguage } from '@/lib/text';
 
 type Choice = { include: boolean; important: boolean };
 type State =
+  | { step: 'counting' }
+  | { step: 'choose'; total: number }
   | { step: 'reading'; progress: number; page: number }
-  | { step: 'done'; lessons: Lesson[]; questions: FoundQuestion[]; read: number; total: number }
+  | { step: 'done'; lessons: Lesson[]; questions: FoundQuestion[]; range: PdfRange; total: number }
   | { step: 'failed'; reason: 'unreadable' | 'too-big' };
 
-const MAX_READ_PAGES = 150;
-
 /**
- * A whole PDF: reads every page, splits it into lessons (by headings, or by page)
+ * A whole PDF: reads up to 20 pages (a short file whole; for a longer one the
+ * student picks which pages), splits them into lessons (by headings, or by page)
  * and pulls out question/answer pairs, then asks what the teacher stressed.
  * `?subject=ID`; the file comes from the subject screen through the import queue.
  */
@@ -38,42 +40,88 @@ export default function FileScreen() {
   const c = useTheme();
   const engine = useOcr();
   const [file] = useState(() => takePendingFile(subjectId));
-  const [progress, setState] = useState<State>({ step: 'reading', progress: 0, page: 0 });
+  const [progress, setState] = useState<State>({ step: 'counting' });
   const [lessonPicks, setLessonPicks] = useState<Choice[]>([]);
   const [questionPicks, setQuestionPicks] = useState<Choice[]>([]);
   const [saving, setSaving] = useState(false);
   const [pageCount, setPageCount] = useState(0);
+  const [fromText, setFromText] = useState('1');
+  const [toText, setToText] = useState(String(MAX_PDF_PAGES));
+  const [rangeError, setRangeError] = useState<'invalid' | 'too-many' | null>(null);
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
 
-  const { status, readPdf } = engine;
+  const { status, readPdf, pageCount: countPages } = engine;
+
+  const read = useCallback(
+    (range: PdfRange, total: number) => {
+      if (!file) return;
+      setState({ step: 'reading', progress: 0, page: range.from });
+      readPdf(
+        file.uri,
+        (progress, page) => {
+          if (alive.current) setState({ step: 'reading', progress, page });
+        },
+        range,
+      )
+        .then(({ pages, from }) => {
+          if (!alive.current) return;
+          const { lessons, questions } = organize(pages, (n) => s.pageN(n + from - 1));
+          if (lessons.length === 0 && questions.length === 0) {
+            setState({ step: 'failed', reason: 'unreadable' });
+            return;
+          }
+          setLessonPicks(lessons.map(() => ({ include: true, important: false })));
+          setQuestionPicks(questions.map(() => ({ include: true, important: false })));
+          setState({ step: 'done', lessons, questions, range: { from, to: from + pages.length - 1 }, total });
+        })
+        .catch((e: Error) => {
+          if (alive.current) setState({ step: 'failed', reason: e.message === 'too-big' ? 'too-big' : 'unreadable' });
+        });
+    },
+    [file, readPdf, s],
+  );
+
+  // First count the pages: a short file is read whole, a long one asks which pages.
   useEffect(() => {
     if (!file || status !== 'ready') return;
-    let alive = true;
-    readPdf(file.uri, (progress, page) => {
-      if (alive) setState({ step: 'reading', progress, page });
-    })
-      .then(({ pages, total }) => {
-        if (!alive) return;
+    countPages(file.uri)
+      .then((total) => {
+        if (!alive.current) return;
         setPageCount(total);
-        const { lessons, questions } = organize(pages.slice(0, MAX_READ_PAGES), s.pageN);
-        if (lessons.length === 0 && questions.length === 0) {
-          setState({ step: 'failed', reason: 'unreadable' });
-          return;
-        }
-        setLessonPicks(lessons.map(() => ({ include: true, important: false })));
-        setQuestionPicks(questions.map(() => ({ include: true, important: false })));
-        setState({ step: 'done', lessons, questions, read: pages.length, total });
+        if (total <= 0) setState({ step: 'failed', reason: 'unreadable' });
+        else if (total <= MAX_PDF_PAGES) read(defaultRange(total), total);
+        else setState({ step: 'choose', total });
       })
       .catch((e: Error) => {
-        if (alive) setState({ step: 'failed', reason: e.message === 'too-big' ? 'too-big' : 'unreadable' });
+        if (alive.current) setState({ step: 'failed', reason: e.message === 'too-big' ? 'too-big' : 'unreadable' });
       });
-    return () => {
-      alive = false;
-    };
-  }, [file, status, readPdf, s.pageN]);
+    // Only once the engine is ready; `read` changes with the language and must not restart it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [file, status, countPages]);
+
+  const startChosen = () => {
+    if (progress.step !== 'choose') return;
+    const check = checkRange(fromText, toText, progress.total);
+    if (!check.ok) {
+      haptic('error');
+      setRangeError(check.reason);
+      return;
+    }
+    setRangeError(null);
+    read(check.range, progress.total);
+  };
 
   // The reading engine itself could not start (e.g. the phone is offline).
   const state: State =
-    status === 'failed' && progress.step === 'reading' ? { step: 'failed', reason: 'unreadable' } : progress;
+    status === 'failed' && (progress.step === 'reading' || progress.step === 'counting')
+      ? { step: 'failed', reason: 'unreadable' }
+      : progress;
 
   const saveOrganized = async () => {
     if (state.step !== 'done') return;
@@ -123,7 +171,7 @@ export default function FileScreen() {
     setSaving(true);
     try {
       const uri = await persistFile(file.uri, 'pdf');
-      const n = Math.min(500, Math.max(1, pageCount || (state.step === 'done' ? state.total : 1)));
+      const n = Math.min(500, Math.max(1, pageCount));
       const list: NewPage[] = [];
       for (let i = 1; i <= n; i++) list.push({ kind: 'pdf', uri, label: s.pageN(i) });
       await addPages(db, subjectId, list);
@@ -202,6 +250,60 @@ export default function FileScreen() {
         </Txt>
       </Row>
 
+      {state.step === 'counting' ? (
+        <Card>
+          <Row>
+            <ActivityIndicator color={c.primary} />
+            <Txt style={{ flex: 1 }}>{s.countingPages}</Txt>
+          </Row>
+        </Card>
+      ) : null}
+
+      {state.step === 'choose' ? (
+        <Animated.View entering={FadeInDown} style={{ gap: Spacing.three }}>
+          <Card>
+            <Txt variant="heading">{s.pdfPagesTotal(state.total)}</Txt>
+            <Txt variant="caption" muted>
+              {s.pdfChooseHint(MAX_PDF_PAGES)}
+            </Txt>
+            <Row>
+              <View style={{ flex: 1 }}>
+                <Input
+                  label={s.pdfFrom}
+                  value={fromText}
+                  onChangeText={(t) => {
+                    setFromText(t);
+                    setRangeError(null);
+                  }}
+                  keyboardType="number-pad"
+                  inputMode="numeric"
+                  maxLength={4}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Input
+                  label={s.pdfTo}
+                  value={toText}
+                  onChangeText={(t) => {
+                    setToText(t);
+                    setRangeError(null);
+                  }}
+                  keyboardType="number-pad"
+                  inputMode="numeric"
+                  maxLength={4}
+                />
+              </View>
+            </Row>
+            {rangeError ? (
+              <Txt variant="caption" style={{ color: c.warning }}>
+                {rangeError === 'too-many' ? s.pdfTooManyPages(MAX_PDF_PAGES) : s.pdfBadRange(state.total)}
+              </Txt>
+            ) : null}
+          </Card>
+          <Button icon="book-outline" title={s.pdfReadPages} onPress={startChosen} />
+        </Animated.View>
+      ) : null}
+
       {state.step === 'reading' ? (
         <Card>
           <Row>
@@ -237,9 +339,9 @@ export default function FileScreen() {
             <Txt variant="heading">
               {s.fileOrganized(s.lessonsCount(state.lessons.length), s.questionsCount(state.questions.length))}
             </Txt>
-            {state.read < state.total ? (
+            {state.range.to - state.range.from + 1 < state.total ? (
               <Txt variant="caption" muted>
-                {s.firstPagesOnly(state.read, state.total)}
+                {s.pagesReadOf(state.range.from, state.range.to, state.total)}
               </Txt>
             ) : null}
           </Card>

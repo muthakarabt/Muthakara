@@ -6,12 +6,15 @@
  */
 import type { ReactNode } from 'react';
 
-export type PdfText = { pages: string[]; total: number };
+import type { PdfRange } from '@/lib/pdf-range';
+
+/** `from` is the number of the first page in `pages`. */
+export type PdfText = { pages: string[]; total: number; from: number };
 export type PdfProgress = (done: number, page: number) => void;
 
 type Pipeline = {
   recognize: (src: string, onProgress?: (p: number) => void) => Promise<string>;
-  readPdf: (src: string, onProgress?: PdfProgress) => Promise<PdfText>;
+  readPdf: (src: string, onProgress?: PdfProgress, range?: PdfRange) => Promise<PdfText>;
 };
 
 export type OcrStatus = 'loading' | 'ready' | 'failed';
@@ -49,18 +52,25 @@ async function recognize(uri: string, onProgress?: (p: number) => void): Promise
   return pipeline.recognize(uri, onProgress);
 }
 
-/** Reads the text of every page of a PDF (scanned pages are read like photos). */
-async function readPdf(uri: string, onProgress?: PdfProgress): Promise<PdfText> {
+/** Reads the text of some pages of a PDF (scanned pages are read like photos). */
+async function readPdf(uri: string, onProgress?: PdfProgress, range?: PdfRange): Promise<PdfText> {
   const pipeline = await getPipeline();
-  return pipeline.readPdf(uri, onProgress);
+  const r = await pipeline.readPdf(uri, onProgress, range);
+  return { pages: r.pages, total: r.total, from: r.from ?? range?.from ?? 1 };
+}
+
+/** How many pages the PDF has, without reading them. */
+async function pageCount(uri: string): Promise<number> {
+  return (await readPdf(uri, undefined, { from: 1, to: 0 })).total;
 }
 
 /** Same shape as the phone version; on the web nothing extra needs rendering. */
 export function useOcr(): {
   status: OcrStatus;
   recognize: (uri: string, onProgress?: (p: number) => void) => Promise<string>;
-  readPdf: (uri: string, onProgress?: PdfProgress) => Promise<PdfText>;
+  readPdf: (uri: string, onProgress?: PdfProgress, range?: PdfRange) => Promise<PdfText>;
+  pageCount: (uri: string) => Promise<number>;
   element: ReactNode;
 } {
-  return { status: 'ready', recognize, readPdf, element: null };
+  return { status: 'ready', recognize, readPdf, pageCount, element: null };
 }

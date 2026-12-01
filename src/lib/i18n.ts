@@ -179,7 +179,23 @@ function arabic(f: boolean, profile: Profile) {
       'ما قدرت أقرأ نص الملف. تقدرين تحفظينه كصفحات وتذاكرين منها، أو تصوّرين الصفحات المهمة.',
     ),
     fileTooBig: 'الملف كبير على الجوال (أكثر من 15 ميغا). قسّمه أو صوّر الصفحات المهمة.',
-    firstPagesOnly: (n: number, total: number) => `قريت أول ${n} صفحة من ${total}.`,
+    pagesReadOf: (from: number, to: number, total: number) => `قريت الصفحات من ${from} إلى ${to}، من أصل ${total}.`,
+    countingPages: 'أعدّ صفحات الملف…',
+    pdfPagesTotal: (n: number) => `الملف فيه ${n} صفحة`,
+    pdfChooseHint: (max: number) =>
+      g(
+        `أقرأ ${max} صفحة بالكثير في كل مرة. اختر من أي صفحة لأي صفحة، والباقي ارفعه مرة ثانية.`,
+        `أقرأ ${max} صفحة بالكثير في كل مرة. اختاري من أي صفحة لأي صفحة، والباقي ارفعيه مرة ثانية.`,
+      ),
+    pdfFrom: 'من صفحة',
+    pdfTo: 'إلى صفحة',
+    pdfReadPages: 'اقرأ هذي الصفحات',
+    pdfTooManyPages: (max: number) => g(`${max} صفحة بالكثير. قسّمها على أكثر من مرة.`, `${max} صفحة بالكثير. قسّميها على أكثر من مرة.`),
+    pdfBadRange: (total: number) =>
+      g(
+        `اكتب أرقام صفحات بين 1 و${total}، والأولى أصغر من الثانية أو تساويها.`,
+        `اكتبي أرقام صفحات بين 1 و${total}، والأولى أصغر من الثانية أو تساويها.`,
+      ),
 
     // AI questions (optional)
     aiTitle: 'أسئلة بالذكاء الاصطناعي',
@@ -649,7 +665,15 @@ function english(profile: Profile): Dict {
     saveAsPages: 'Just save it as pages to browse',
     fileReadFailed: "Couldn't read the file's text. You can save it as pages and study from them, or snap the important pages.",
     fileTooBig: 'The file is too big for the phone (over 15 MB). Split it or snap the important pages.',
-    firstPagesOnly: (n, total) => `Read the first ${n} of ${total} pages.`,
+    pagesReadOf: (from, to, total) => `Read pages ${from} to ${to} of ${total}.`,
+    countingPages: 'Counting the pages…',
+    pdfPagesTotal: (n) => `The file has ${n} pages`,
+    pdfChooseHint: (max) => `I read up to ${max} pages at a time. Pick which pages, and upload the file again for the rest.`,
+    pdfFrom: 'From page',
+    pdfTo: 'To page',
+    pdfReadPages: 'Read these pages',
+    pdfTooManyPages: (max) => `${max} pages at most. Split it over more than one go.`,
+    pdfBadRange: (total) => `Use page numbers from 1 to ${total}, the first no bigger than the second.`,
 
     aiTitle: 'AI questions',
     aiButton: 'Make questions with AI',
