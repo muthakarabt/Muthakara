@@ -49,10 +49,39 @@ async function sha256(text: string): Promise<string> {
 const xml = (t: string) =>
   t.replace(/[<>&'"]/g, (ch) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' })[ch]!);
 
+/**
+ * GET: a health check that says whether the voice is set up and how long Azure takes for two
+ * words (it never returns the key or region). Lets a slow or robotic "Listen" be traced.
+ */
+async function health(key: string | undefined, region: string | undefined): Promise<Response> {
+  const out = (body: object) =>
+    new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+  if (!key || !region) return out({ configured: false });
+  const voice = VOICES.ar;
+  const started = Date.now();
+  try {
+    const res = await fetch(`https://${region}.tts.speech.microsoft.com/cognitiveservices/v1`, {
+      method: 'POST',
+      headers: {
+        'Ocp-Apim-Subscription-Key': key,
+        'Content-Type': 'application/ssml+xml',
+        'X-Microsoft-OutputFormat': 'audio-24khz-48kbitrate-mono-mp3',
+        'User-Agent': 'muthakara-tts',
+      },
+      body: `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${voice.lang}"><voice name="${voice.name}">بسم الله</voice></speak>`,
+    });
+    const bytes = (await res.arrayBuffer()).byteLength;
+    return out({ configured: true, voice: voice.name, azureStatus: res.status, bytes, ms: Date.now() - started });
+  } catch {
+    return out({ configured: true, voice: voice.name, azureStatus: 'unreachable', ms: Date.now() - started });
+  }
+}
+
 export default async (req: Request): Promise<Response> => {
-  if (req.method !== 'POST') return fail(405, 'method');
   const key = process.env.AZURE_SPEECH_KEY;
   const region = process.env.AZURE_SPEECH_REGION;
+  if (req.method === 'GET') return health(key, region);
+  if (req.method !== 'POST') return fail(405, 'method');
   if (!key || !region) return fail(503, 'off');
 
   let body: { text?: unknown; lang?: unknown };
