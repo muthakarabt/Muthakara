@@ -22,6 +22,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Font, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { markActive } from '@/lib/activity';
 import { useApp, useDirection } from '@/lib/app-context';
 import { playSound } from '@/lib/sound';
 
@@ -429,6 +430,11 @@ export function Input(props: TextInputProps & { label?: string; dir?: 'rtl' | 'l
       <TextInput
         placeholderTextColor={c.textSecondary}
         {...rest}
+        onChangeText={(t) => {
+          // Typing an answer counts as studying for the study clock.
+          markActive();
+          rest.onChangeText?.(t);
+        }}
         style={[
           styles.input,
           {

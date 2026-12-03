@@ -1,6 +1,7 @@
 import * as Speech from 'expo-speech';
 import { Platform } from 'react-native';
 
+import { holdActive } from '@/lib/activity';
 import { cloudVoiceAvailable, playCloud, stopCloud } from '@/lib/cloud-voice';
 import { detectLanguage } from '@/lib/text';
 
@@ -75,6 +76,25 @@ function sentences(text: string): string[] {
  * Returns a function that stops reading.
  */
 export function readAloud(
+  text: string,
+  opts: { repeats: number; voice?: Voice | null; onRepeat?: (i: number) => void; onDone?: () => void },
+): () => void {
+  // Listening counts as studying for the study clock while it lasts.
+  const release = holdActive();
+  const stop = readAloudInner(text, {
+    ...opts,
+    onDone: () => {
+      release();
+      opts.onDone?.();
+    },
+  });
+  return () => {
+    release();
+    stop();
+  };
+}
+
+function readAloudInner(
   text: string,
   opts: { repeats: number; voice?: Voice | null; onRepeat?: (i: number) => void; onDone?: () => void },
 ): () => void {
