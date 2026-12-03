@@ -386,6 +386,9 @@ function arabic(f: boolean, profile: Profile) {
     reviewDone: 'خلصت مراجعات اليوم',
     reviewSummary: (good: number, hard: number, again: number) => `صح ${good} · قريب ${hard} · يحتاج مراجعة ${again}`,
     nothingToReview: g('ما عندك مراجعات اليوم. ذاكر شي جديد أو العب جولة.', 'ما عندك مراجعات اليوم. ذاكري شي جديد أو العبي جولة.'),
+    reviewsWaiting: (n: number) =>
+      `${n === 1 ? 'باقي مقطع واحد متأخر' : n === 2 ? 'باقي مقطعين متأخرين' : `باقي ${n} مقاطع متأخرة`}، وبتجيك في الأيام الجاية بدل ما تتكدّس كلها اليوم.`,
+    reviewRestNow: g('راجعها كلها الحين', 'راجعيها كلها الحين'),
 
     // import (photo → text)
     importTitle: 'نص الصفحة',
@@ -937,6 +940,9 @@ function english(profile: Profile): Dict {
     reviewDone: "Today's reviews are done",
     reviewSummary: (good, hard, again) => `Right ${good} · Close ${hard} · Needs work ${again}`,
     nothingToReview: 'No reviews today. Study something new or play a round.',
+    reviewsWaiting: (n: number) =>
+      `${n === 1 ? '1 overdue part is' : `${n} overdue parts are`} left. They come back over the next days instead of all at once.`,
+    reviewRestNow: 'Review them all now',
 
     importTitle: 'Page text',
     reading: 'Reading the text from the photo…',

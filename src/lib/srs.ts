@@ -11,6 +11,14 @@ export const AGAIN_GAP = 1;
 
 export const LAST_STAGE = INTERVALS.length - 1;
 
+/**
+ * Most reviews in a day, from the minutes the student chose (about 30 seconds each, at least 10).
+ * After days away the overdue parts are not all dumped on one day: the rest wait for the next days.
+ */
+export function reviewsPerDay(dailyMinutes: number): number {
+  return Math.max(10, Math.round((Number(dailyMinutes) || 15) * 2));
+}
+
 /** Minutes of daily study one new part costs over its life (study plus its first reviews). */
 export const MINUTES_PER_NEW_PART = 3;
 

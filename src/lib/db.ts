@@ -513,9 +513,15 @@ export async function duePages(db: SQLiteDatabase, today = todayStr(), subjectId
     `SELECT p.*, s.title AS subject_title, s.game AS subject_game, COALESCE((SELECT r.mode FROM recall_subjects r WHERE r.subject_id = s.id), 'verbatim') AS subject_mode, s.exam_date AS subject_exam
      FROM pages p JOIN subjects s ON s.id = p.subject_id
      WHERE p.due IS NOT NULL AND p.due <= ? AND ${STUDIED} ${where}
-     ORDER BY p.due, p.important DESC, s.created_at, p.position`,
+     ORDER BY p.important DESC, p.due, s.created_at, p.position`,
     ...params,
   );
+}
+
+/** Parts reviewed today (each counted once). */
+export async function reviewedTodayCount(db: SQLiteDatabase, today = todayStr()): Promise<number> {
+  const row = await db.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM pages WHERE last_reviewed = ?', today);
+  return row?.n ?? 0;
 }
 
 export async function markStudied(db: SQLiteDatabase, id: number, today = todayStr()): Promise<void> {

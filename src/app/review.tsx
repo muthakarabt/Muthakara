@@ -27,11 +27,11 @@ import {
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useApp } from '@/lib/app-context';
-import { duePages, examPages, gameOf, recordReview, type PageWithSubject } from '@/lib/db';
+import { duePages, examPages, gameOf, recordReview, reviewedTodayCount, type PageWithSubject } from '@/lib/db';
 import { XP, makeFinishRound, makeRound, type SingleRound } from '@/lib/game';
 import { pickForDay, relativeDay, withName } from '@/lib/i18n';
 import { playSound } from '@/lib/sound';
-import { afterReview, todayStr, type Grade } from '@/lib/srs';
+import { afterReview, reviewsPerDay, todayStr, type Grade } from '@/lib/srs';
 
 export default function Review() {
   const { subject, exam, ids } = useLocalSearchParams<{ subject?: string; exam?: string; ids?: string }>();
@@ -50,22 +50,36 @@ export default function Review() {
   const [index, setIndex] = useState(0);
   const [tally, setTally] = useState({ good: 0, hard: 0, again: 0 });
   const [combo, setCombo] = useState(0);
+  // Due parts left over after today's limit: they wait for the next days unless the student asks for them.
+  const [waiting, setWaiting] = useState(0);
+  const [allToday, setAllToday] = useState(false);
 
   useEffect(() => {
     let alive = true;
     // `ids`: today's parts from the exam plan, in the plan's order.
     const only = ids ? ids.split(',').map(Number).filter(Number.isInteger) : null;
-    (cram ? examPages(db, subjectId!) : duePages(db, todayStr(), subjectId)).then((all) => {
-      const list = only ? only.map((id) => all.find((p) => p.id === id)).filter((p): p is PageWithSubject => !!p) : all;
+    (async () => {
+      const all = await (cram ? examPages(db, subjectId!) : duePages(db, todayStr(), subjectId));
+      let list = only ? only.map((id) => all.find((p) => p.id === id)).filter((p): p is PageWithSubject => !!p) : all;
+      let rest = 0;
+      // Plain reviews keep to the daily limit; the most important and oldest come first (duePages' order).
+      if (!cram && !only && !allToday) {
+        const left = Math.max(0, reviewsPerDay(settings.dailyMinutes) - (await reviewedTodayCount(db)));
+        rest = Math.max(0, list.length - left);
+        list = list.slice(0, left);
+      }
       if (alive) {
         setQueue(list);
+        setWaiting(rest);
         setIndex(0);
       }
-    });
+    })();
     return () => {
       alive = false;
     };
-  }, [db, subjectId, cram, round, ids]);
+    // The limit is read once per session; it must not change under the student mid-way.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [db, subjectId, cram, round, ids, allToday]);
 
   const page = queue?.[index];
   const today = todayStr();
@@ -112,9 +126,15 @@ export default function Review() {
               </Txt>
             </GradientCard>
           </Animated.View>
-        ) : (
+        ) : waiting > 0 ? null : (
           <Empty icon="sunny-outline" tone="accent" text={s.nothingToReview} />
         )}
+        {waiting > 0 ? (
+          <Card>
+            <Txt center>{s.reviewsWaiting(waiting)}</Txt>
+            <Button variant="secondary" icon="repeat" title={s.reviewRestNow} onPress={() => setAllToday(true)} />
+          </Card>
+        ) : null}
         <GoalClock seconds={seconds} goal={settings.dailyMinutes * 60} />
         {cram && total > 0 ? (
           <Button icon="refresh" title={s.examAgain} onPress={() => setRound((r) => r + 1)} />
