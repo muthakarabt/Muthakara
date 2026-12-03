@@ -10,7 +10,9 @@
  * resource simply stops at its limit instead of charging). On top of that:
  * - every passage is synthesised once and kept, so playing it again costs nothing;
  * - TTS_MONTHLY_CHARS (default 450,000) stops new audio before the free allowance runs out;
- * - TTS_IP_DAILY (default 200) new passages per internet address per day.
+ * - TTS_IP_DAILY (default 200) new passages per internet address per day;
+ * - TTS_USER_DAILY (default 150) new passages per account per day;
+ * - per-minute limits per account and address (../lib/rate-limit.ts).
  *
  * Settings (Netlify environment variables):
  *   AZURE_SPEECH_KEY     key 1 of the Speech resource in the Azure portal
@@ -19,6 +21,7 @@
 import { getStore } from '@netlify/blobs';
 
 import { signedIn } from '../lib/auth.ts';
+import { burst, clientIp } from '../lib/rate-limit.ts';
 
 const MAX_CHARS = 1500;
 const VOICES = {
@@ -57,7 +60,10 @@ export default async (req: Request): Promise<Response> => {
   const region = process.env.AZURE_SPEECH_REGION;
   if (!key || !region) return fail(503, 'off');
   // Only signed-in accounts: the voice is paid for by the site.
-  if (!(await signedIn(req))) return fail(401, 'sign_in');
+  const caller = await signedIn(req);
+  if (!caller) return fail(401, 'sign_in');
+  // Even passages already made count here, so a script cannot hammer the function.
+  if (!(await burst(req, caller.userId, 'tts')).ok) return fail(429, 'limit');
 
   let body: { text?: unknown; lang?: unknown };
   try {
@@ -80,12 +86,18 @@ export default async (req: Request): Promise<Response> => {
   const usage = getStore('tts-usage');
   const month = new Date().toISOString().slice(0, 7);
   const day = new Date().toISOString().slice(0, 10);
-  const ip = (req.headers.get('x-nf-client-connection-ip') ?? 'unknown').replace(/[^\w.:-]/g, '');
-  const [used, byIp] = await Promise.all([
+  const ip = clientIp(req);
+  const [used, byIp, byUser] = await Promise.all([
     usage.get(`${month}/chars`).then((v) => Number(v) || 0),
     usage.get(`${day}/ip/${ip}`).then((v) => Number(v) || 0),
+    usage.get(`${day}/user/${caller.userId}`).then((v) => Number(v) || 0),
   ]);
-  if (used + text.length > num('TTS_MONTHLY_CHARS', 450_000) || byIp >= num('TTS_IP_DAILY', 200)) return fail(429, 'limit');
+  if (
+    used + text.length > num('TTS_MONTHLY_CHARS', 450_000) ||
+    byIp >= num('TTS_IP_DAILY', 200) ||
+    byUser >= num('TTS_USER_DAILY', 150)
+  )
+    return fail(429, 'limit');
 
   const ssml =
     `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${voice.lang}">` +
@@ -115,6 +127,7 @@ export default async (req: Request): Promise<Response> => {
     clips.set(id, clip),
     usage.set(`${month}/chars`, String(used + text.length)),
     usage.set(`${day}/ip/${ip}`, String(byIp + 1)),
+    usage.set(`${day}/user/${caller.userId}`, String(byUser + 1)),
   ]);
   return audio(clip);
 };
