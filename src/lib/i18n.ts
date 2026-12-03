@@ -378,6 +378,8 @@ function arabic(f: boolean, profile: Profile) {
     // review
     reviewSession: 'جلسة مراجعة',
     recallPrompt: g('تذكّر محتوى الصفحة قبل لا تكشفها', 'تذكّري محتوى الصفحة قبل لا تكشفينها'),
+    recitePrompt: g('سمّع المقطع كامل من ذاكرتك، بصوت أو في بالك، وبعدين اكشفه', 'سمّعي المقطع كامل من ذاكرتك، بصوت أو في بالك، وبعدين اكشفيه'),
+    reviewAnswer: 'الجواب',
     backupTitle: 'نسخة احتياطية',
     backupHint: `${g('احفظ', 'احفظي')} ملف فيه كل موادك ونصوصها ومواعيد مراجعتها، ${g('وحطه', 'وحطيه')} في مكان آمن. إذا انمسح التطبيق أو ${g('غيّرت', 'غيّرتي')} الجهاز ${g('ترجعه', 'ترجعينه')} من هنا. الصور وملفات الـ PDF ما تنحفظ فيه، بس النصوص.`,
     backupSave: 'حفظ نسخة في ملف',
@@ -945,6 +947,8 @@ function english(profile: Profile): Dict {
 
     reviewSession: 'Review session',
     recallPrompt: 'Recall the page before revealing it',
+    recitePrompt: 'Say the whole part from memory, aloud or in your head, then reveal it',
+    reviewAnswer: 'Answer',
     backupTitle: 'Backup',
     backupHint: 'Save a file with all your subjects, their texts and review dates, and keep it somewhere safe. If the app is cleared or you change device, bring it back here. Photos and PDF files are not in it, only the texts.',
     backupSave: 'Save a backup file',
