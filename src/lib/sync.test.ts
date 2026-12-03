@@ -302,3 +302,59 @@ test('deleting a subject removes the photos of all its pages', async () => {
   await runSync(a, remote, 'u1', 'A');
   assert.equal(files.size, 0);
 });
+
+test('a review on one device and a note edit on another, both offline: neither is lost', async () => {
+  const { remote } = server();
+  const a = device();
+  const b = device();
+  await migrateSync(a);
+  await migrateSync(b);
+  const sid = await addSubject(a, 'تاريخ');
+  await addPage(a, sid, 'سقوط الأندلس سنة 1492');
+  await runSync(a, remote, 'u1', 'A');
+  await runSync(b, remote, 'u1', 'B');
+
+  // A reviews first (offline), B edits the notes later (offline). B syncs first, then A.
+  await sleep();
+  await a.runAsync("UPDATE pages SET stage = 1, due = '2026-01-05', last_reviewed = '2026-01-02', reviews = 1");
+  await sleep();
+  await b.runAsync("UPDATE pages SET keywords = 'الأندلس: آخر ممالك المسلمين في إسبانيا'");
+  await runSync(b, remote, 'u1', 'B');
+  await runSync(a, remote, 'u1', 'A');
+  await runSync(b, remote, 'u1', 'B');
+
+  for (const db of [a, b]) {
+    const p = await db.getFirstAsync<any>('SELECT keywords, stage, due, reviews FROM pages');
+    assert.equal(p.keywords, 'الأندلس: آخر ممالك المسلمين في إسبانيا');
+    assert.deepEqual({ stage: p.stage, due: p.due, reviews: p.reviews }, { stage: 1, due: '2026-01-05', reviews: 1 });
+  }
+});
+
+test('a note edit made after a review on another device keeps the review when it syncs first', async () => {
+  const { remote } = server();
+  const a = device();
+  const b = device();
+  await migrateSync(a);
+  await migrateSync(b);
+  const sid = await addSubject(a, 'تاريخ');
+  await addPage(a, sid, 'معركة اليرموك');
+  await runSync(a, remote, 'u1', 'A');
+  await runSync(b, remote, 'u1', 'B');
+
+  // A reviews and syncs; B, offline, edits the notes later and then syncs.
+  await sleep();
+  await a.runAsync("UPDATE pages SET stage = 1, due = '2026-01-05', last_reviewed = '2026-01-02', reviews = 1");
+  await runSync(a, remote, 'u1', 'A');
+  await sleep();
+  await b.runAsync("UPDATE pages SET question = 'متى كانت معركة اليرموك؟'");
+  await runSync(b, remote, 'u1', 'B');
+  await runSync(b, remote, 'u1', 'B');
+  await runSync(a, remote, 'u1', 'A');
+  await runSync(b, remote, 'u1', 'B');
+
+  for (const db of [a, b]) {
+    const p = await db.getFirstAsync<any>('SELECT question, due, reviews FROM pages');
+    assert.equal(p.question, 'متى كانت معركة اليرموك؟');
+    assert.deepEqual({ due: p.due, reviews: p.reviews }, { due: '2026-01-05', reviews: 1 });
+  }
+});
