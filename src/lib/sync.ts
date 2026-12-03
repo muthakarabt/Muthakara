@@ -427,7 +427,12 @@ export async function runSync(db: SyncDb, remote: Remote, user: string, device: 
   );
   for (const p of toUpload) {
     try {
-      const path = await remote.uploadMedia(p.uid, p.uri, p.kind);
+      // All pages of one PDF share its file: upload it once and let the other pages point at it.
+      const same = await db.getFirstAsync<{ media_path: string }>(
+        "SELECT media_path FROM pages WHERE uri = ? AND media_path != '' LIMIT 1",
+        p.uri,
+      );
+      const path = same?.media_path || (await remote.uploadMedia(p.uid, p.uri, p.kind));
       await db.runAsync('UPDATE pages SET media_path = ? WHERE id = ?', path, p.id);
     } catch {
       report.mediaErrors++;
@@ -461,7 +466,12 @@ export async function runSync(db: SyncDb, remote: Remote, user: string, device: 
   );
   for (const p of toDownload) {
     try {
-      const uri = await remote.downloadMedia(p.media_path, p.kind);
+      // A file shared by several pages (one PDF) is downloaded once.
+      const have = await db.getFirstAsync<{ uri: string }>(
+        "SELECT uri FROM pages WHERE media_path = ? AND uri != '' LIMIT 1",
+        p.media_path,
+      );
+      const uri = have?.uri || (await remote.downloadMedia(p.media_path, p.kind));
       // The file path is local to this device, so this is not an edit to send back.
       await db.runAsync('UPDATE pages SET uri = ? WHERE id = ?', uri, p.id);
     } catch {

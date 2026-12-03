@@ -270,3 +270,28 @@ test("the commentator's explanation under a part of the author's text syncs with
   const page = await b.getFirstAsync<any>('SELECT text, explain FROM pages');
   assert.equal(page.explain, 'يعني أن الذبح عبادة لا تصرف إلا لله.');
 });
+
+test('a PDF saved as many pages is uploaded and downloaded once', async () => {
+  const { remote, files } = server();
+  let uploads = 0;
+  let downloads = 0;
+  const counting = {
+    ...remote,
+    uploadMedia: (uid: string, uri: string, kind: string) => (uploads++, remote.uploadMedia(uid, uri, kind)),
+    downloadMedia: (path: string, kind: string) => (downloads++, remote.downloadMedia(path, kind)),
+  };
+  const a = device();
+  const b = device();
+  await migrateSync(a);
+  await migrateSync(b);
+  const sid = await addSubject(a, 'كتاب');
+  for (let i = 0; i < 5; i++) await addPage(a, sid, '', 'file:///book.pdf', 'pdf');
+  await runSync(a, counting, 'u1', 'A');
+  assert.equal(uploads, 1);
+  assert.equal(files.size, 1);
+
+  await runSync(b, counting, 'u1', 'B');
+  assert.equal(downloads, 1);
+  const uris = await b.getAllAsync<any>('SELECT DISTINCT uri FROM pages');
+  assert.deepEqual(uris.map((u: any) => u.uri), ['file:///book.pdf']);
+});
