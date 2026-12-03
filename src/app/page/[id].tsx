@@ -222,7 +222,7 @@ export default function PageScreen() {
             style={{ fontSize: 17, minHeight: 140 }}
           />
           {page.explain ? <ExplainCard text={page.explain} /> : null}
-          {!qa && isLongPassage(text) ? <RepeatSteps /> : null}
+          {!qa && page.kind !== 'read' && isLongPassage(text) ? <RepeatSteps /> : null}
           {beforeFix ? (
             <Card style={{ backgroundColor: c.accentSoft }}>
               <Txt>{s.aiFixed}</Txt>

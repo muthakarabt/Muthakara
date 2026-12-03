@@ -290,7 +290,7 @@ export default function SubjectScreen() {
                     />
                   ) : (
                     <IconBadge
-                      icon={p.qa ? 'help-circle-outline' : p.kind === 'pdf' ? 'document-text-outline' : 'reader-outline'}
+                      icon={p.qa ? 'help-circle-outline' : p.kind === 'pdf' ? 'document-text-outline' : p.kind === 'read' ? 'book-outline' : 'reader-outline'}
                       tone={p.qa ? 'accent' : 'sky'}
                       size={52}
                     />

@@ -96,7 +96,7 @@ export type PlayCard = {
   question: string;
   label: string;
   subject_title: string;
-  kind: 'image' | 'pdf' | 'text';
+  kind: 'image' | 'pdf' | 'text' | 'read';
   uri: string;
   /** 1 = question card: `question` is asked, `text` is the answer. */
   qa?: number;
