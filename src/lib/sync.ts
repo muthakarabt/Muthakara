@@ -11,6 +11,8 @@
  */
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import { dropUnusedMedia, resolveMedia, storeInline } from './media-store.ts';
+
 export type SyncDb = Pick<SQLiteDatabase, 'execAsync' | 'runAsync' | 'getAllAsync' | 'getFirstAsync' | 'withTransactionAsync'>;
 
 export type Kind = 'setting' | 'subject' | 'page' | 'recall' | 'xp' | 'study';
@@ -427,7 +429,7 @@ export async function runSync(db: SyncDb, remote: Remote, user: string, device: 
   );
   for (const p of toUpload) {
     try {
-      const path = await remote.uploadMedia(p.uid, p.uri, p.kind);
+      const path = await remote.uploadMedia(p.uid, await resolveMedia(db, p.uri), p.kind);
       await db.runAsync('UPDATE pages SET media_path = ? WHERE id = ?', path, p.id);
     } catch {
       report.mediaErrors++;
@@ -461,13 +463,16 @@ export async function runSync(db: SyncDb, remote: Remote, user: string, device: 
   );
   for (const p of toDownload) {
     try {
-      const uri = await remote.downloadMedia(p.media_path, p.kind);
+      // On the web the file comes back inline: keep it once, out of the page row.
+      const uri = await storeInline(db, await remote.downloadMedia(p.media_path, p.kind));
       // The file path is local to this device, so this is not an edit to send back.
       await db.runAsync('UPDATE pages SET uri = ? WHERE id = ?', uri, p.id);
     } catch {
       report.mediaErrors++;
     }
   }
+  // Files of pages that another device deleted.
+  if (report.removedUris.length) await dropUnusedMedia(db);
   return report;
 }
 
@@ -477,6 +482,7 @@ export async function wipeLocalData(db: SyncDb): Promise<void> {
     for (const table of ['recall_log', 'recall_subjects', 'pages', 'subjects', 'xp_log', 'study_log', 'study_remote', 'sync_deleted', 'sync_state']) {
       await db.runAsync(`DELETE FROM ${table}`);
     }
+    await db.execAsync('DELETE FROM media_blobs').catch(() => {});
     await db.runAsync("DELETE FROM settings WHERE key != 'deviceId'");
   });
 }

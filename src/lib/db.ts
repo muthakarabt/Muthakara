@@ -3,6 +3,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import type { ClaudeModel } from '@/lib/claude';
 import { DEFAULT_PASS, type RecallMode } from '@/lib/recall';
 import { addDays, afterReview, afterStudy, todayStr, type Grade } from '@/lib/srs';
+import { dropUnusedMedia, migrateMedia, storeInline } from '@/lib/media-store';
 import { migrateSync } from '@/lib/sync';
 
 export const DATABASE_NAME = 'muthakara.db';
@@ -160,6 +161,8 @@ export async function migrate(db: SQLiteDatabase): Promise<void> {
   if (version < SCHEMA_VERSION) await migrateVersions(db, version);
   // Cloud sync columns and triggers; added outside the version ladder like the recall tables.
   await migrateSync(db);
+  // Web: photos and PDFs kept once, out of the page rows.
+  await migrateMedia(db);
 }
 
 async function migrateVersions(db: SQLiteDatabase, version: number): Promise<void> {
@@ -369,6 +372,7 @@ export async function deleteSubject(db: SQLiteDatabase, id: number): Promise<str
   );
   await db.runAsync('DELETE FROM pages WHERE subject_id = ?', id);
   await db.runAsync('DELETE FROM subjects WHERE id = ?', id);
+  await dropUnusedMedia(db);
   return uris.map((u) => u.uri);
 }
 
@@ -397,12 +401,17 @@ export async function addPages(db: SQLiteDatabase, subjectId: number, pages: New
   let position = (row?.max ?? 0) + 1;
   const now = new Date().toISOString();
   await db.withTransactionAsync(async () => {
+    // Web: a photo or PDF is kept once and the pages refer to it (all pages of one PDF share it).
+    const refs = new Map<string, string>();
+    for (const p of pages) {
+      if (p.uri && !refs.has(p.uri)) refs.set(p.uri, await storeInline(db, p.uri));
+    }
     for (const p of pages) {
       await db.runAsync(
         'INSERT INTO pages (subject_id, kind, uri, label, position, text, keywords, question, qa, important, explain, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         subjectId,
         p.kind,
-        p.uri,
+        refs.get(p.uri) ?? p.uri,
         p.label,
         position++,
         p.text ?? '',
@@ -462,6 +471,7 @@ export async function deletePage(db: SQLiteDatabase, id: number): Promise<string
   const page = await db.getFirstAsync<{ uri: string }>('SELECT uri FROM pages WHERE id = ?', id);
   if (!page) return null;
   await db.runAsync('DELETE FROM pages WHERE id = ?', id);
+  await dropUnusedMedia(db);
   const others = await db.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM pages WHERE uri = ?', page.uri);
   return (others?.n ?? 0) === 0 ? page.uri : null;
 }
