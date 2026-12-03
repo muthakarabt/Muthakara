@@ -16,11 +16,12 @@
 import { getStore } from '@netlify/blobs';
 
 import { SUPABASE_KEY, SUPABASE_URL } from '../../src/lib/supabase-config.ts';
+import { signedIn } from './auth.ts';
 
 const num = (name: string, fallback: number) => Number(process.env[name]) || fallback;
 
 export type Gate =
-  | { ok: true; userId: string; token: string; unlimited: boolean }
+  | { ok: true; userId: string; email: string; token: string; unlimited: boolean }
   | { ok: false; status: number; error: 'sign_in' | 'free_used' | 'limit' };
 
 async function rpc(name: string, token: string): Promise<number | null> {
@@ -38,27 +39,12 @@ async function rpc(name: string, token: string): Promise<number | null> {
   }
 }
 
-/** The claims inside a token. Only trusted after Supabase has accepted the token. */
-function claims(token: string): { sub?: unknown; email?: unknown } {
-  try {
-    return JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
-  } catch {
-    return {};
-  }
-}
-
-/** The account id inside a token that Supabase has just accepted. */
-function subject(token: string): string {
-  return String(claims(token).sub ?? '').replace(/[^\w-]/g, '');
-}
-
-/** Whether the account behind a token Supabase has just accepted is listed in AI_UNLIMITED_EMAILS. */
-function isUnlimited(token: string): boolean {
+/** Whether an account's (Supabase-checked) email is listed in AI_UNLIMITED_EMAILS. */
+function isUnlimited(email: string): boolean {
   const list = (process.env.AI_UNLIMITED_EMAILS ?? '')
     .split(',')
     .map((e: string) => e.trim().toLowerCase())
     .filter(Boolean);
-  const email = String(claims(token).email ?? '').trim().toLowerCase();
   return email !== '' && list.includes(email);
 }
 
@@ -78,13 +64,14 @@ async function take(keys: [string, number][]): Promise<boolean> {
  * `kind` names the usage counter shown on the owner's usage page.
  */
 export async function admit(req: Request, kind: string, spendsFree = true): Promise<Gate> {
-  const token = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '').trim();
-  if (!token) return { ok: false, status: 401, error: 'sign_in' };
+  // Supabase checks the sign-in itself; a made-up or expired token goes no further.
+  const caller = await signedIn(req);
+  if (!caller) return { ok: false, status: 401, error: 'sign_in' };
+  const { userId, email, token } = caller;
   const left = await rpc('ai_uses_left', token);
   if (left === null) return { ok: false, status: 401, error: 'sign_in' };
-  const unlimited = isUnlimited(token);
+  const unlimited = isUnlimited(email);
   if (spendsFree && left <= 0 && !unlimited) return { ok: false, status: 402, error: 'free_used' };
-  const userId = subject(token);
   const day = new Date().toISOString().slice(0, 10);
   const ip = (req.headers.get('x-nf-client-connection-ip') ?? 'unknown').replace(/[^\w.:-]/g, '');
   const allowed = await take([
@@ -94,13 +81,13 @@ export async function admit(req: Request, kind: string, spendsFree = true): Prom
     [`${day}/user/${userId}`, unlimited ? 0 : num('AI_USER_DAILY', 50)],
   ]);
   if (!allowed) return { ok: false, status: 429, error: 'limit' };
-  return { ok: true, userId, token, unlimited };
+  return { ok: true, userId, email, token, unlimited };
 }
 
 /**
  * Spends one free use after the AI answered (failed requests cost the person nothing).
  * Accounts in AI_UNLIMITED_EMAILS spend nothing; they get back how many they have left.
  */
-export function spendFreeUse(token: string): Promise<number | null> {
-  return rpc(isUnlimited(token) ? 'ai_uses_left' : 'ai_spend_use', token);
+export function spendFreeUse(gate: { token: string; unlimited: boolean }): Promise<number | null> {
+  return rpc(gate.unlimited ? 'ai_uses_left' : 'ai_spend_use', gate.token);
 }

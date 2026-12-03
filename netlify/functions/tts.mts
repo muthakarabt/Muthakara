@@ -4,6 +4,7 @@
  * Arabic voice at all), so the web app asks here first and falls back to the device voice.
  *
  * POST { "text": "...", "lang": "ar" | "en" } → audio/mpeg
+ * Header: Authorization: Bearer <Supabase access token> (signed-in accounts only)
  *
  * Cost stays at zero on Azure's free tier (F0: 500,000 characters a month, and a free
  * resource simply stops at its limit instead of charging). On top of that:
@@ -16,6 +17,8 @@
  *   AZURE_SPEECH_REGION  its region, e.g. uaenorth or westeurope
  */
 import { getStore } from '@netlify/blobs';
+
+import { signedIn } from '../lib/auth.ts';
 
 const MAX_CHARS = 1500;
 const VOICES = {
@@ -53,6 +56,8 @@ export default async (req: Request): Promise<Response> => {
   const key = process.env.AZURE_SPEECH_KEY;
   const region = process.env.AZURE_SPEECH_REGION;
   if (!key || !region) return fail(503, 'off');
+  // Only signed-in accounts: the voice is paid for by the site.
+  if (!(await signedIn(req))) return fail(401, 'sign_in');
 
   let body: { text?: unknown; lang?: unknown };
   try {

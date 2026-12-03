@@ -50,9 +50,19 @@ const KINDS = [
   ['matn', 'متن المؤلف من الصفحات', 0.01],
 ] as const;
 
+/** Compares two strings in time that does not depend on where they differ. */
+function sameSecret(a: string, b: string): boolean {
+  const x = new TextEncoder().encode(a);
+  const y = new TextEncoder().encode(b);
+  let diff = x.length ^ y.length;
+  for (let i = 0; i < Math.max(x.length, y.length); i++) diff |= (x[i] ?? 0) ^ (y[i] ?? 0);
+  return diff === 0;
+}
+
 async function usagePage(token: string | null): Promise<Response> {
   const admin = process.env.ADMIN_TOKEN;
-  if (!admin || token !== admin) return new Response('Not found', { status: 404 });
+  // A short admin password is easy to guess; refuse it rather than show the page.
+  if (!admin || admin.length < 16 || !token || !sameSecret(token, admin)) return new Response('Not found', { status: 404 });
   const store = getStore('ai-usage');
   const rows: string[] = [];
   let monthCost = 0;
@@ -107,12 +117,12 @@ export default async (req: Request): Promise<Response> => {
   try {
     if (body.action === 'read') {
       const text = await readPhoto(key, model, body.image);
-      return reply(200, { text, left: await spendFreeUse(gate.token) });
+      return reply(200, { text, left: await spendFreeUse(gate) });
     }
     const count = Math.max(1, Math.min(10, Number(body.count) || 5));
     const lang = body.lang === 'en' ? 'en' : 'ar';
     const questions = await writeQuestions(key, model, body.text.slice(0, 12000), lang, count);
-    return reply(200, { questions, left: await spendFreeUse(gate.token) });
+    return reply(200, { questions, left: await spendFreeUse(gate) });
   } catch (e) {
     const kind = e instanceof AiError ? e.kind : 'other';
     console.error('claude call failed:', kind);

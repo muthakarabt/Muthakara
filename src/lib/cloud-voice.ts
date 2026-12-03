@@ -6,6 +6,8 @@
  */
 import { Platform } from 'react-native';
 
+import { accessToken } from '@/lib/supabase';
+
 const ENDPOINT = '/.netlify/functions/tts';
 /** A valid, very short silent WAV, played once on the first tap to unlock audio on iPhones. */
 function silence(): string {
@@ -60,11 +62,14 @@ async function clip(text: string, lang: 'ar' | 'en'): Promise<string | null> {
   const key = `${lang}|${text}`;
   const known = clips.get(key);
   if (known) return known;
+  // The cloud voice is for signed-in accounts; signed out, the device voice reads instead.
+  const token = await accessToken();
+  if (!token) return null;
   let res: Response;
   try {
     res = await fetch(ENDPOINT, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
       body: JSON.stringify({ text, lang }),
     });
   } catch {
