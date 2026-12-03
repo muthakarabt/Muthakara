@@ -72,7 +72,7 @@ async function addColumn(db: SyncDb, table: string, column: string, type: string
 }
 
 const PAGE_COLUMNS =
-  'subject_id, kind, label, position, text, keywords, question, qa, important, stage, due, studied_on, last_reviewed, reviews, lapses, media_path';
+  'subject_id, kind, label, position, text, keywords, question, qa, important, stage, due, studied_on, last_reviewed, reviews, lapses, media_path, explain';
 
 /** Adds the sync columns, tables and triggers. Safe to run on every start. */
 export async function migrateSync(db: SyncDb): Promise<void> {
@@ -94,6 +94,8 @@ export async function migrateSync(db: SyncDb): Promise<void> {
     if (await addColumn(db, table, 'updated_at', 'INTEGER NOT NULL DEFAULT 0')) changed = true;
   }
   if (await addColumn(db, 'pages', 'media_path', "TEXT NOT NULL DEFAULT ''")) changed = true;
+  // The commentator's explanation under a part of the author's text: read, not memorised or tested.
+  await addColumn(db, 'pages', 'explain', "TEXT NOT NULL DEFAULT ''");
   if (changed) {
     for (const table of ['subjects', 'pages', 'xp_log', 'recall_subjects', 'settings', 'study_log']) {
       await db.execAsync(`UPDATE ${table} SET updated_at = ${NOW} WHERE updated_at = 0`);
@@ -188,7 +190,7 @@ export async function collectChanges(db: SyncDb, since: number, until: number, d
     'page',
     await db.getAllAsync<Row>(
       `SELECT p.uid, s.uid AS subject_uid, p.kind, p.label, p.position, p.text, p.keywords, p.question, p.qa, p.important,
-              p.stage, p.due, p.studied_on, p.last_reviewed, p.reviews, p.lapses, p.created_at, p.media_path, p.updated_at
+              p.stage, p.due, p.studied_on, p.last_reviewed, p.reviews, p.lapses, p.created_at, p.media_path, p.explain, p.updated_at
        FROM pages p JOIN subjects s ON s.id = p.subject_id
        WHERE p.updated_at > ? AND p.updated_at <= ?`,
       ...range,
@@ -313,21 +315,22 @@ export async function applyRemote(db: SyncDb, records: SyncRecord[], device: str
           d.reviews ?? 0,
           d.lapses ?? 0,
           d.media_path ?? '',
+          d.explain ?? '',
           r.updated_at,
         ];
         if (local)
           await db.runAsync(
             `UPDATE pages SET subject_id = ?, kind = ?, label = ?, position = ?, text = ?, keywords = ?, question = ?, qa = ?,
                important = ?, stage = ?, due = ?, studied_on = ?, last_reviewed = ?, reviews = ?, lapses = ?, media_path = ?,
-               updated_at = ? WHERE uid = ?`,
+               explain = ?, updated_at = ? WHERE uid = ?`,
             ...values,
             r.uid,
           );
         else
           await db.runAsync(
             `INSERT INTO pages (subject_id, kind, label, position, text, keywords, question, qa, important, stage, due,
-               studied_on, last_reviewed, reviews, lapses, media_path, updated_at, uid, uri, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?)`,
+               studied_on, last_reviewed, reviews, lapses, media_path, explain, updated_at, uid, uri, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?)`,
             ...values,
             r.uid,
             d.created_at,

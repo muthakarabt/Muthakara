@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, View } from 'react-native';
 
 import { PageView } from '@/components/page-view';
+import { ExplainCard } from '@/components/explain-card';
 import { RepeatSteps } from '@/components/repeat-steps';
 import { Button, Card, Icon, Input, Pill, Row, Screen, Section, Txt, confirmAction, haptic, notify } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
@@ -220,6 +221,7 @@ export default function PageScreen() {
             dir={text ? dir : undefined}
             style={{ fontSize: 17, minHeight: 140 }}
           />
+          {page.explain ? <ExplainCard text={page.explain} /> : null}
           {!qa && isLongPassage(text) ? <RepeatSteps /> : null}
           {beforeFix ? (
             <Card style={{ backgroundColor: c.accentSoft }}>

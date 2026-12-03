@@ -50,6 +50,8 @@ export type Page = {
   qa: number;
   /** 1 = the teacher stressed this part: studied first and reviewed more often. */
   important: number;
+  /** The commentator's explanation of this part of the author's text: shown to read, never tested. */
+  explain: string;
   stage: number;
   due: string | null;
   studied_on: string | null;
@@ -380,6 +382,7 @@ export type NewPage = {
   question?: string;
   qa?: boolean;
   important?: boolean;
+  explain?: string;
 };
 
 export async function addPages(db: SQLiteDatabase, subjectId: number, pages: NewPage[]): Promise<void> {
@@ -393,7 +396,7 @@ export async function addPages(db: SQLiteDatabase, subjectId: number, pages: New
   await db.withTransactionAsync(async () => {
     for (const p of pages) {
       await db.runAsync(
-        'INSERT INTO pages (subject_id, kind, uri, label, position, text, keywords, question, qa, important, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO pages (subject_id, kind, uri, label, position, text, keywords, question, qa, important, explain, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         subjectId,
         p.kind,
         p.uri,
@@ -404,6 +407,7 @@ export async function addPages(db: SQLiteDatabase, subjectId: number, pages: New
         p.question ?? '',
         p.qa ? 1 : 0,
         p.important ? 1 : 0,
+        p.explain ?? '',
         now,
       );
     }

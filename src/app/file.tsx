@@ -16,7 +16,7 @@ import { cloudRead } from '@/lib/cloud-ai';
 import { addPages, type NewPage } from '@/lib/db';
 import { applyFix, guessKind, memorizeText, type FoundKind } from '@/lib/found-kind';
 import { takePendingFile } from '@/lib/import-queue';
-import { MATN_PAGES, matnBatches } from '@/lib/matn';
+import { MATN_PAGES, matnBatches, type AuthorPassage } from '@/lib/matn';
 import { persistFile } from '@/lib/media';
 import { useOcr } from '@/lib/ocr';
 import { organize, type FoundQuestion, type Lesson } from '@/lib/organize';
@@ -25,6 +25,11 @@ import { looksGarbled } from '@/lib/text-quality';
 import { detectLanguage, splitIntoParts } from '@/lib/text';
 
 type Choice = { include: boolean; important: boolean };
+/** A lesson; for the author's text, `explain` is the commentator's explanation shown under each part. */
+type ShownLesson = Lesson & { explain?: string };
+type AuthorBatch = { pages: number[]; passages: AuthorPassage[] };
+/** A passage of the author's text stays whole as one part, unless it is very long. */
+const AUTHOR_PART_WORDS = 250;
 /** How the pages are organised: see the switch on the results. */
 type QuestionMode = 'marked' | 'all' | 'matn';
 /**
@@ -38,7 +43,7 @@ type State =
   | { step: 'reading'; progress: number; page: number }
   | {
       step: 'done';
-      lessons: Lesson[];
+      lessons: ShownLesson[];
       questions: FoundItem[];
       range: PdfRange;
       total: number;
@@ -86,7 +91,7 @@ export default function FileScreen() {
    */
   const [questionMode, setQuestionMode] = useState<QuestionMode>('marked');
   /** 'matn': the author's text the AI copied from the page photos, one string per request; kept so switching back costs nothing. */
-  const [authorTexts, setAuthorTexts] = useState<{ pages: number[]; text: string }[] | null>(null);
+  const [authorTexts, setAuthorTexts] = useState<AuthorBatch[] | null>(null);
   const [readingAuthor, setReadingAuthor] = useState<{ done: number; of: number } | null>(null);
   const [aiReading, setAiReading] = useState<{ done: number; of: number } | null>(null);
   /** The question being fixed by the AI, and each fixed question as it was before, for going back. */
@@ -259,6 +264,7 @@ export default function FileScreen() {
             label: s.partOf(l.title, j + 1, l.parts.length),
             text: part,
             important: pick.important,
+            explain: l.explain,
           });
         });
       });
@@ -425,18 +431,21 @@ export default function FileScreen() {
   };
 
   /** Shows the author's text as the lessons to memorise, with no questions. */
-  const showAuthorText = (texts: { pages: number[]; text: string }[]) => {
+  const showAuthorText = (batches: AuthorBatch[]) => {
     if (state.step !== 'done') return;
-    const found = organize(
-      texts.map((t) => t.text),
-      (n) => s.pageN(texts[n - 1].pages[0]),
-      { questions: 'marked' },
+    const lessons: ShownLesson[] = batches.flatMap((b) =>
+      b.passages.map((p) => ({
+        title: s.pageN(b.pages[0]),
+        text: p.text,
+        parts: splitIntoParts(p.text, AUTHOR_PART_WORDS),
+        explain: p.sharh,
+      })),
     );
-    setLessonPicks(found.lessons.map(() => ({ include: true, important: false })));
+    setLessonPicks(lessons.map(() => ({ include: true, important: false })));
     setQuestionPicks([]);
     setBeforeFixQ({});
     setQuestionMode('matn');
-    setState({ ...state, lessons: found.lessons, questions: [] });
+    setState({ ...state, lessons, questions: [] });
   };
 
   /**
@@ -450,7 +459,7 @@ export default function FileScreen() {
       return;
     }
     const batches = matnBatches(state.range.from, state.range.to, MATN_PAGES);
-    const texts: { pages: number[]; text: string }[] = [];
+    const texts: AuthorBatch[] = [];
     setReadingAuthor({ done: 0, of: batches.length });
     try {
       for (let b = 0; b < batches.length; b++) {
@@ -459,9 +468,9 @@ export default function FileScreen() {
           const url = await engine.pageImage(file.uri, n);
           images.push(url.slice(url.indexOf(',') + 1));
         }
-        const text = await aiAuthorText(images);
+        const passages = await aiAuthorText(images);
         if (!alive.current) return;
-        texts.push({ pages: batches[b], text });
+        texts.push({ pages: batches[b], passages });
         setReadingAuthor({ done: b + 1, of: batches.length });
       }
     } catch (e) {
@@ -472,7 +481,7 @@ export default function FileScreen() {
     if (!alive.current) return;
     // Only a full read is kept: a partial one would leave pages out without saying so.
     if (texts.length === batches.length) {
-      if (texts.every((t) => !t.text)) {
+      if (texts.every((t) => t.passages.length === 0)) {
         notify(s.authorTextNone);
         return;
       }
@@ -820,7 +829,11 @@ export default function FileScreen() {
           {state.lessons.length > 0 ? (
             <Section title={s.lessonsTitle}>
               <View style={{ gap: Spacing.two }}>
-                {state.lessons.map((l, i) => row('lesson', i, l.title, `${s.partsCount(l.parts.length)} · ${l.text}`))}
+                {state.lessons.map((l, i) =>
+                  l.explain !== undefined
+                    ? row('lesson', i, l.text, l.explain ? `${s.explainLabel}: ${l.explain}` : l.title)
+                    : row('lesson', i, l.title, `${s.partsCount(l.parts.length)} · ${l.text}`),
+                )}
               </View>
             </Section>
           ) : null}
