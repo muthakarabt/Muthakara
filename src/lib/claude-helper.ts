@@ -4,6 +4,7 @@
  */
 import { Platform } from 'react-native';
 
+import { readFixQaReply, type FixedPair } from '@/lib/found-kind';
 import { accessToken } from '@/lib/supabase';
 
 /**
@@ -126,13 +127,14 @@ export const FIX_QA_PAGES = 3;
 
 /**
  * Copies question-and-answer pairs exactly from photos of the book pages they came from
- * (base64 JPEG), fixing OCR mistakes and questions that were cut. Returns the pairs in the
- * same order. Spends one free use per request.
+ * (base64 JPEG), fixing OCR mistakes and questions that were cut, and says for each whether
+ * it is a real question, explanation to memorise, or unclear (with a warning when the question
+ * is unclear on its own). Returns the pairs in the same order. Spends one free use per request.
  */
 export async function aiFixQuestions(
   items: { question: string; answer: string }[],
   images: string[],
-): Promise<{ question: string; answer: string }[]> {
-  const { items: fixed } = await call<{ items: { question: string; answer: string }[] }>('fixqa', '', { items, images });
-  return fixed;
+): Promise<FixedPair[]> {
+  const { items: fixed } = await call<{ items: unknown[] }>('fixqa', '', { items, images });
+  return readFixQaReply(items, Array.isArray(fixed) ? fixed : []);
 }
