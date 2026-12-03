@@ -47,6 +47,7 @@ const KINDS = [
   ['exam', 'نماذج الاختبار', 0.004],
   ['fix', 'تصحيح القراءة', 0.001],
   ['fixqa', 'تصحيح الأسئلة من الصفحات', 0.01],
+  ['matn', 'متن المؤلف من الصفحات', 0.01],
 ] as const;
 
 async function usagePage(token: string | null): Promise<Response> {
