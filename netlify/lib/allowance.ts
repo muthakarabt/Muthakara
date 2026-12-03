@@ -98,6 +98,17 @@ export async function admit(req: Request, kind: string, spendsFree = true): Prom
 }
 
 /**
+ * The account id when the request carries a sign-in token Supabase accepts, else null.
+ * For services that are not AI and don't count against its uses or ceilings (the voice).
+ */
+export async function signedIn(req: Request): Promise<string | null> {
+  const token = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '').trim();
+  if (!token) return null;
+  if ((await rpc('ai_uses_left', token)) === null) return null;
+  return subject(token) || null;
+}
+
+/**
  * Spends one free use after the AI answered (failed requests cost the person nothing).
  * Accounts in AI_UNLIMITED_EMAILS spend nothing; they get back how many they have left.
  */
