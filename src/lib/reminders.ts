@@ -14,14 +14,16 @@ Notifications.setNotificationHandler({
 const CHANNEL_ID = 'daily-reminder';
 
 /**
- * Schedules one reminder a day at the chosen time, with a different encouraging
- * message for each weekday. Returns false when the user did not allow notifications.
+ * Schedules a reminder at the chosen time on each of `days` (YYYY-MM-DD) only: the days with
+ * something to study or review (see reminder-days.ts). Without `days`, one every day.
+ * Each day gets a different encouraging message. Returns false when the user did not allow notifications.
  */
 export async function scheduleDailyReminder(opts: {
   hour: number;
   minute: number;
   title: string;
   bodies: string[];
+  days?: string[];
 }): Promise<boolean> {
   if (Platform.OS === 'web' || !opts.bodies.length) return false;
   const current = await Notifications.getPermissionsAsync();
@@ -38,6 +40,19 @@ export async function scheduleDailyReminder(opts: {
     });
   }
   await Notifications.cancelAllScheduledNotificationsAsync();
+  if (opts.days) {
+    const now = Date.now();
+    for (const day of opts.days) {
+      const [y, m, d] = day.split('-').map(Number);
+      const at = new Date(y, m - 1, d, opts.hour, opts.minute);
+      if (at.getTime() <= now) continue;
+      await Notifications.scheduleNotificationAsync({
+        content: { title: opts.title, body: opts.bodies[at.getDay() % opts.bodies.length] },
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, channelId: CHANNEL_ID },
+      });
+    }
+    return true;
+  }
   for (let weekday = 1; weekday <= 7; weekday++) {
     await Notifications.scheduleNotificationAsync({
       content: { title: opts.title, body: opts.bodies[(weekday - 1) % opts.bodies.length] },

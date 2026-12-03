@@ -97,6 +97,15 @@ export function supabaseRemote(client: SupabaseClient, userId: string): Remote {
       return path;
     },
 
+    async removeMedia(paths: string[]) {
+      // Only this person's own folder; storage rules allow nothing else anyway.
+      const own = paths.filter((p) => p.startsWith(`${userId}/`));
+      for (let i = 0; i < own.length; i += 100) {
+        const { error } = await client.storage.from(BUCKET).remove(own.slice(i, i + 100));
+        if (error) throw error;
+      }
+    },
+
     async downloadMedia(path: string) {
       if (Platform.OS === 'web') {
         // The web app keeps photos inside its database, like when they are first added.

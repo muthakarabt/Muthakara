@@ -67,6 +67,9 @@ function server() {
       files.set(path, uri);
       return path;
     },
+    async removeMedia(paths) {
+      for (const p of paths) files.delete(p);
+    },
     async downloadMedia(path) {
       const data = files.get(path);
       if (!data) throw new Error('missing');
@@ -273,4 +276,114 @@ test("the commentator's explanation under a part of the author's text syncs with
   await runSync(b, remote, 'u1', 'B');
   const page = await b.getFirstAsync<any>('SELECT text, explain FROM pages');
   assert.equal(page.explain, 'يعني أن الذبح عبادة لا تصرف إلا لله.');
+});
+
+test('deleting a page removes its photo from storage too', async () => {
+  const { remote, files } = server();
+  const a = device();
+  await migrateSync(a);
+  const sid = await addSubject(a, 'أحياء');
+  const pid = await addPage(a, sid, '', 'file:///cell.jpg', 'image');
+  await runSync(a, remote, 'u1', 'A');
+  assert.equal(files.size, 1);
+
+  await a.runAsync('DELETE FROM pages WHERE id = ?', pid);
+  await runSync(a, remote, 'u1', 'A');
+  assert.equal(files.size, 0);
+});
+
+test('deleting a subject removes the photos of all its pages', async () => {
+  const { remote, files } = server();
+  const a = device();
+  await migrateSync(a);
+  const sid = await addSubject(a, 'أحياء');
+  await addPage(a, sid, '', 'file:///1.jpg', 'image');
+  await addPage(a, sid, '', 'file:///2.jpg', 'image');
+  await runSync(a, remote, 'u1', 'A');
+  assert.equal(files.size, 2);
+
+  await a.runAsync('DELETE FROM subjects WHERE id = ?', sid);
+  await runSync(a, remote, 'u1', 'A');
+  assert.equal(files.size, 0);
+});
+
+test('a review on one device and a note edit on another, both offline: neither is lost', async () => {
+  const { remote } = server();
+  const a = device();
+  const b = device();
+  await migrateSync(a);
+  await migrateSync(b);
+  const sid = await addSubject(a, 'تاريخ');
+  await addPage(a, sid, 'سقوط الأندلس سنة 1492');
+  await runSync(a, remote, 'u1', 'A');
+  await runSync(b, remote, 'u1', 'B');
+
+  // A reviews first (offline), B edits the notes later (offline). B syncs first, then A.
+  await sleep();
+  await a.runAsync("UPDATE pages SET stage = 1, due = '2026-01-05', last_reviewed = '2026-01-02', reviews = 1");
+  await sleep();
+  await b.runAsync("UPDATE pages SET keywords = 'الأندلس: آخر ممالك المسلمين في إسبانيا'");
+  await runSync(b, remote, 'u1', 'B');
+  await runSync(a, remote, 'u1', 'A');
+  await runSync(b, remote, 'u1', 'B');
+
+  for (const db of [a, b]) {
+    const p = await db.getFirstAsync<any>('SELECT keywords, stage, due, reviews FROM pages');
+    assert.equal(p.keywords, 'الأندلس: آخر ممالك المسلمين في إسبانيا');
+    assert.deepEqual({ stage: p.stage, due: p.due, reviews: p.reviews }, { stage: 1, due: '2026-01-05', reviews: 1 });
+  }
+});
+
+test('a note edit made after a review on another device keeps the review when it syncs first', async () => {
+  const { remote } = server();
+  const a = device();
+  const b = device();
+  await migrateSync(a);
+  await migrateSync(b);
+  const sid = await addSubject(a, 'تاريخ');
+  await addPage(a, sid, 'معركة اليرموك');
+  await runSync(a, remote, 'u1', 'A');
+  await runSync(b, remote, 'u1', 'B');
+
+  // A reviews and syncs; B, offline, edits the notes later and then syncs.
+  await sleep();
+  await a.runAsync("UPDATE pages SET stage = 1, due = '2026-01-05', last_reviewed = '2026-01-02', reviews = 1");
+  await runSync(a, remote, 'u1', 'A');
+  await sleep();
+  await b.runAsync("UPDATE pages SET question = 'متى كانت معركة اليرموك؟'");
+  await runSync(b, remote, 'u1', 'B');
+  await runSync(b, remote, 'u1', 'B');
+  await runSync(a, remote, 'u1', 'A');
+  await runSync(b, remote, 'u1', 'B');
+
+  for (const db of [a, b]) {
+    const p = await db.getFirstAsync<any>('SELECT question, due, reviews FROM pages');
+    assert.equal(p.question, 'متى كانت معركة اليرموك؟');
+    assert.deepEqual({ due: p.due, reviews: p.reviews }, { due: '2026-01-05', reviews: 1 });
+  }
+});
+
+test('a PDF saved as many pages is uploaded and downloaded once', async () => {
+  const { remote, files } = server();
+  let uploads = 0;
+  let downloads = 0;
+  const counting = {
+    ...remote,
+    uploadMedia: (uid: string, uri: string, kind: string) => (uploads++, remote.uploadMedia(uid, uri, kind)),
+    downloadMedia: (path: string, kind: string) => (downloads++, remote.downloadMedia(path, kind)),
+  };
+  const a = device();
+  const b = device();
+  await migrateSync(a);
+  await migrateSync(b);
+  const sid = await addSubject(a, 'كتاب');
+  for (let i = 0; i < 5; i++) await addPage(a, sid, '', 'file:///book.pdf', 'pdf');
+  await runSync(a, counting, 'u1', 'A');
+  assert.equal(uploads, 1);
+  assert.equal(files.size, 1);
+
+  await runSync(b, counting, 'u1', 'B');
+  assert.equal(downloads, 1);
+  const uris = await b.getAllAsync<any>('SELECT DISTINCT uri FROM pages');
+  assert.deepEqual(uris.map((u: any) => u.uri), ['file:///book.pdf']);
 });
