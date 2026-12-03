@@ -66,6 +66,9 @@ function server() {
       files.set(path, uri);
       return path;
     },
+    async removeMedia(paths) {
+      for (const p of paths) files.delete(p);
+    },
     async downloadMedia(path) {
       const data = files.get(path);
       if (!data) throw new Error('missing');
@@ -269,4 +272,33 @@ test("the commentator's explanation under a part of the author's text syncs with
   await runSync(b, remote, 'u1', 'B');
   const page = await b.getFirstAsync<any>('SELECT text, explain FROM pages');
   assert.equal(page.explain, 'يعني أن الذبح عبادة لا تصرف إلا لله.');
+});
+
+test('deleting a page removes its photo from storage too', async () => {
+  const { remote, files } = server();
+  const a = device();
+  await migrateSync(a);
+  const sid = await addSubject(a, 'أحياء');
+  const pid = await addPage(a, sid, '', 'file:///cell.jpg', 'image');
+  await runSync(a, remote, 'u1', 'A');
+  assert.equal(files.size, 1);
+
+  await a.runAsync('DELETE FROM pages WHERE id = ?', pid);
+  await runSync(a, remote, 'u1', 'A');
+  assert.equal(files.size, 0);
+});
+
+test('deleting a subject removes the photos of all its pages', async () => {
+  const { remote, files } = server();
+  const a = device();
+  await migrateSync(a);
+  const sid = await addSubject(a, 'أحياء');
+  await addPage(a, sid, '', 'file:///1.jpg', 'image');
+  await addPage(a, sid, '', 'file:///2.jpg', 'image');
+  await runSync(a, remote, 'u1', 'A');
+  assert.equal(files.size, 2);
+
+  await a.runAsync('DELETE FROM subjects WHERE id = ?', sid);
+  await runSync(a, remote, 'u1', 'A');
+  assert.equal(files.size, 0);
 });
