@@ -6,6 +6,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
 import { Platform, View } from 'react-native';
 
+import { DatePicker } from '@/components/date-picker';
 import { GAME_ICONS, GamePicker } from '@/components/game-picker';
 import { RecallModePicker } from '@/components/recall-mode-picker';
 import {
@@ -21,7 +22,6 @@ import {
   Row,
   Screen,
   Section,
-  Stepper,
   Txt,
   confirmAction,
   notify,
@@ -49,7 +49,7 @@ import { getWriteStrings } from '@/lib/write-strings';
 import { relativeDay } from '@/lib/i18n';
 import { setPendingFile, setPendingImages } from '@/lib/import-queue';
 import { deleteFiles } from '@/lib/media';
-import { addDays, daysToExam, examGap, todayStr } from '@/lib/srs';
+import { daysToExam, examGap, todayStr } from '@/lib/srs';
 import { detectLanguage } from '@/lib/text';
 
 export default function SubjectScreen() {
@@ -348,6 +348,11 @@ function ExamCard({
   const c = useTheme();
   const today = todayStr();
   const left = daysToExam(examDate, today);
+  const [picking, setPicking] = useState(false);
+  const pick = (date: string) => {
+    setPicking(false);
+    onChange(date);
+  };
 
   if (left === null) {
     return (
@@ -361,7 +366,11 @@ function ExamCard({
             </Txt>
           </View>
         </Row>
-        <Button small variant="secondary" icon="calendar" title={s.examSet} onPress={() => onChange(addDays(today, 7))} />
+        {picking ? (
+          <DatePicker value="" onChange={pick} />
+        ) : (
+          <Button small variant="secondary" icon="calendar" title={s.examSet} onPress={() => setPicking(true)} />
+        )}
       </Card>
     );
   }
@@ -374,18 +383,11 @@ function ExamCard({
           {s.examLeft(left)}
         </Txt>
       </Row>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <Txt variant="caption" muted>
-          {s.examInDays}
-        </Txt>
-        <Stepper
-          value={left}
-          min={0}
-          max={180}
-          format={(v) => (v === 0 ? s.today : s.daysCount(v))}
-          onChange={(v) => onChange(addDays(today, v))}
-        />
-      </Row>
+      {picking ? (
+        <DatePicker value={examDate} onChange={pick} />
+      ) : (
+        <Button small variant="secondary" icon="calendar-outline" title={s.examChange} onPress={() => setPicking(true)} />
+      )}
       {examGap(left) !== null ? (
         <View style={{ gap: 2 }}>
           <Txt bold>{s.examRhythm(examGap(left) ?? 0)}</Txt>

@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Linking, Platform, Switch, View } from 'react-native';
 
+import { BackupCard } from '@/components/backup-card';
 import { Button, Card, IconBadge, Input, Row, Screen, Section, Segmented, Stepper, Txt, notify } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -276,6 +277,10 @@ export default function Settings() {
             />
           </Row>
         </Card>
+      </Section>
+
+      <Section title={s.backupTitle}>
+        <BackupCard />
       </Section>
 
       <Section title={s.howItWorks}>

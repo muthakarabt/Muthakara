@@ -1,10 +1,12 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 
 import { Card, Icon, ProgressBar, Row, Txt } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useApp } from '@/lib/app-context';
+import { isIdle, markActive } from '@/lib/activity';
 import { addStudySeconds, studySecondsToday } from '@/lib/db';
 
 function formatClock(totalSeconds: number): string {
@@ -20,7 +22,10 @@ export function useStudyClock(db: ReturnType<typeof useSQLiteContext>) {
 
   useEffect(() => {
     studySecondsToday(db).then(setBase);
+    markActive();
     const timer = setInterval(() => {
+      // Only time spent studying counts: not while the app is in the background or left idle.
+      if (AppState.currentState !== 'active' || isIdle()) return;
       setElapsed((e) => e + 1);
       unsaved.current += 1;
       if (unsaved.current >= 15) {

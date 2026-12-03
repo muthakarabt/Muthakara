@@ -27,7 +27,11 @@ type AccountValue = {
   verifyCode: (email: string, code: string) => Promise<void>;
   signInWithGoogle: () => Promise<void>;
   syncNow: () => Promise<boolean>;
-  signOut: () => Promise<void>;
+  /**
+   * Sends the last changes up, then signs out and clears this device. Returns false, and does
+   * nothing, when the changes could not be sent (usually no internet), unless `force` is set.
+   */
+  signOut: (force?: boolean) => Promise<boolean>;
   deleteAccount: () => Promise<void>;
 };
 
@@ -139,15 +143,18 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     if (exchangeError) throw exchangeError;
   }, []);
 
-  const signOut = useCallback(async () => {
-    if (!supabase) return;
-    await syncNow();
+  const signOut = useCallback(async (force = false): Promise<boolean> => {
+    if (!supabase) return false;
+    // Clearing the device after a failed sync would lose what never reached the account.
+    const synced = await syncNow();
+    if (!synced && !force) return false;
     await supabase.auth.signOut().catch(() => {});
     // The lessons stay in the account; the device is cleared so the next person starts fresh.
     await wipeLocalData(db);
     await reloadSettings();
     setLastSync(null);
     setStatus('idle');
+    return true;
   }, [db, syncNow, reloadSettings]);
 
   const deleteAccount = useCallback(async () => {
