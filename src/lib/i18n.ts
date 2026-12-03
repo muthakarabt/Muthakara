@@ -374,6 +374,8 @@ function arabic(f: boolean, profile: Profile) {
     // review
     reviewSession: 'جلسة مراجعة',
     recallPrompt: g('تذكّر محتوى الصفحة قبل لا تكشفها', 'تذكّري محتوى الصفحة قبل لا تكشفينها'),
+    recitePrompt: g('سمّع المقطع كامل من ذاكرتك، بصوت أو في بالك، وبعدين اكشفه', 'سمّعي المقطع كامل من ذاكرتك، بصوت أو في بالك، وبعدين اكشفيه'),
+    reviewAnswer: 'الجواب',
     noNotes: g('ما كتبت ملاحظات لهذي الصفحة. حاول تتذكر أهم ما فيها.', 'ما كتبتي ملاحظات لهذي الصفحة. حاولي تتذكرين أهم ما فيها.'),
     reveal: g('اكشف', 'اكشفي'),
     howWell: 'كيف كان تذكّرك؟',
@@ -922,6 +924,8 @@ function english(profile: Profile): Dict {
 
     reviewSession: 'Review session',
     recallPrompt: 'Recall the page before revealing it',
+    recitePrompt: 'Say the whole part from memory, aloud or in your head, then reveal it',
+    reviewAnswer: 'Answer',
     noNotes: "You didn't write notes for this page. Try to recall its main points.",
     reveal: 'Reveal',
     howWell: 'How well did you remember?',

@@ -27,8 +27,8 @@ import {
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useApp } from '@/lib/app-context';
-import { duePages, examPages, gameOf, recordReview, type PageWithSubject } from '@/lib/db';
-import { XP, makeFinishRound, makeRound, type SingleRound } from '@/lib/game';
+import { duePages, examPages, recordReview, type PageWithSubject } from '@/lib/db';
+import { XP, makeFinishRound, type SingleRound } from '@/lib/game';
 import { pickForDay, relativeDay, withName } from '@/lib/i18n';
 import { playSound } from '@/lib/sound';
 import { afterReview, todayStr, type Grade } from '@/lib/srs';
@@ -149,7 +149,8 @@ export default function Review() {
 }
 
 /**
- * Passages are reviewed with a quick test; the result sets when it comes back.
+ * Passages are reviewed by reciting the whole part from memory, then revealing it and
+ * saying how it went: one blank right does not mean the part is remembered.
  * In the exam cram, word-for-word texts are written out: the opening words are shown
  * and the student types the rest, with less shown as the page gets stronger.
  */
@@ -163,10 +164,8 @@ function TextReview({
   onGrade: (g: Grade) => void;
 }) {
   const { settings } = useApp();
-  const [round] = useState<SingleRound | null>(
-    () =>
-      (cram && page.subject_mode === 'verbatim' && !page.qa ? makeFinishRound(page, page.stage) : null) ??
-      makeRound(page, gameOf(page.subject_game)),
+  const [round] = useState<SingleRound | null>(() =>
+    cram && page.subject_mode === 'verbatim' && !page.qa ? makeFinishRound(page, page.stage) : null,
   );
   if (!round) return <FlipReview page={page} onGrade={onGrade} />;
   return (
@@ -193,6 +192,7 @@ function FlipReview({ page, onGrade }: { page: PageWithSubject; onGrade: (g: Gra
   // Duas, Quran and poetry are recited from memory as they are, not answered as a question.
   const plain = page.subject_mode === 'verbatim' && !page.qa;
   const question = plain ? '' : page.question.trim();
+  const text = page.text.trim();
   const keywords = plain ? '' : page.keywords.trim();
   const hasQuestion = question.length > 0;
 
@@ -213,9 +213,9 @@ function FlipReview({ page, onGrade }: { page: PageWithSubject; onGrade: (g: Gra
         <Card tone="accent" style={{ minHeight: 170, justifyContent: 'center', alignItems: 'center' }}>
           <Icon name={hasQuestion ? 'help-circle-outline' : 'bulb-outline'} size={34} color={c.accent} />
           <Txt variant="title" center>
-            {hasQuestion ? question : s.recallPrompt}
+            {hasQuestion ? question : text ? s.recitePrompt : s.recallPrompt}
           </Txt>
-          {!hasQuestion && !keywords && !plain ? (
+          {!hasQuestion && !keywords && !plain && !text ? (
             <Txt variant="caption" muted center>
               {s.noNotes}
             </Txt>
@@ -241,6 +241,16 @@ function FlipReview({ page, onGrade }: { page: PageWithSubject; onGrade: (g: Gra
                 {s.keywords}
               </Txt>
               <KeyTerms text={keywords} />
+            </Card>
+          ) : null}
+          {text ? (
+            <Card>
+              {hasQuestion ? (
+                <Txt variant="caption" muted>
+                  {s.reviewAnswer}
+                </Txt>
+              ) : null}
+              <Txt style={{ lineHeight: 30 }}>{text}</Txt>
             </Card>
           ) : null}
           {page.uri ? <PageView page={page} height={340} /> : null}
