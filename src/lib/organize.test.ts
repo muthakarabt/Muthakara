@@ -136,3 +136,20 @@ test('a question followed straight by another is one question with one answer, n
   assert.equal(r.questions[0].question, 'ما حكم من يقول إنما الكفر التكذيب؟ ألا يخرج من الملة يا شيخ؟');
   assert.ok(r.questions[0].answer.startsWith('بلى يصير كافرا'));
 });
+
+test('without headings, a page that stops mid-sentence runs on into the next page', () => {
+  const r = organize(
+    [
+      'وأطعت الله ونحرت له، هل هذا عبادة؟ فلابد أن يقول: نعم، فقل له: فإذا نحرت لمخلوق نبي أو جني أو غيرهما هل أشركت في هذه العبادة غير الله؟',
+      'فلابد أن يقر ويقول: نعم، وقل له أيضاً: المشركون الذين نزل فيهم القرآن هل كانوا يعبدون الملائكة والصالحين واللات؟ فلابد أن يقول: نعم.',
+      'وهذه صفحة جديدة تبدأ كلاماً آخر بعد أن انتهى الكلام في الصفحة السابقة بنقطة.',
+    ],
+    label,
+    { questions: 'marked' },
+  );
+  assert.deepEqual(
+    r.lessons.map((l) => l.title),
+    ['صفحة 1', 'صفحة 3'],
+  );
+  assert.ok(r.lessons[0].text.includes('غير الله؟ فلابد أن يقر') || r.lessons[0].text.includes('غير الله؟\nفلابد أن يقر'));
+});

@@ -271,6 +271,13 @@ function arabic(f: boolean, profile: Profile) {
     addTextHint: g('أضف نص الصفحة عشان التطبيق يقرأه لك ويختبرك', 'أضيفي نص الصفحة عشان التطبيق يقرأه لك ويختبرك'),
     addText: 'إضافة النص',
     lookHint: g('اقرأها مرة أخيرة، بعدها نختبرك', 'اقرئيها مرة أخيرة، بعدها نختبرك'),
+    repeatTitle: g('مقطع طويل: احفظه بالتكرار', 'مقطع طويل: احفظيه بالتكرار'),
+    repeatSteps: [
+      g('اكتبه بيدك مرة.', 'اكتبيه بيدك مرة.'),
+      g('كرّره بصوت مسموع أكثر من مرة.', 'كرّريه بصوت مسموع أكثر من مرة.'),
+      g('اسمعه بزر الاستماع.', 'اسمعيه بزر الاستماع.'),
+      g('جرّب تقوله أو تكتبه من حفظك، وبعدها اختبر نفسك.', 'جرّبي تقولينه أو تكتبينه من حفظك، وبعدها اختبري نفسك.'),
+    ],
     readyForTest: g('جاهز', 'جاهزة'),
     noVoice: (lang: 'ar' | 'en', platform: string): string => {
       const voice = lang === 'ar' ? 'عربي' : 'إنجليزي';
@@ -804,6 +811,13 @@ function english(profile: Profile): Dict {
     addTextHint: 'Add the page text so the app can read it to you and test you',
     addText: 'Add text',
     lookHint: "Read it one last time, then we'll test you",
+    repeatTitle: 'A long passage: learn it by repetition',
+    repeatSteps: [
+      'Write it out by hand once.',
+      'Say it aloud several times.',
+      'Listen to it with the listen button.',
+      'Try saying or writing it from memory, then test yourself.',
+    ],
     readyForTest: "I'm ready",
     noVoice: (lang, platform) => {
       const name = lang === 'ar' ? 'Arabic' : 'English';
