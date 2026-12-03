@@ -11,6 +11,17 @@ export const AGAIN_GAP = 1;
 
 export const LAST_STAGE = INTERVALS.length - 1;
 
+/** Minutes of daily study one new part costs over its life (study plus its first reviews). */
+export const MINUTES_PER_NEW_PART = 3;
+
+/**
+ * How many new parts to study in a day, from the minutes the student chose (15 minutes → 5 parts).
+ * Studying more than this only piles up reviews two days later.
+ */
+export function newPartsPerDay(dailyMinutes: number): number {
+  return Math.max(1, Math.round((Number(dailyMinutes) || 15) / MINUTES_PER_NEW_PART));
+}
+
 export type Grade = 'good' | 'hard' | 'again';
 
 export type Schedule = { stage: number; due: string };

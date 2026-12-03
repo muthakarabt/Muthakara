@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { addDays, afterReview, afterStudy, daysBetween, daysToExam, todayStr } from './srs.ts';
+import { addDays, afterReview, afterStudy, daysBetween, daysToExam, newPartsPerDay, todayStr } from './srs.ts';
 
 test('todayStr pads month and day', () => {
   assert.equal(todayStr(new Date(2026, 0, 5)), '2026-01-05');
@@ -67,4 +67,11 @@ test('days to exam', () => {
   assert.equal(daysToExam('2026-11-22', '2026-11-22'), 0);
   assert.equal(daysToExam('2026-11-01', '2026-11-22'), null);
   assert.equal(daysToExam('', '2026-11-22'), null);
+});
+
+test('new parts per day follow the daily minutes', () => {
+  assert.equal(newPartsPerDay(15), 5);
+  assert.equal(newPartsPerDay(30), 10);
+  assert.equal(newPartsPerDay(5), 2);
+  assert.equal(newPartsPerDay(1), 1);
 });

@@ -300,8 +300,11 @@ function arabic(f: boolean, profile: Profile) {
     openFile: 'افتح الملف',
     openFileHint: (label: string) => `افتح الملف وروح ${label}`,
     sessionDone: 'خلصت الجلسة',
-    studiedParts: (n: number) => `${g('ذاكرت', 'ذاكرتي')} ${n === 1 ? 'مقطع واحد' : n === 2 ? 'مقطعين' : `${n} مقاطع`}، وأول مراجعة لها بكرة.`,
+    studiedParts: (n: number) => `${g('ذاكرت', 'ذاكرتي')} ${n === 1 ? 'مقطع واحد' : n === 2 ? 'مقطعين' : `${n} مقاطع`}، وأول مراجعة لها بعد يومين.`,
     nothingToStudy: g('ما فيه شي جديد تذاكره. أضف محتوى أو راجع.', 'ما فيه شي جديد تذاكرينه. أضيفي محتوى أو راجعي.'),
+    dailyNewDone: (n: number) =>
+      `${g('خلصت', 'خلصتي')} الجديد لليوم (${n === 1 ? 'مقطع واحد' : n === 2 ? 'مقطعين' : `${n} مقاطع`}). القليل كل يوم يثبت أكثر، وكثرة الجديد تكدّس المراجعات بعد يومين.`,
+    studyMore: g('ذاكر ٣ مقاطع زيادة', 'ذاكري ٣ مقاطع زيادة'),
     stopHere: 'أكتفي هنا',
     backHome: 'الرئيسية',
 
@@ -861,8 +864,11 @@ function english(profile: Profile): Dict {
     openFile: 'Open file',
     openFileHint: (label) => `Open the file and go to ${label}`,
     sessionDone: 'Session complete',
-    studiedParts: (n) => `You studied ${n === 1 ? '1 part' : `${n} parts`}. First review is tomorrow.`,
+    studiedParts: (n) => `You studied ${n === 1 ? '1 part' : `${n} parts`}. First review is in two days.`,
     nothingToStudy: 'Nothing new to study. Add content or do a review.',
+    dailyNewDone: (n: number) =>
+      `That's today's new parts done (${n === 1 ? '1 part' : `${n} parts`}). A little each day sticks better; too many new parts pile up reviews two days later.`,
+    studyMore: 'Study 3 more parts',
     stopHere: "That's enough for now",
     backHome: 'Home',
 
