@@ -41,22 +41,36 @@ export function Icon({ name, size = 22, color }: { name: IconName; size?: number
   return <Ionicons name={name} size={size} color={color ?? c.text} />;
 }
 
-/** The coloured background used behind every screen: a soft gradient with two light "sun" blobs. */
+/**
+ * The background behind every screen: a quiet canvas with a soft tint at the
+ * top that fades out, so the content (not the decoration) holds the eye.
+ */
 export function Backdrop() {
   const c = useTheme();
   return (
-    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]}>
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: 'hidden', backgroundColor: c.bgMid }]}>
       <LinearGradient
-        colors={[c.bgTop, c.bgMid, c.bgBottom]}
-        locations={[0, 0.55, 1]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
+        colors={[c.bgTop, c.bgMid, c.bgMid, c.bgBottom]}
+        locations={[0, 0.32, 0.7, 1]}
+        start={{ x: 0.5, y: 0 }}
+        end={{ x: 0.5, y: 1 }}
         style={StyleSheet.absoluteFill}
       />
-      <View style={[styles.blob, { backgroundColor: c.blobA, top: -120, right: -90 }]} />
-      <View style={[styles.blob, { backgroundColor: c.blobB, bottom: -140, left: -110, width: 340, height: 340 }]} />
+      <View style={[styles.blob, { backgroundColor: c.blobA, top: -200, right: -120, width: 380, height: 380 }]} />
     </View>
   );
+}
+
+/** Soft, low shadow used under cards and floating buttons. */
+export function useElevation(level: 1 | 2 = 1): ViewStyle {
+  const c = useTheme();
+  return {
+    shadowColor: c.shadow,
+    shadowOpacity: level === 1 ? 0.06 : 0.14,
+    shadowRadius: level === 1 ? 12 : 18,
+    shadowOffset: { width: 0, height: level === 1 ? 4 : 8 },
+    elevation: level === 1 ? 2 : 5,
+  };
 }
 
 export function IconButton({
@@ -73,25 +87,31 @@ export function IconButton({
   size?: number;
 }) {
   const c = useTheme();
+  const lift = useElevation(1);
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      hitSlop={6}
       onPress={() => {
         haptic();
         onPress();
       }}
-      style={({ pressed }) => ({
-        width: size,
-        height: size,
-        borderRadius: size / 2,
-        backgroundColor: tone === 'primary' ? c.primary : c.card,
-        borderColor: c.border,
-        borderWidth: tone === 'primary' ? 0 : 1,
-        alignItems: 'center',
-        justifyContent: 'center',
-        opacity: pressed ? 0.7 : 1,
-      })}>
+      style={({ pressed }) => [
+        {
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+          backgroundColor: tone === 'primary' ? c.primary : c.card,
+          borderColor: c.border,
+          borderWidth: tone === 'primary' ? 0 : StyleSheet.hairlineWidth,
+          alignItems: 'center',
+          justifyContent: 'center',
+          opacity: pressed ? 0.75 : 1,
+          transform: [{ scale: pressed ? 0.94 : 1 }],
+        },
+        lift,
+      ]}>
       <Icon name={icon} size={size * 0.48} color={tone === 'primary' ? c.primaryText : c.text} />
     </Pressable>
   );
@@ -137,7 +157,7 @@ export function Screen({
                 />
               ) : null}
             </View>
-            <Txt variant="heading" center numberOfLines={1} style={{ flex: 1 }}>
+            <Txt variant="heading" bold center numberOfLines={1} style={{ flex: 1, fontSize: 18 }}>
               {title}
             </Txt>
             <View style={[styles.headerSide, { alignItems: 'flex-end' }]}>{right}</View>
@@ -159,8 +179,8 @@ export function Screen({
 type TxtVariant = 'hero' | 'title' | 'heading' | 'body' | 'caption' | 'reading';
 
 const sizes: Record<TxtVariant, TextStyle> = {
-  hero: { fontSize: 28, lineHeight: 42, fontFamily: Font.bold },
-  title: { fontSize: 21, lineHeight: 33, fontFamily: Font.bold },
+  hero: { fontSize: 30, lineHeight: 44, fontFamily: Font.bold },
+  title: { fontSize: 22, lineHeight: 34, fontFamily: Font.bold },
   heading: { fontSize: 17, lineHeight: 27, fontFamily: Font.semibold },
   body: { fontSize: 16, lineHeight: 26, fontFamily: Font.regular },
   caption: { fontSize: 13, lineHeight: 21, fontFamily: Font.regular },
@@ -259,13 +279,16 @@ export function Card({
 }) {
   const c = useTheme();
   const t = useToneColors(tone);
+  const lift = useElevation(1);
   const base = [
     styles.card,
     {
       backgroundColor: tone === 'card' ? c.card : t.bg,
       borderColor: selected ? c.primary : tone === 'card' ? c.border : 'transparent',
-      borderWidth: selected ? 2 : 1,
+      borderWidth: selected ? 2 : StyleSheet.hairlineWidth,
     },
+    // Plain cards float a little; tinted cards sit flat on the canvas.
+    tone === 'card' && lift,
     style,
   ];
   if (!onPress) return <View style={base}>{children}</View>;
@@ -276,7 +299,7 @@ export function Card({
         haptic();
         onPress();
       }}
-      style={({ pressed }) => [base, pressed && { opacity: 0.85, transform: [{ scale: 0.99 }] }]}>
+      style={({ pressed }) => [base, pressed && { opacity: 0.9, transform: [{ scale: 0.985 }] }]}>
       {children}
     </Pressable>
   );
@@ -284,16 +307,19 @@ export function Card({
 
 export function GradientCard({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const c = useTheme();
+  const lift = useElevation(2);
   return (
-    <LinearGradient
-      colors={[c.heroFrom, c.heroTo]}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 1, y: 1 }}
-      style={[styles.card, { borderWidth: 0, overflow: 'hidden' }, style]}>
-      <View pointerEvents="none" style={[styles.heroLeaf, { top: -50, right: -40 }]} />
-      <View pointerEvents="none" style={[styles.heroLeaf, { bottom: -70, left: -30, width: 150, height: 150 }]} />
-      {children}
-    </LinearGradient>
+    <View style={[{ borderRadius: Radius.large }, lift]}>
+      <LinearGradient
+        colors={[c.heroFrom, c.heroTo]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={[styles.card, styles.hero, style]}>
+        <View pointerEvents="none" style={[styles.heroLeaf, { top: -70, right: -50 }]} />
+        <View pointerEvents="none" style={[styles.heroRing, { bottom: -60, left: -40 }]} />
+        {children}
+      </LinearGradient>
+    </View>
   );
 }
 
@@ -346,9 +372,14 @@ export function Button({
     warning: { bg: c.warningSoft, fg: c.warning },
     accent: { bg: c.accent, fg: '#FFFFFF' },
     // on top of the coloured hero card
-    light: { bg: 'rgba(255,255,255,0.18)', fg: '#FFFFFF' },
+    light: { bg: 'rgba(255,255,255,0.16)', fg: '#FFFFFF', border: 'rgba(255,255,255,0.22)' },
   };
-  const p = palette[variant];
+  // A disabled button turns neutral rather than a faded colour, which looked muddy on tinted cards.
+  const p = disabled
+    ? variant === 'light'
+      ? { bg: 'rgba(255,255,255,0.10)', fg: 'rgba(255,255,255,0.55)' }
+      : { bg: c.muted, fg: c.textSecondary }
+    : palette[variant];
   return (
     <Pressable
       accessibilityRole="button"
@@ -366,10 +397,10 @@ export function Button({
           backgroundColor: p.bg,
           borderColor: p.border ?? 'transparent',
           flexDirection: d.row,
-          opacity: disabled ? 0.45 : pressed ? 0.85 : 1,
+          opacity: disabled ? 0.8 : pressed ? 0.88 : 1,
           transform: [{ scale: pressed ? 0.98 : 1 }],
         },
-        variant === 'primary' && !disabled && styles.buttonShadow,
+        (variant === 'primary' || variant === 'accent') && !disabled && [styles.buttonShadow, { shadowColor: p.bg }],
         style,
       ]}>
       {loading ? (
@@ -377,7 +408,7 @@ export function Button({
       ) : (
         <>
           {icon ? <Icon name={icon} size={small ? 16 : 20} color={p.fg} /> : null}
-          <Text style={{ color: p.fg, fontSize: small ? 14 : 16, fontFamily: Font.semibold }}>{title}</Text>
+          <Text style={{ color: p.fg, fontSize: small ? 14 : 16, fontFamily: Font.bold }}>{title}</Text>
         </>
       )}
     </Pressable>
@@ -435,7 +466,7 @@ export function ProgressBar({
       style={{
         height,
         borderRadius: height,
-        backgroundColor: track ?? c.border,
+        backgroundColor: track ?? c.muted,
         overflow: 'hidden',
         flexDirection: d.row,
       }}>
@@ -461,7 +492,7 @@ export function Pill({
     danger: [c.dangerSoft, c.danger],
     accent: [c.accentSoft, c.accent],
     sky: [c.skySoft, c.sky],
-    muted: [c.border, c.textSecondary],
+    muted: [c.muted, c.textSecondary],
     light: ['rgba(255,255,255,0.22)', '#FFFFFF'],
   } as const;
   const [bg, fg] = map[tone];
@@ -470,7 +501,7 @@ export function Pill({
       style={{
         backgroundColor: bg,
         paddingHorizontal: 10,
-        paddingVertical: 3,
+        paddingVertical: 4,
         borderRadius: 99,
         flexDirection: d.row,
         alignItems: 'center',
@@ -537,11 +568,12 @@ export function Segmented<T extends string | number>({
 }) {
   const c = useTheme();
   const d = useDirection();
+  const lift = useElevation(1);
   return (
     <View
       style={{
         flexDirection: d.row,
-        backgroundColor: c.border,
+        backgroundColor: c.muted,
         borderRadius: Radius.medium,
         padding: 3,
         gap: 3,
@@ -557,13 +589,16 @@ export function Segmented<T extends string | number>({
               haptic();
               onChange(o.value);
             }}
-            style={{
-              flex: 1,
-              paddingVertical: 9,
-              borderRadius: Radius.medium - 3,
-              alignItems: 'center',
-              backgroundColor: on ? c.cardSolid : 'transparent',
-            }}>
+            style={[
+              {
+                flex: 1,
+                paddingVertical: 9,
+                borderRadius: Radius.medium - 3,
+                alignItems: 'center',
+                backgroundColor: on ? c.cardSolid : 'transparent',
+              },
+              on && lift,
+            ]}>
             <Text style={{ color: on ? c.primary : c.textSecondary, fontFamily: on ? Font.semibold : Font.regular, fontSize: 14 }}>
               {o.label}
             </Text>
@@ -578,7 +613,9 @@ export function Section({ title, children, action }: { title: string; children: 
   return (
     <View style={{ gap: Spacing.three }}>
       <Row style={{ justifyContent: 'space-between' }}>
-        <Txt variant="heading">{title}</Txt>
+        <Txt variant="heading" bold style={{ fontSize: 18 }}>
+          {title}
+        </Txt>
         {action}
       </Row>
       {children}
@@ -624,12 +661,21 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   blob: { position: 'absolute', width: 300, height: 300, borderRadius: 999 },
+  hero: { borderWidth: 0, overflow: 'hidden', padding: Spacing.five - 4 },
   heroLeaf: {
     position: 'absolute',
-    width: 180,
-    height: 180,
+    width: 200,
+    height: 200,
     borderRadius: 999,
-    backgroundColor: 'rgba(255,255,255,0.09)',
+    backgroundColor: 'rgba(255,255,255,0.07)',
+  },
+  heroRing: {
+    position: 'absolute',
+    width: 160,
+    height: 160,
+    borderRadius: 999,
+    borderWidth: 22,
+    borderColor: 'rgba(255,255,255,0.06)',
   },
   card: {
     borderRadius: Radius.large,
@@ -638,7 +684,7 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
   },
   button: {
-    minHeight: 54,
+    minHeight: 56,
     borderRadius: Radius.medium,
     paddingHorizontal: Spacing.four,
     alignItems: 'center',
@@ -647,15 +693,14 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   buttonShadow: {
-    shadowColor: '#0b4f42',
-    shadowOpacity: 0.22,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 3,
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 4,
   },
-  buttonSmall: { minHeight: 40, paddingHorizontal: Spacing.three },
+  buttonSmall: { minHeight: 42, paddingHorizontal: Spacing.three, borderRadius: Radius.small + 2 },
   input: {
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderRadius: Radius.medium,
     paddingHorizontal: Spacing.four,
     paddingVertical: Spacing.three,
