@@ -25,6 +25,7 @@ import {
   type IconName,
 } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
+import { useSingleFlight } from '@/hooks/use-single-flight';
 import { useTheme } from '@/hooks/use-theme';
 import { useApp } from '@/lib/app-context';
 import { duePages, examPages, gameOf, recordReview, type PageWithSubject } from '@/lib/db';
@@ -70,7 +71,7 @@ export default function Review() {
   const page = queue?.[index];
   const today = todayStr();
 
-  const grade = async (g: Grade) => {
+  const grade = useSingleFlight(async (g: Grade) => {
     if (!page) return;
     await recordReview(db, page, g, today);
     setTally((t) => ({ ...t, [g]: t[g] + 1 }));
@@ -87,7 +88,7 @@ export default function Review() {
     if (queue && index + 1 >= queue.length && g !== 'again') playSound('complete');
     setIndex((i) => i + 1);
     breaks.check();
-  };
+  });
 
   const title = cram ? s.examSession : s.reviewSession;
   if (!queue) return <Screen title={title}>{null}</Screen>;
