@@ -28,6 +28,7 @@ import {
   type IconName,
 } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
+import { useMediaUri } from '@/hooks/use-media-uri';
 import { useTheme } from '@/hooks/use-theme';
 import { useApp } from '@/lib/app-context';
 import {
@@ -283,11 +284,7 @@ export default function SubjectScreen() {
               <Card key={p.id} onPress={() => router.push(`/page/${p.id}`)} style={{ padding: Spacing.three }}>
                 <Row>
                   {p.kind === 'image' && p.uri ? (
-                    <Image
-                      source={{ uri: p.uri }}
-                      style={{ width: 52, height: 52, borderRadius: Radius.small, backgroundColor: c.border }}
-                      contentFit="cover"
-                    />
+                    <Thumb uri={p.uri} />
                   ) : (
                     <IconBadge
                       icon={p.qa ? 'help-circle-outline' : p.kind === 'pdf' ? 'document-text-outline' : p.kind === 'read' ? 'book-outline' : 'reader-outline'}
@@ -329,6 +326,19 @@ export default function SubjectScreen() {
       <Button variant="danger" icon="trash-outline" title={s.deleteSubject} onPress={remove} />
 
     </Screen>
+  );
+}
+
+/** A page photo's small preview (on the web the photo is read from where it is kept). */
+function Thumb({ uri }: { uri: string }) {
+  const c = useTheme();
+  const shown = useMediaUri(uri);
+  return (
+    <Image
+      source={shown ? { uri: shown } : undefined}
+      style={{ width: 52, height: 52, borderRadius: Radius.small, backgroundColor: c.border }}
+      contentFit="cover"
+    />
   );
 }
 
