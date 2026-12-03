@@ -191,3 +191,49 @@ revoke all on function public.ai_uses_left() from public, anon;
 grant execute on function public.ai_uses_left() to authenticated;
 revoke all on function public.ai_spend_use() from public, anon;
 grant execute on function public.ai_spend_use() to authenticated;
+
+-- Subscriptions. After the 5 free AI uses, AI needs an active subscription.
+-- Only the site's payment webhook writes here (with the server-only service key);
+-- people can read their own row but never change it, so the app cannot fake one.
+create table if not exists public.subscriptions (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  provider text not null,
+  customer_id text,
+  subscription_id text,
+  -- active, trialing, past_due, canceled, …: as the payment service reports it.
+  status text not null,
+  current_period_end timestamptz,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.subscriptions enable row level security;
+revoke all on public.subscriptions from anon;
+revoke insert, update, delete, truncate, references, trigger on public.subscriptions from authenticated;
+
+drop policy if exists "own subscription: read" on public.subscriptions;
+create policy "own subscription: read" on public.subscriptions
+  for select to authenticated using (user_id = (select auth.uid()));
+
+-- Whether the signed-in person may use the AI now: subscribed (paid up, with a day's
+-- grace for a late renewal) or with free uses left. The site checks this before every
+-- AI call, with the person's own sign-in.
+create or replace function public.ai_access()
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select jsonb_build_object(
+    'subscribed', exists (
+      select 1 from public.subscriptions s
+      where s.user_id = (select auth.uid())
+        and s.status in ('active', 'trialing')
+        and (s.current_period_end is null or s.current_period_end > now() - interval '1 day')
+    ),
+    'left', greatest(0, 5 - coalesce((select used from public.ai_allowance where user_id = (select auth.uid())), 0))
+  );
+$$;
+
+revoke all on function public.ai_access() from public, anon;
+grant execute on function public.ai_access() to authenticated;

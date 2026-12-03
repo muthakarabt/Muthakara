@@ -1,6 +1,8 @@
 /**
  * Who may use the site's AI, and how much. Shared by both AI functions (ai.mts and claude.mts).
  *
+ * - After them, AI needs an active subscription (supabase/schema.sql: subscriptions, ai_access),
+ *   checked here before every AI call.
  * - Every account gets 5 free AI uses for life, kept in Supabase (supabase/schema.sql:
  *   ai_uses_left / ai_spend_use). The functions check and spend them with the person's
  *   own sign-in token, so no secret Supabase key is needed here.
@@ -23,7 +25,7 @@ import { note, seen } from './watch.ts';
 const num = (name: string, fallback: number) => Number(process.env[name]) || fallback;
 
 export type Gate =
-  | { ok: true; userId: string; email: string; token: string; unlimited: boolean }
+  | { ok: true; userId: string; email: string; token: string; unlimited: boolean; subscribed: boolean }
   | { ok: false; status: number; error: 'sign_in' | 'free_used' | 'limit' };
 
 async function rpc(name: string, token: string): Promise<number | null> {
@@ -39,6 +41,33 @@ async function rpc(name: string, token: string): Promise<number | null> {
   } catch {
     return null;
   }
+}
+
+export type Access = { subscribed: boolean; left: number };
+
+/** Asks the database whether the signed-in person is subscribed and how many free uses are left. */
+async function access(token: string): Promise<Access | null> {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/ai_access`, {
+      method: 'POST',
+      headers: { apikey: SUPABASE_KEY, authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      body: '{}',
+    });
+    if (!res.ok) return null;
+    const a = (await res.json()) as { subscribed?: unknown; left?: unknown };
+    return { subscribed: a.subscribed === true, left: typeof a.left === 'number' ? a.left : 0 };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Whether a request may reach the AI. Subscribers always may; others while they have free
+ * uses left. Requests that do not spend a free use (meaning checks, voice) need neither.
+ * Decided here on the server, never by the app.
+ */
+export function mayUseAi(a: Access, spendsFree: boolean, unlimited: boolean): boolean {
+  return !spendsFree || unlimited || a.subscribed || a.left > 0;
 }
 
 /** Whether an account's (Supabase-checked) email is listed in AI_UNLIMITED_EMAILS. */
@@ -76,10 +105,10 @@ export async function admit(req: Request, kind: string, spendsFree = true): Prom
   }
   const { userId, email, token } = caller;
   await seen(ip, userId);
-  const left = await rpc('ai_uses_left', token);
-  if (left === null) return { ok: false, status: 401, error: 'sign_in' };
+  const now = await access(token);
+  if (now === null) return { ok: false, status: 401, error: 'sign_in' };
   const unlimited = isUnlimited(email);
-  if (spendsFree && left <= 0 && !unlimited) return { ok: false, status: 402, error: 'free_used' };
+  if (!mayUseAi(now, spendsFree, unlimited)) return { ok: false, status: 402, error: 'free_used' };
   // Bursts first: a refused burst should not use up the day's allowance.
   const quick = await burst(req, userId, spendsFree ? 'ai' : 'check');
   if (!quick.ok) {
@@ -97,13 +126,13 @@ export async function admit(req: Request, kind: string, spendsFree = true): Prom
     await note('daily_limit', userId, `${kind} from ${ip}`);
     return { ok: false, status: 429, error: 'limit' };
   }
-  return { ok: true, userId, email, token, unlimited };
+  return { ok: true, userId, email, token, unlimited, subscribed: now.subscribed };
 }
 
 /**
  * Spends one free use after the AI answered (failed requests cost the person nothing).
- * Accounts in AI_UNLIMITED_EMAILS spend nothing; they get back how many they have left.
+ * Subscribers and accounts in AI_UNLIMITED_EMAILS spend nothing; they get back how many they have left.
  */
-export function spendFreeUse(gate: { token: string; unlimited: boolean }): Promise<number | null> {
-  return rpc(gate.unlimited ? 'ai_uses_left' : 'ai_spend_use', gate.token);
+export function spendFreeUse(gate: { token: string; unlimited: boolean; subscribed?: boolean }): Promise<number | null> {
+  return rpc(gate.unlimited || gate.subscribed ? 'ai_uses_left' : 'ai_spend_use', gate.token);
 }
