@@ -1,5 +1,5 @@
 import type { ClaudeModel } from '@/lib/claude';
-import type { GameType, Language, Profile } from '@/lib/db';
+import type { Language, Profile } from '@/lib/db';
 import { daysBetween } from '@/lib/srs';
 
 export type Gender = 'm' | 'f';
@@ -98,28 +98,10 @@ function arabic(f: boolean, profile: Profile) {
     statusDue: 'للمراجعة',
     cameraDenied: 'نحتاج إذن الكاميرا عشان نصوّر الصفحات.',
     rename: 'تغيير الاسم',
-    testStyle: 'طريقة الاختبار',
-    testStyleHint: g('تقدر تغيّرها أي وقت', 'تقدرين تغيّرينها أي وقت'),
 
     // games
-    games: {
-      mix: 'منوّع',
-      ladder: 'سلّم التلميحات',
-      cloze: 'أكمل الفراغ',
-      type: 'اكتب من ذاكرتك',
-      order: 'رتّب الكلمات',
-    } as Record<GameType, string>,
-    gameDescs: {
-      mix: 'كل سؤال بطريقة مختلفة',
-      ladder: g('اكتب من ذاكرتك، وكل تلميح ينقّص نقاطك', 'اكتبي من ذاكرتك، وكل تلميح ينقّص نقاطك'),
-      cloze: g('كلمة ناقصة تكتبها، وأول حرف منها ظاهر', 'كلمة ناقصة تكتبينها، وأول حرف منها ظاهر'),
-      type: g('تكتب الكلمات الناقصة بنفسك', 'تكتبين الكلمات الناقصة بنفسك'),
-      order: 'الجملة مبعثرة ورتّبها',
-    } as Record<GameType, string>,
     gamesTitle: 'العب وثبّت',
     gamesHint: 'الأسئلة من نصوصك أنت، فتثبت المعلومة وأنت تلعب.',
-    clozePrompt: g('اكتب الكلمة الناقصة', 'اكتبي الكلمة الناقصة'),
-    clozePlaceholder: 'الكلمة الناقصة…',
     typePrompt: g('اكتب الناقص من ذاكرتك', 'اكتبي الناقص من ذاكرتك'),
     finishPrompt: g('كمّل النص من حفظك', 'كمّلي النص من حفظك'),
     finishPlaceholder: g('اكتب الباقي كلمة كلمة…', 'اكتبي الباقي كلمة كلمة…'),
@@ -237,7 +219,6 @@ function arabic(f: boolean, profile: Profile) {
     aiErrorOther: 'الذكاء الاصطناعي مشغول الحين. جرّب بعد شوي.',
     aiNone: 'ما طلع أسئلة. جرّب مرة ثانية.',
     typePlaceholder: 'الكلمات الناقصة…',
-    orderPrompt: g('رتّب الكلمات بالترتيب الصحيح', 'رتّبي الكلمات بالترتيب الصحيح'),
     check: 'تحقق',
     clear: 'مسح',
     nothingToPlay: `${g('أضف', 'أضيفي')} محتوى فيه نص (صورة صفحة أو نص ملصوق) وتقدر تلعب على طول.`,
@@ -713,27 +694,9 @@ function english(profile: Profile): Dict {
     statusDue: 'due',
     cameraDenied: 'Camera permission is needed to capture pages.',
     rename: 'Rename',
-    testStyle: 'Test style',
-    testStyleHint: 'You can change it any time',
 
-    games: {
-      mix: 'Mixed',
-      ladder: 'Hint ladder',
-      cloze: 'Fill the gap',
-      type: 'Write from memory',
-      order: 'Order the words',
-    },
-    gameDescs: {
-      mix: 'A different style each question',
-      ladder: 'Write from memory; every hint costs points',
-      cloze: 'Type the missing word; its first letter is shown',
-      type: 'Type the missing words yourself',
-      order: 'Put the scrambled sentence back',
-    },
     gamesTitle: 'Play to remember',
     gamesHint: 'Questions come from your own text, so it sticks while you play.',
-    clozePrompt: 'Type the missing word',
-    clozePlaceholder: 'Missing word…',
     typePrompt: 'Type what is missing',
     finishPrompt: 'Finish the text from memory',
     finishPlaceholder: 'Type the rest, word for word…',
@@ -824,7 +787,6 @@ function english(profile: Profile): Dict {
     aiErrorOther: 'The AI is busy right now. Try again shortly.',
     aiNone: 'No questions came back. Try again.',
     typePlaceholder: 'Missing words…',
-    orderPrompt: 'Put the words in the right order',
     check: 'Check',
     clear: 'Clear',
     nothingToPlay: 'Add something with text (a page photo or pasted text) and you can play right away.',

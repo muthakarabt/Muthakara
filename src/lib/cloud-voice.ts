@@ -62,7 +62,7 @@ async function clip(text: string, lang: 'ar' | 'en'): Promise<string | null> {
   const key = `${lang}|${text}`;
   const known = clips.get(key);
   if (known) return known;
-  // The cloud voice is for signed-in accounts; signed out, the device voice reads instead.
+  // Only for signed-in accounts; without one the device voice reads instead.
   const token = await accessToken();
   if (!token) return null;
   let res: Response;

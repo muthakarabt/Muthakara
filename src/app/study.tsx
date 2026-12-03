@@ -30,7 +30,6 @@ import { useSingleFlight } from '@/hooks/use-single-flight';
 import { useTheme } from '@/hooks/use-theme';
 import { useApp } from '@/lib/app-context';
 import {
-  gameOf,
   getPage,
   markStudied,
   nextNewPages,
@@ -231,8 +230,7 @@ function TextCard({
 
   const startTest = () => {
     stopReading();
-    const game = gameOf(page.subject_game);
-    const r = makeRound(page, game);
+    const r = makeRound(page);
     if (!r) {
       // Too short to test: count it as studied.
       onDone({ verdict: 'correct', firstTry: true, hints: 0 });
