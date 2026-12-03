@@ -11,6 +11,7 @@ import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { HelperError, aiAvailable, aiFixReading, aiNotes } from '@/lib/claude-helper';
 import { useApp } from '@/lib/app-context';
+import { splitPoints } from '@/lib/points';
 import { deletePage, getPage, resetPage, setPageImportant, updatePageNotes, type PageWithSubject } from '@/lib/db';
 import { relativeDay } from '@/lib/i18n';
 import { deleteFiles } from '@/lib/media';
@@ -157,7 +158,7 @@ export default function PageScreen() {
           }>
           <Card>
             <Txt variant="reading" dir={dir}>
-              {page.text.trim()}
+              {splitPoints(page.text)}
             </Txt>
           </Card>
         </Section>
