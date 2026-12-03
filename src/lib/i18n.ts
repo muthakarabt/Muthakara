@@ -310,6 +310,7 @@ function arabic(f: boolean, profile: Profile) {
     examNone: g('حدد موعد الاختبار والتطبيق يكثّف لك المراجعة قبله.', 'حددي موعد الاختبار والتطبيق يكثّف لك المراجعة قبله.'),
     examSet: g('حدد الموعد', 'حددي الموعد'),
     examClear: 'إلغاء الموعد',
+    examChange: 'غيّر التاريخ',
     examInDays: 'بعد',
     examLeft: (n: number) =>
       n === 0 ? 'الاختبار اليوم! بالتوفيق 🤍' : n === 1 ? 'الاختبار بكرة' : n === 2 ? 'الاختبار بعد يومين' : n <= 10 ? `الاختبار بعد ${n} أيام` : `الاختبار بعد ${n} يوم`,
@@ -870,6 +871,7 @@ function english(profile: Profile): Dict {
     examNone: "Set the exam date and the app steps up your reviews before it.",
     examSet: 'Set date',
     examClear: 'Remove date',
+    examChange: 'Change date',
     examInDays: 'In',
     examLeft: (n) => (n === 0 ? 'The exam is today. Good luck!' : n === 1 ? 'The exam is tomorrow' : `The exam is in ${n} days`),
     daysCount: (n) => (n === 1 ? '1 day' : `${n} days`),
