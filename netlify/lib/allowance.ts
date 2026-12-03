@@ -9,6 +9,9 @@
  *     AI_TOTAL_DAILY  AI requests for the whole site per day, default 1000
  *     AI_USER_DAILY   per account per day, default 50
  *     AI_IP_DAILY     per internet address per day, default 300
+ * - AI_UNLIMITED_EMAILS (optional): comma-separated sign-in emails that never run out of free
+ *   uses and skip the per-account daily ceiling, e.g. the owner while testing. The site-wide
+ *   ceiling still applies. Remove the variable (and redeploy) to put them back on 5 free uses.
  */
 import { getStore } from '@netlify/blobs';
 
@@ -17,7 +20,7 @@ import { SUPABASE_KEY, SUPABASE_URL } from '../../src/lib/supabase-config.ts';
 const num = (name: string, fallback: number) => Number(process.env[name]) || fallback;
 
 export type Gate =
-  | { ok: true; userId: string; token: string }
+  | { ok: true; userId: string; token: string; unlimited: boolean }
   | { ok: false; status: number; error: 'sign_in' | 'free_used' | 'limit' };
 
 async function rpc(name: string, token: string): Promise<number | null> {
@@ -35,14 +38,28 @@ async function rpc(name: string, token: string): Promise<number | null> {
   }
 }
 
+/** The claims inside a token. Only trusted after Supabase has accepted the token. */
+function claims(token: string): { sub?: unknown; email?: unknown } {
+  try {
+    return JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+  } catch {
+    return {};
+  }
+}
+
 /** The account id inside a token that Supabase has just accepted. */
 function subject(token: string): string {
-  try {
-    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
-    return String(payload.sub ?? '').replace(/[^\w-]/g, '');
-  } catch {
-    return '';
-  }
+  return String(claims(token).sub ?? '').replace(/[^\w-]/g, '');
+}
+
+/** Whether the account behind a token Supabase has just accepted is listed in AI_UNLIMITED_EMAILS. */
+function isUnlimited(token: string): boolean {
+  const list = (process.env.AI_UNLIMITED_EMAILS ?? '')
+    .split(',')
+    .map((e: string) => e.trim().toLowerCase())
+    .filter(Boolean);
+  const email = String(claims(token).email ?? '').trim().toLowerCase();
+  return email !== '' && list.includes(email);
 }
 
 /** Adds one use to each counter, or returns false if any is already full. */
@@ -65,7 +82,8 @@ export async function admit(req: Request, kind: string, spendsFree = true): Prom
   if (!token) return { ok: false, status: 401, error: 'sign_in' };
   const left = await rpc('ai_uses_left', token);
   if (left === null) return { ok: false, status: 401, error: 'sign_in' };
-  if (spendsFree && left <= 0) return { ok: false, status: 402, error: 'free_used' };
+  const unlimited = isUnlimited(token);
+  if (spendsFree && left <= 0 && !unlimited) return { ok: false, status: 402, error: 'free_used' };
   const userId = subject(token);
   const day = new Date().toISOString().slice(0, 10);
   const ip = (req.headers.get('x-nf-client-connection-ip') ?? 'unknown').replace(/[^\w.:-]/g, '');
@@ -73,13 +91,16 @@ export async function admit(req: Request, kind: string, spendsFree = true): Prom
     [`${day}/total`, num('AI_TOTAL_DAILY', 1000)],
     [`${day}/${kind}`, 0],
     [`${day}/ip/${ip}`, num('AI_IP_DAILY', 300)],
-    [`${day}/user/${userId}`, num('AI_USER_DAILY', 50)],
+    [`${day}/user/${userId}`, unlimited ? 0 : num('AI_USER_DAILY', 50)],
   ]);
   if (!allowed) return { ok: false, status: 429, error: 'limit' };
-  return { ok: true, userId, token };
+  return { ok: true, userId, token, unlimited };
 }
 
-/** Spends one free use after the AI answered (failed requests cost the person nothing). */
+/**
+ * Spends one free use after the AI answered (failed requests cost the person nothing).
+ * Accounts in AI_UNLIMITED_EMAILS spend nothing; they get back how many they have left.
+ */
 export function spendFreeUse(token: string): Promise<number | null> {
-  return rpc('ai_spend_use', token);
+  return rpc(isUnlimited(token) ? 'ai_uses_left' : 'ai_spend_use', token);
 }
