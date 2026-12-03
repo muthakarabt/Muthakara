@@ -26,6 +26,7 @@ import {
   type IconName,
 } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
+import { useSingleFlight } from '@/hooks/use-single-flight';
 import { useTheme } from '@/hooks/use-theme';
 import { useApp } from '@/lib/app-context';
 import {
@@ -33,6 +34,7 @@ import {
   getPage,
   markStudied,
   nextNewPages,
+  studiedTodayCount,
   updatePageNotes,
   type PageWithSubject,
 } from '@/lib/db';
@@ -41,8 +43,11 @@ import { pickForDay, withName } from '@/lib/i18n';
 import { splitPoints } from '@/lib/points';
 import { playSound } from '@/lib/sound';
 import { findVoice, readAloud, stopReading } from '@/lib/speech';
-import { todayStr } from '@/lib/srs';
+import { newPartsPerDay, todayStr } from '@/lib/srs';
 import { detectLanguage, isLongPassage } from '@/lib/text';
+
+/** Parts added each time the student asks to study past today's limit. */
+const EXTRA_BATCH = 3;
 
 export default function Study() {
   const { subject } = useLocalSearchParams<{ subject?: string }>();
@@ -57,16 +62,28 @@ export default function Study() {
   const [studied, setStudied] = useState(0);
   const [stopped, setStopped] = useState(false);
   const seconds = useStudyClock(db);
+  // Batches studied past today's limit, when the student asks for more (each batch is a few parts).
+  const [extra, setExtra] = useState(0);
+  const [moreLeft, setMoreLeft] = useState(false);
 
   useEffect(() => {
     let alive = true;
-    nextNewPages(db, 300, subjectId).then((list) => {
-      if (alive) setQueue(list);
-    });
+    (async () => {
+      const left = Math.max(0, newPartsPerDay(settings.dailyMinutes) - (await studiedTodayCount(db)));
+      const limit = extra > 0 ? EXTRA_BATCH : left;
+      const list = await nextNewPages(db, limit + 1, subjectId);
+      if (!alive) return;
+      setMoreLeft(list.length > limit);
+      setQueue(list.slice(0, limit));
+      setIndex(0);
+      setStudied(0);
+    })();
     return () => {
       alive = false;
     };
-  }, [db, subjectId]);
+    // The limit is read once per session; it must not change under the student mid-way.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [db, subjectId, extra]);
 
   const page = stopped ? undefined : queue?.[index];
 
@@ -81,7 +98,7 @@ export default function Study() {
     }, [db, currentId]),
   );
 
-  const finishPage = async (opts: { notes?: { keywords: string; question: string }; correct?: boolean }) => {
+  const finishPage = useSingleFlight(async (opts: { notes?: { keywords: string; question: string }; correct?: boolean }) => {
     if (!page) return;
     if (opts.notes) await updatePageNotes(db, page.id, opts.notes);
     await markStudied(db, page.id, todayStr());
@@ -91,7 +108,7 @@ export default function Study() {
     if (queue && index + 1 >= queue.length) playSound('complete');
     setIndex((i) => i + 1);
     breaks.check();
-  };
+  });
 
   if (!queue) return <Screen title={s.studySession}>{null}</Screen>;
   if (breaks.onBreak && page) return <BreakScreen onDone={breaks.resume} />;
@@ -113,9 +130,14 @@ export default function Study() {
               <Pill tone="light" icon="star" text={s.xpGained(studied * XP.study)} />
             </GradientCard>
           </Animated.View>
+        ) : moreLeft ? (
+          <Empty icon="leaf-outline" text={s.dailyNewDone(newPartsPerDay(settings.dailyMinutes))} />
         ) : (
           <Empty icon="leaf-outline" text={s.nothingToStudy} />
         )}
+        {!stopped && moreLeft && index >= queue.length ? (
+          <Button variant="secondary" icon="add-circle-outline" title={s.studyMore} onPress={() => setExtra((e) => e + 1)} />
+        ) : null}
         <GoalClock seconds={seconds} goal={settings.dailyMinutes * 60} />
         {stopped && queue.length > index ? (
           <Button variant="secondary" icon="play" title={s.study} onPress={() => setStopped(false)} />

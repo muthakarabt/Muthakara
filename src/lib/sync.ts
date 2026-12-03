@@ -34,6 +34,8 @@ export interface Remote {
   uploadMedia(uid: string, uri: string, kind: string): Promise<string>;
   /** Downloads a stored photo/PDF and returns a uri the app can show. */
   downloadMedia(path: string, kind: string): Promise<string>;
+  /** Removes stored photos/PDFs of deleted pages. */
+  removeMedia(paths: string[]): Promise<void>;
 }
 
 /** Settings that follow the person to every device. Keys, the device id and per-device prompts stay put. */
@@ -96,6 +98,11 @@ export async function migrateSync(db: SyncDb): Promise<void> {
   if (await addColumn(db, 'pages', 'media_path', "TEXT NOT NULL DEFAULT ''")) changed = true;
   // The commentator's explanation under a part of the author's text: read, not memorised or tested.
   await addColumn(db, 'pages', 'explain', "TEXT NOT NULL DEFAULT ''");
+  // A deleted page remembers its stored photo/PDF, so the file can be removed from storage too.
+  // Older installs have a delete trigger without it: replace that trigger once.
+  if (await addColumn(db, 'sync_deleted', 'media_path', "TEXT NOT NULL DEFAULT ''")) {
+    await db.execAsync('DROP TRIGGER IF EXISTS pages_sync_delete');
+  }
   if (changed) {
     for (const table of ['subjects', 'pages', 'xp_log', 'recall_subjects', 'settings', 'study_log']) {
       await db.execAsync(`UPDATE ${table} SET updated_at = ${NOW} WHERE updated_at = 0`);
@@ -115,10 +122,11 @@ export async function migrateSync(db: SyncDb): Promise<void> {
     BEGIN
       UPDATE ${table} SET updated_at = ${NOW} WHERE rowid = NEW.rowid;
     END;`;
-  const tombstone = (table: string, kind: Kind) => `
+  const tombstone = (table: string, kind: Kind, media = false) => `
     CREATE TRIGGER IF NOT EXISTS ${table}_sync_delete AFTER DELETE ON ${table} WHEN OLD.uid IS NOT NULL
     BEGIN
-      INSERT OR REPLACE INTO sync_deleted (kind, uid, deleted_at) VALUES ('${kind}', OLD.uid, ${NOW});
+      INSERT OR REPLACE INTO sync_deleted (kind, uid, deleted_at${media ? ', media_path' : ''})
+        VALUES ('${kind}', OLD.uid, ${NOW}${media ? ', OLD.media_path' : ''});
     END;`;
   await db.execAsync(
     [
@@ -126,7 +134,7 @@ export async function migrateSync(db: SyncDb): Promise<void> {
       tombstone('subjects', 'subject'),
       // Every synced page column; add new ones here too.
       stamp('pages', true, PAGE_COLUMNS),
-      tombstone('pages', 'page'),
+      tombstone('pages', 'page', true),
       stamp('xp_log', true),
       stamp('recall_subjects', false),
       stamp('settings', false),
@@ -247,6 +255,34 @@ async function deletedLocallyAfter(db: SyncDb, kind: Kind, uid: string, time: nu
   return !!row && row.deleted_at >= time;
 }
 
+/** A page's review progress: the part of a page that must never be lost in a sync. */
+export type Progress = {
+  stage: number;
+  due: string | null;
+  studied_on: string | null;
+  last_reviewed: string | null;
+  reviews: number;
+  lapses: number;
+};
+
+/**
+ * Whether `a` holds progress that `b` lacks: reviewed on a later day, or the same day but more
+ * times, or studied when `b` was not. Then `a`'s review dates must win over `b`'s.
+ */
+export function moreProgress(a: Progress, b: Progress): boolean {
+  const ar = a.last_reviewed ?? '';
+  const br = b.last_reviewed ?? '';
+  if (ar !== br) return ar > br;
+  if (a.reviews !== b.reviews) return a.reviews > b.reviews;
+  return !!a.studied_on && !b.studied_on;
+}
+
+/** A change time newer than both sides, so a merged page is sent again and wins on the server. */
+function freshStamp(local: number, remote: number): number {
+  // +1: always after the push that ran just before in the same sync, so the next push sends it.
+  return Math.max(Date.now() + 1, local + 1, remote + 1);
+}
+
 /** Writes pulled records into the local database. Older versions never replace newer local edits. */
 export async function applyRemote(db: SyncDb, records: SyncRecord[], device: string): Promise<ApplyResult> {
   const result: ApplyResult = { removedUris: [], settingsChanged: false };
@@ -296,8 +332,47 @@ export async function applyRemote(db: SyncDb, records: SyncRecord[], device: str
       } else if (r.kind === 'page') {
         const subject = await db.getFirstAsync<{ id: number }>('SELECT id FROM subjects WHERE uid = ?', d.subject_uid);
         if (!subject) continue;
-        const local = await db.getFirstAsync<{ updated_at: number }>('SELECT updated_at FROM pages WHERE uid = ?', r.uid);
-        if (local && local.updated_at >= r.updated_at) continue;
+        const local = await db.getFirstAsync<Progress & { updated_at: number }>(
+          'SELECT stage, due, studied_on, last_reviewed, reviews, lapses, updated_at FROM pages WHERE uid = ?',
+          r.uid,
+        );
+        const remote: Progress = {
+          stage: d.stage ?? 0,
+          due: d.due ?? null,
+          studied_on: d.studied_on ?? null,
+          last_reviewed: d.last_reviewed ?? null,
+          reviews: d.reviews ?? 0,
+          lapses: d.lapses ?? 0,
+        };
+        // The text and notes go by the newer edit, but review progress is never lost to an edit
+        // made on another device: the side that was studied or reviewed further keeps its dates.
+        let progress = remote;
+        let updatedAt = r.updated_at;
+        if (local) {
+          const keepLocal = moreProgress(local, remote);
+          if (local.updated_at >= r.updated_at && !moreProgress(remote, local)) continue;
+          if (local.updated_at >= r.updated_at) {
+            // This device's edit is newer, the other device's progress is further: keep this text, take that progress.
+            await db.runAsync(
+              `UPDATE pages SET stage = ?, due = ?, studied_on = ?, last_reviewed = ?, reviews = ?, lapses = ?, updated_at = ? WHERE uid = ?`,
+              remote.stage,
+              remote.due,
+              remote.studied_on,
+              remote.last_reviewed,
+              remote.reviews,
+              remote.lapses,
+              freshStamp(local.updated_at, r.updated_at),
+              r.uid,
+            );
+            continue;
+          }
+          if (keepLocal) {
+            // The other device's edit is newer, this device's progress is further: take that text, keep this progress,
+            // and stamp the result as a new change so it is sent back and wins on the server.
+            progress = local;
+            updatedAt = freshStamp(local.updated_at, r.updated_at);
+          }
+        }
         const values = [
           subject.id,
           d.kind,
@@ -308,15 +383,15 @@ export async function applyRemote(db: SyncDb, records: SyncRecord[], device: str
           d.question ?? '',
           d.qa ?? 0,
           d.important ?? 0,
-          d.stage ?? 0,
-          d.due ?? null,
-          d.studied_on ?? null,
-          d.last_reviewed ?? null,
-          d.reviews ?? 0,
-          d.lapses ?? 0,
+          progress.stage,
+          progress.due,
+          progress.studied_on,
+          progress.last_reviewed,
+          progress.reviews,
+          progress.lapses,
           d.media_path ?? '',
           d.explain ?? '',
-          r.updated_at,
+          updatedAt,
         ];
         if (local)
           await db.runAsync(
@@ -447,6 +522,24 @@ export async function runSync(db: SyncDb, remote: Remote, user: string, device: 
   await setSyncState(db, 'last_push', String(until));
   report.pushed = changes.length;
 
+  // 2b. Deleted pages: remove their photos/PDFs from storage, unless another page still uses the same file.
+  const gone = await db.getAllAsync<{ uid: string; media_path: string }>(
+    "SELECT uid, media_path FROM sync_deleted WHERE kind = 'page' AND media_path != ''",
+  );
+  if (gone.length) {
+    const paths: string[] = [];
+    for (const g of gone) {
+      const used = await db.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM pages WHERE media_path = ?', g.media_path);
+      if (!used?.n && !paths.includes(g.media_path)) paths.push(g.media_path);
+    }
+    try {
+      if (paths.length) await remote.removeMedia(paths);
+      for (const g of gone) await db.runAsync("UPDATE sync_deleted SET media_path = '' WHERE kind = 'page' AND uid = ?", g.uid);
+    } catch {
+      report.mediaErrors++;
+    }
+  }
+
   // 3. Pull what changed elsewhere.
   const lastPull = await getSyncState(db, 'last_pull');
   const since = lastPull ? new Date(new Date(lastPull).getTime() - PULL_OVERLAP_MS).toISOString() : null;
@@ -459,6 +552,15 @@ export async function runSync(db: SyncDb, remote: Remote, user: string, device: 
     await setSyncState(db, 'last_pull', newest);
   }
   report.pulled = pulled.length;
+
+  // 3b. Pages merged just now (this device's review progress kept next to another device's newer edit)
+  // are new changes: send them at once, so the server, and then the other devices, keep both.
+  const after = Date.now() + 2;
+  const merged = (await collectChanges(db, until, after, device)).filter((r) => r.kind === 'page');
+  if (merged.length) {
+    for (let i = 0; i < merged.length; i += PUSH_BATCH) await remote.push(merged.slice(i, i + PUSH_BATCH));
+    report.pushed += merged.length;
+  }
 
   // 4. Fetch photos for pages that came from another device.
   const toDownload = await db.getAllAsync<{ id: number; media_path: string; kind: string }>(
