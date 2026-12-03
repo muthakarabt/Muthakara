@@ -14,21 +14,13 @@ export type PageKind = 'image' | 'pdf' | 'text' | 'read';
 /** Leaves out the pages kept only to read. */
 const STUDIED = "p.kind <> 'read'";
 
-export type GameType = 'mix' | 'ladder' | 'cloze' | 'type' | 'order';
-
-const GAMES: readonly string[] = ['mix', 'ladder', 'cloze', 'type', 'order'];
-
-/** A stored test style, or "mixed" for one that no longer exists (matching was removed). */
-export function gameOf(value: string | null | undefined): GameType {
-  return GAMES.includes(value ?? '') ? (value as GameType) : 'mix';
-}
-
 export type Profile = 'university' | 'school' | 'self';
 
 export type Subject = {
   id: number;
   title: string;
-  game: GameType;
+  /** Old test-style choice, kept for sync; every subject is now tested with the hint ladder. */
+  game: string;
   /** The exam day (YYYY-MM-DD), or '' when none is set. */
   exam_date: string;
   created_at: string;
@@ -68,7 +60,7 @@ export type Page = {
 
 export type PageWithSubject = Page & {
   subject_title: string;
-  subject_game: GameType;
+  subject_game: string;
   subject_exam?: string;
   /** 'verbatim' subjects (duas, Quran, poetry) are learnt by repetition only: no key words or questions. */
   subject_mode?: RecallMode;
@@ -324,11 +316,11 @@ export async function getSubject(db: SQLiteDatabase, id: number): Promise<Subjec
   return db.getFirstAsync<Subject>('SELECT * FROM subjects WHERE id = ?', id);
 }
 
-export async function createSubject(db: SQLiteDatabase, title: string, game: GameType = 'mix'): Promise<number> {
+export async function createSubject(db: SQLiteDatabase, title: string): Promise<number> {
   const res = await db.runAsync(
     'INSERT INTO subjects (title, game, created_at) VALUES (?, ?, ?)',
     title.trim(),
-    game,
+    'ladder',
     new Date().toISOString(),
   );
   return res.lastInsertRowId;
@@ -336,10 +328,6 @@ export async function createSubject(db: SQLiteDatabase, title: string, game: Gam
 
 export async function renameSubject(db: SQLiteDatabase, id: number, title: string): Promise<void> {
   await db.runAsync('UPDATE subjects SET title = ? WHERE id = ?', title.trim(), id);
-}
-
-export async function setSubjectGame(db: SQLiteDatabase, id: number, game: GameType): Promise<void> {
-  await db.runAsync('UPDATE subjects SET game = ? WHERE id = ?', game, id);
 }
 
 export async function setSubjectExam(db: SQLiteDatabase, id: number, examDate: string): Promise<void> {

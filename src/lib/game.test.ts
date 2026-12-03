@@ -5,12 +5,8 @@ import {
   ACHIEVEMENTS,
   candidateWords,
   levelFor,
-  makeCloze,
-  makeQaRound,
-  makeOrderRound,
   makeRound,
   makeTypeRound,
-  orderScore,
   seeded,
 } from './game.ts';
 
@@ -27,7 +23,6 @@ const card = (id: number, text: string, extra: Partial<{ keywords: string; quest
 
 const P1 = 'الميتوكوندريا مصنع الطاقة في الخلية وتنتج جزيئات الطاقة عبر التنفس الخلوي.';
 const P2 = 'النواة تحتوي المادة الوراثية وتتحكم في نشاط الخلية.';
-const P3 = 'البلاستيدات الخضراء تقوم بالبناء الضوئي في الخلايا النباتية.';
 
 test('levels grow quadratically', () => {
   assert.equal(levelFor(0).level, 1);
@@ -39,23 +34,6 @@ test('levels grow quadratically', () => {
 test('candidate words skip short and stop words, keep Arabic', () => {
   const w = candidateWords('الميتوكوندريا هي مصنع الطاقة في الخلية').map((x) => x.word);
   assert.deepEqual(w, ['الميتوكوندريا', 'مصنع', 'الطاقة', 'الخلية']);
-});
-
-test('cloze hides one key word to type, shows its first letters, and rebuilds the passage', () => {
-  for (let seed = 1; seed < 25; seed++) {
-    const r = makeCloze(card(1, P1), seeded(seed));
-    assert.ok(r);
-    assert.equal(r.before + r.answer + r.after, P1);
-    assert.ok(r.hint.endsWith('…'));
-    assert.ok(r.answer.startsWith(r.hint.slice(0, -1)), `${r.hint} ${r.answer}`);
-    assert.notEqual(r.hint.slice(0, -1), r.answer);
-    assert.equal('options' in r, false);
-  }
-});
-
-test('cloze falls back to notes when a card has no passage', () => {
-  const r = makeCloze(card(1, '', { keywords: 'الطاقة تنتجها الميتوكوندريا' }), seeded(2));
-  assert.ok(r);
 });
 
 test('typed round hides 1–3 words and rebuilds the passage', () => {
@@ -82,23 +60,6 @@ test('type round handles key words wrapped in quotes or brackets', () => {
   }
 });
 
-test('order round is never pre-solved and scores positions', () => {
-  for (let seed = 1; seed < 25; seed++) {
-    const r = makeOrderRound(card(1, P1), seeded(seed));
-    assert.ok(r);
-    assert.ok(r.answer.length >= 3 && r.answer.length <= 9);
-    assert.notDeepEqual(r.shuffled, r.answer.map((_, i) => i));
-  }
-  assert.equal(orderScore(['a', 'b', 'c', 'd'], ['a', 'b', 'd', 'c']), 0.5);
-});
-
-test('makeRound falls back when the chosen game does not fit', () => {
-  const r = makeRound(card(1, 'كلمتان فقط'), 'order', seeded(1));
-  assert.ok(r === null || r.type !== 'order' || r.answer.length >= 3);
-  const mix = makeRound(card(1, P3), 'mix', seeded(5));
-  assert.ok(mix);
-});
-
 test('achievements unlock from stats', () => {
   const stats = { xp: 900, studied: 12, reviews: 3, mastered: 0, games: 1, perfectGames: 0, streak: 3 };
   const unlocked = ACHIEVEMENTS.filter((a) => a.test(stats)).map((a) => a.id);
@@ -108,22 +69,6 @@ test('achievements unlock from stats', () => {
 const qa = (id: number, question: string, answer: string) => ({ ...card(id, answer, { question }), qa: 1 });
 const Q1 = qa(11, 'وش وظيفة الميتوكوندريا؟', 'إنتاج الطاقة');
 const Q3 = qa(13, 'وش يسوي البلاستيد الأخضر؟', 'البناء الضوئي في الخلايا النباتية وتخزين النشا');
-
-test('question cards get varied rounds and always carry the question', () => {
-  const types = new Set<string>();
-  for (let seed = 1; seed < 40; seed++) {
-    const r = makeRound(Q3, 'mix', seeded(seed));
-    assert.ok(r);
-    assert.ok('prompt' in r && r.prompt === 'وش يسوي البلاستيد الأخضر؟');
-    types.add(r.type);
-  }
-  assert.ok(types.size >= 3, [...types].join(','));
-  // Only recall: no choices, no true/false.
-  assert.ok([...types].every((t) => ['cloze', 'type', 'order'].includes(t)), [...types].join(','));
-  // A lone card with a short answer can still be asked.
-  const lone = makeQaRound(Q1, 'mix', seeded(1));
-  assert.ok(lone);
-});
 
 test('finish it: shows the opening words and asks for the rest, less each stage', async () => {
   const { makeFinishRound, finishShare } = await import('./game.ts');
@@ -160,9 +105,13 @@ test('hint ladder: first letter, then first word, then the answer; points drop e
   assert.ok(long && long.ladder && long.prompt === 'وش يسوي البلاستيد الأخضر؟');
 });
 
-test('makeRound with the ladder game builds ladder rounds', () => {
+test('makeRound always builds a hint-ladder round, with the question on question cards', () => {
   for (let seed = 1; seed < 10; seed++) {
-    const r = makeRound(card(1, P2), 'ladder', seeded(seed));
+    const r = makeRound(card(1, P2), seeded(seed));
     assert.ok(r && r.type === 'type' && r.ladder);
+    const q = makeRound(Q3, seeded(seed));
+    assert.ok(q && q.ladder && q.prompt === 'وش يسوي البلاستيد الأخضر؟');
   }
+  // Too short to test: no round, the part is counted as studied.
+  assert.equal(makeRound(card(1, 'قصير'), seeded(1)), null);
 });
