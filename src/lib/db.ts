@@ -158,7 +158,9 @@ export async function migrate(db: SQLiteDatabase): Promise<void> {
       final_percent INTEGER NOT NULL
     );
   `);
-  if (version < SCHEMA_VERSION) await migrateVersions(db, version);
+  // One transaction: if the app closes half way, nothing is applied and the next
+  // launch starts over, instead of failing on a column that was already added.
+  if (version < SCHEMA_VERSION) await db.withTransactionAsync(() => migrateVersions(db, version));
   // Cloud sync columns and triggers; added outside the version ladder like the recall tables.
   await migrateSync(db);
 }
