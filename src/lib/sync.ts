@@ -34,6 +34,8 @@ export interface Remote {
   uploadMedia(uid: string, uri: string, kind: string): Promise<string>;
   /** Downloads a stored photo/PDF and returns a uri the app can show. */
   downloadMedia(path: string, kind: string): Promise<string>;
+  /** Removes stored photos/PDFs of deleted pages. */
+  removeMedia(paths: string[]): Promise<void>;
 }
 
 /** Settings that follow the person to every device. Keys, the device id and per-device prompts stay put. */
@@ -96,6 +98,11 @@ export async function migrateSync(db: SyncDb): Promise<void> {
   if (await addColumn(db, 'pages', 'media_path', "TEXT NOT NULL DEFAULT ''")) changed = true;
   // The commentator's explanation under a part of the author's text: read, not memorised or tested.
   await addColumn(db, 'pages', 'explain', "TEXT NOT NULL DEFAULT ''");
+  // A deleted page remembers its stored photo/PDF, so the file can be removed from storage too.
+  // Older installs have a delete trigger without it: replace that trigger once.
+  if (await addColumn(db, 'sync_deleted', 'media_path', "TEXT NOT NULL DEFAULT ''")) {
+    await db.execAsync('DROP TRIGGER IF EXISTS pages_sync_delete');
+  }
   if (changed) {
     for (const table of ['subjects', 'pages', 'xp_log', 'recall_subjects', 'settings', 'study_log']) {
       await db.execAsync(`UPDATE ${table} SET updated_at = ${NOW} WHERE updated_at = 0`);
@@ -115,10 +122,11 @@ export async function migrateSync(db: SyncDb): Promise<void> {
     BEGIN
       UPDATE ${table} SET updated_at = ${NOW} WHERE rowid = NEW.rowid;
     END;`;
-  const tombstone = (table: string, kind: Kind) => `
+  const tombstone = (table: string, kind: Kind, media = false) => `
     CREATE TRIGGER IF NOT EXISTS ${table}_sync_delete AFTER DELETE ON ${table} WHEN OLD.uid IS NOT NULL
     BEGIN
-      INSERT OR REPLACE INTO sync_deleted (kind, uid, deleted_at) VALUES ('${kind}', OLD.uid, ${NOW});
+      INSERT OR REPLACE INTO sync_deleted (kind, uid, deleted_at${media ? ', media_path' : ''})
+        VALUES ('${kind}', OLD.uid, ${NOW}${media ? ', OLD.media_path' : ''});
     END;`;
   await db.execAsync(
     [
@@ -126,7 +134,7 @@ export async function migrateSync(db: SyncDb): Promise<void> {
       tombstone('subjects', 'subject'),
       // Every synced page column; add new ones here too.
       stamp('pages', true, PAGE_COLUMNS),
-      tombstone('pages', 'page'),
+      tombstone('pages', 'page', true),
       stamp('xp_log', true),
       stamp('recall_subjects', false),
       stamp('settings', false),
@@ -508,6 +516,24 @@ export async function runSync(db: SyncDb, remote: Remote, user: string, device: 
   for (let i = 0; i < changes.length; i += PUSH_BATCH) await remote.push(changes.slice(i, i + PUSH_BATCH));
   await setSyncState(db, 'last_push', String(until));
   report.pushed = changes.length;
+
+  // 2b. Deleted pages: remove their photos/PDFs from storage, unless another page still uses the same file.
+  const gone = await db.getAllAsync<{ uid: string; media_path: string }>(
+    "SELECT uid, media_path FROM sync_deleted WHERE kind = 'page' AND media_path != ''",
+  );
+  if (gone.length) {
+    const paths: string[] = [];
+    for (const g of gone) {
+      const used = await db.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM pages WHERE media_path = ?', g.media_path);
+      if (!used?.n && !paths.includes(g.media_path)) paths.push(g.media_path);
+    }
+    try {
+      if (paths.length) await remote.removeMedia(paths);
+      for (const g of gone) await db.runAsync("UPDATE sync_deleted SET media_path = '' WHERE kind = 'page' AND uid = ?", g.uid);
+    } catch {
+      report.mediaErrors++;
+    }
+  }
 
   // 3. Pull what changed elsewhere.
   const lastPull = await getSyncState(db, 'last_pull');
