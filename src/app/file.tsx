@@ -16,7 +16,7 @@ import { cloudRead } from '@/lib/cloud-ai';
 import { addPages, type NewPage } from '@/lib/db';
 import { applyFix, guessKind, memorizeText, type FoundKind } from '@/lib/found-kind';
 import { takePendingFile } from '@/lib/import-queue';
-import { MATN_PAGES, matnBatches, type AuthorPassage } from '@/lib/matn';
+import { MATN_PAGES, explainOf, matnBatches, matnContext, type AuthorPassage } from '@/lib/matn';
 import { persistFile } from '@/lib/media';
 import { useOcr } from '@/lib/ocr';
 import { organize, type FoundQuestion, type Lesson } from '@/lib/organize';
@@ -442,7 +442,7 @@ export default function FileScreen() {
         title: s.pageN(b.pages[0]),
         text: p.text,
         parts: [p.text],
-        explain: p.sharh,
+        explain: explainOf(p, s.refersLabel),
       })),
     );
     setLessonPicks(lessons.map(() => ({ include: true, important: false })));
@@ -472,7 +472,8 @@ export default function FileScreen() {
           const url = await engine.pageImage(file.uri, n);
           images.push(url.slice(url.indexOf(',') + 1));
         }
-        const passages = await aiAuthorText(images);
+        // The author's text read so far goes along, so "these three" on these pages can be found.
+        const passages = await aiAuthorText(images, matnContext(texts.flatMap((t) => t.passages)));
         if (!alive.current) return;
         texts.push({ pages: batches[b], passages });
         setReadingAuthor({ done: b + 1, of: batches.length });
