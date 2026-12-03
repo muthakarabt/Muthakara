@@ -2,8 +2,9 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 import type { ClaudeModel } from '@/lib/claude';
 import { DEFAULT_PASS, type RecallMode } from '@/lib/recall';
-import { addDays, afterReview, afterStudy, todayStr, type Grade } from '@/lib/srs';
+import { addDays, afterReview, afterStudy, capForExam, todayStr, type Grade } from '@/lib/srs';
 import { migrateSync } from '@/lib/sync';
+import { takeTurns } from '@/lib/turns';
 
 export const DATABASE_NAME = 'muthakara.db';
 
@@ -157,7 +158,9 @@ export async function migrate(db: SQLiteDatabase): Promise<void> {
       final_percent INTEGER NOT NULL
     );
   `);
-  if (version < SCHEMA_VERSION) await migrateVersions(db, version);
+  // One transaction: if the app closes half way, nothing is applied and the next
+  // launch starts over, instead of failing on a column that was already added.
+  if (version < SCHEMA_VERSION) await db.withTransactionAsync(() => migrateVersions(db, version));
   // Cloud sync columns and triggers; added outside the version ladder like the recall tables.
   await migrateSync(db);
 }
@@ -484,21 +487,27 @@ export async function studiedTodayCount(db: SQLiteDatabase, today = todayStr()):
   return row?.n ?? 0;
 }
 
-/** New (never studied) pages in study order, optionally for one subject. */
+/**
+ * New (never studied) pages in study order, optionally for one subject.
+ * Across all subjects they take turns, one part from each in a row, and the subject that starts
+ * changes every day, so no subject waits until another is finished.
+ */
 export async function nextNewPages(
   db: SQLiteDatabase,
   limit: number,
   subjectId?: number,
+  today = todayStr(),
 ): Promise<PageWithSubject[]> {
   if (limit <= 0) return [];
   const where = subjectId ? 'AND p.subject_id = ?' : '';
-  const params: (number | string)[] = subjectId ? [subjectId, limit] : [limit];
-  return db.getAllAsync<PageWithSubject>(
+  const params: (number | string)[] = subjectId ? [subjectId, limit] : [];
+  const rows = await db.getAllAsync<PageWithSubject>(
     `SELECT p.*, s.title AS subject_title, s.game AS subject_game, COALESCE((SELECT r.mode FROM recall_subjects r WHERE r.subject_id = s.id), 'verbatim') AS subject_mode FROM pages p JOIN subjects s ON s.id = p.subject_id
      WHERE p.studied_on IS NULL AND ${STUDIED} ${where}
-     ORDER BY s.created_at, p.important DESC, p.position LIMIT ?`,
+     ORDER BY s.created_at, s.id, p.important DESC, p.position${subjectId ? ' LIMIT ?' : ''}`,
     ...params,
   );
+  return subjectId ? rows : takeTurns(rows, limit, today);
 }
 
 export async function countNewPages(db: SQLiteDatabase): Promise<number> {
@@ -506,16 +515,42 @@ export async function countNewPages(db: SQLiteDatabase): Promise<number> {
   return row?.n ?? 0;
 }
 
+/**
+ * Brings reviews forward for subjects with an exam coming: a review planned after the exam, or
+ * further apart than the exam rhythm allows, moves earlier, as it would at its next review.
+ * Done when the due list is read, so it uses the exam date the student settled on (the date is
+ * changed a day at a time) and never moves a review later.
+ */
+export async function pullForExams(db: SQLiteDatabase, today = todayStr()): Promise<void> {
+  const pages = await db.getAllAsync<{ id: number; due: string; exam_date: string }>(
+    `SELECT p.id, p.due, s.exam_date FROM pages p JOIN subjects s ON s.id = p.subject_id
+     WHERE p.due IS NOT NULL AND p.due > ? AND s.exam_date >= ?`,
+    today,
+    today,
+  );
+  for (const p of pages) {
+    const due = capForExam(p.due, today, p.exam_date);
+    if (due !== p.due) await db.runAsync('UPDATE pages SET due = ? WHERE id = ?', due, p.id);
+  }
+}
+
 export async function duePages(db: SQLiteDatabase, today = todayStr(), subjectId?: number): Promise<PageWithSubject[]> {
+  await pullForExams(db, today);
   const where = subjectId ? 'AND p.subject_id = ?' : '';
   const params: (number | string)[] = subjectId ? [today, subjectId] : [today];
   return db.getAllAsync<PageWithSubject>(
     `SELECT p.*, s.title AS subject_title, s.game AS subject_game, COALESCE((SELECT r.mode FROM recall_subjects r WHERE r.subject_id = s.id), 'verbatim') AS subject_mode, s.exam_date AS subject_exam
      FROM pages p JOIN subjects s ON s.id = p.subject_id
      WHERE p.due IS NOT NULL AND p.due <= ? AND ${STUDIED} ${where}
-     ORDER BY p.due, p.important DESC, s.created_at, p.position`,
+     ORDER BY p.important DESC, p.due, s.created_at, p.position`,
     ...params,
   );
+}
+
+/** Parts reviewed today (each counted once). */
+export async function reviewedTodayCount(db: SQLiteDatabase, today = todayStr()): Promise<number> {
+  const row = await db.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM pages WHERE last_reviewed = ?', today);
+  return row?.n ?? 0;
 }
 
 export async function markStudied(db: SQLiteDatabase, id: number, today = todayStr()): Promise<void> {

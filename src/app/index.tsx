@@ -26,6 +26,8 @@ import { useTheme } from '@/hooks/use-theme';
 import { useApp, useDirection } from '@/lib/app-context';
 import {
   countNewPages,
+  reviewedTodayCount,
+  studiedTodayCount,
   duePages,
   gamePool,
   gameOf,
@@ -41,7 +43,7 @@ import {
 } from '@/lib/db';
 import { ACHIEVEMENTS, levelFor } from '@/lib/game';
 import { formatDate, pickForDay, withName } from '@/lib/i18n';
-import { daysToExam, todayStr } from '@/lib/srs';
+import { daysToExam, newPartsPerDay, reviewsPerDay, todayStr } from '@/lib/srs';
 
 type HomeData = {
   subjects: SubjectSummary[];
@@ -68,10 +70,12 @@ export default function Home() {
       let alive = true;
       (async () => {
         const today = todayStr();
-        const [subjects, due, fresh, pool, seconds, stats, upcoming, exams, week] = await Promise.all([
+        const [subjects, dueAll, freshAll, doneToday, reviewedToday, pool, seconds, stats, upcoming, exams, week] = await Promise.all([
           listSubjects(db, today),
           duePages(db, today),
           countNewPages(db),
+          studiedTodayCount(db, today),
+          reviewedTodayCount(db, today),
           gamePool(db),
           studySecondsToday(db, today),
           getStats(db, today),
@@ -80,6 +84,9 @@ export default function Home() {
           recentStudyDays(db, today, 7),
         ]);
         if (!alive) return;
+        // New parts left for today: the daily limit set by the minutes chosen, not everything unstudied.
+        const due = dueAll.slice(0, Math.max(0, reviewsPerDay(settings.dailyMinutes) - reviewedToday));
+        const fresh = Math.min(freshAll, Math.max(0, newPartsPerDay(settings.dailyMinutes) - doneToday));
         setData({
           subjects,
           due: due.length,
@@ -96,7 +103,7 @@ export default function Home() {
       return () => {
         alive = false;
       };
-    }, [db]),
+    }, [db, settings.dailyMinutes]),
   );
 
   if (!settings.onboarded) return <Redirect href="/welcome" />;
