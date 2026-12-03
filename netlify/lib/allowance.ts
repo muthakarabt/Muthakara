@@ -16,8 +16,9 @@
 import { getStore } from '@netlify/blobs';
 
 import { SUPABASE_KEY, SUPABASE_URL } from '../../src/lib/supabase-config.ts';
-import { signedIn } from './auth.ts';
+import { bearer, signedIn } from './auth.ts';
 import { burst, clientIp } from './rate-limit.ts';
+import { note, seen } from './watch.ts';
 
 const num = (name: string, fallback: number) => Number(process.env[name]) || fallback;
 
@@ -67,24 +68,35 @@ async function take(keys: [string, number][]): Promise<boolean> {
 export async function admit(req: Request, kind: string, spendsFree = true): Promise<Gate> {
   // Supabase checks the sign-in itself; a made-up or expired token goes no further.
   const caller = await signedIn(req);
-  if (!caller) return { ok: false, status: 401, error: 'sign_in' };
+  const ip = clientIp(req);
+  if (!caller) {
+    // No token is just a signed-out visitor; a token Supabase refuses is worth noting.
+    if (bearer(req)) await note('bad_token', ip, kind);
+    return { ok: false, status: 401, error: 'sign_in' };
+  }
   const { userId, email, token } = caller;
+  await seen(ip, userId);
   const left = await rpc('ai_uses_left', token);
   if (left === null) return { ok: false, status: 401, error: 'sign_in' };
   const unlimited = isUnlimited(email);
   if (spendsFree && left <= 0 && !unlimited) return { ok: false, status: 402, error: 'free_used' };
   // Bursts first: a refused burst should not use up the day's allowance.
   const quick = await burst(req, userId, spendsFree ? 'ai' : 'check');
-  if (!quick.ok) return { ok: false, status: 429, error: 'limit' };
+  if (!quick.ok) {
+    await note('rate_limited', quick.scope === 'user' ? userId : ip, `${kind} (${quick.scope})`);
+    return { ok: false, status: 429, error: 'limit' };
+  }
   const day = new Date().toISOString().slice(0, 10);
-  const ip = clientIp(req);
   const allowed = await take([
     [`${day}/total`, num('AI_TOTAL_DAILY', 1000)],
     [`${day}/${kind}`, 0],
     [`${day}/ip/${ip}`, num('AI_IP_DAILY', 300)],
     [`${day}/user/${userId}`, unlimited ? 0 : num('AI_USER_DAILY', 50)],
   ]);
-  if (!allowed) return { ok: false, status: 429, error: 'limit' };
+  if (!allowed) {
+    await note('daily_limit', userId, `${kind} from ${ip}`);
+    return { ok: false, status: 429, error: 'limit' };
+  }
   return { ok: true, userId, email, token, unlimited };
 }
 
