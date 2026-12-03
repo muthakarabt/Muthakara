@@ -421,6 +421,15 @@ function arabic(f: boolean, profile: Profile) {
     memorizeTitle: 'للحفظ: شرح من الكتاب',
     explanationFirst: 'الشرح للحفظ',
     explanationAndQuestions: 'الشرح والأسئلة',
+    authorTextOnly: 'متن المؤلف فقط',
+    authorTextOnlyHint: (n: number) =>
+      `«متن المؤلف فقط»: الذكاء يشوف صور الصفحات ويطلّع كلام صاحب الكتاب بنصه، بدون كلام الشارح وأسئلة الطلاب (${n === 1 ? 'استخدام واحد' : n === 2 ? 'استخدامين' : `${n} استخدامات`}).`,
+    authorTextOnlyDone: g(
+      'هذا كلام صاحب الكتاب فقط، بدون الشارح. راجعه مع الكتاب قبل الحفظ.',
+      'هذا كلام صاحب الكتاب فقط، بدون الشارح. راجعيه مع الكتاب قبل الحفظ.',
+    ),
+    readingAuthorText: (done: number, of: number) => `يقرأ الصفحات ويطلّع متن المؤلف… ${done} من ${of}`,
+    authorTextNone: 'ما لقيت كلام لصاحب الكتاب في هذي الصفحات.',
     explanationFirstHint:
       'الشرح كامل بالترتيب، والأسئلة اللي داخله (مثل أسئلة الطلاب للشيخ) تبقى في مكانها. ما أطلّع أسئلة إلا اللي كتبها المؤلف بـ «س» و«ج».',
     explanationAndQuestionsHint:
@@ -940,6 +949,12 @@ function english(profile: Profile): Dict {
     memorizeTitle: 'To memorise: explanation from the book',
     explanationFirst: 'Explanation to memorise',
     explanationAndQuestions: 'Explanation and questions',
+    authorTextOnly: "Author's text only",
+    authorTextOnlyHint: (n) =>
+      `"Author's text only": the AI looks at the page photos and copies only the book author's own words, without the commentator or students' questions (${n === 1 ? '1 use' : `${n} uses`}).`,
+    authorTextOnlyDone: "This is the author's text only, without the commentator. Check it against the book before memorising.",
+    readingAuthorText: (done, of) => `Reading the pages for the author's text… ${done} of ${of}`,
+    authorTextNone: "I found no text by the book's author on these pages.",
     explanationFirstHint:
       'The whole explanation in order; questions inside it (such as students asking the teacher) stay where they are. Only pairs the author marked "Q" and "A" become questions.',
     explanationAndQuestionsHint:

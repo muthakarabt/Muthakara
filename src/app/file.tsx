@@ -11,11 +11,12 @@ import { useTheme } from '@/hooks/use-theme';
 import { useApp } from '@/lib/app-context';
 import { useAccount } from '@/lib/account';
 import { AiError } from '@/lib/ai';
-import { FIX_QA_PAGES, HelperError, aiAvailable, aiFixQuestions, aiFixReading } from '@/lib/claude-helper';
+import { FIX_QA_PAGES, HelperError, aiAuthorText, aiAvailable, aiFixQuestions, aiFixReading } from '@/lib/claude-helper';
 import { cloudRead } from '@/lib/cloud-ai';
 import { addPages, type NewPage } from '@/lib/db';
 import { applyFix, guessKind, memorizeText, type FoundKind } from '@/lib/found-kind';
 import { takePendingFile } from '@/lib/import-queue';
+import { MATN_PAGES, matnBatches } from '@/lib/matn';
 import { persistFile } from '@/lib/media';
 import { useOcr } from '@/lib/ocr';
 import { organize, type FoundQuestion, type Lesson } from '@/lib/organize';
@@ -24,6 +25,8 @@ import { looksGarbled } from '@/lib/text-quality';
 import { detectLanguage, splitIntoParts } from '@/lib/text';
 
 type Choice = { include: boolean; important: boolean };
+/** How the pages are organised: see the switch on the results. */
+type QuestionMode = 'marked' | 'all' | 'matn';
 /**
  * A pair found in the file and where it goes: a question card, or (the author's explanation,
  * even when phrased as a question) a passage to memorise. `decided`: the student chose it.
@@ -81,7 +84,10 @@ export default function FileScreen() {
    * 'marked' (the default): the explanation comes first and stays whole for memorising, and only
    * pairs the author marked "س" / "ج" become questions. 'all': questions are also taken out of it.
    */
-  const [questionMode, setQuestionMode] = useState<'marked' | 'all'>('marked');
+  const [questionMode, setQuestionMode] = useState<QuestionMode>('marked');
+  /** 'matn': the author's text the AI copied from the page photos, one string per request; kept so switching back costs nothing. */
+  const [authorTexts, setAuthorTexts] = useState<{ pages: number[]; text: string }[] | null>(null);
+  const [readingAuthor, setReadingAuthor] = useState<{ done: number; of: number } | null>(null);
   const [aiReading, setAiReading] = useState<{ done: number; of: number } | null>(null);
   /** The question being fixed by the AI, and each fixed question as it was before, for going back. */
   const [fixingQ, setFixingQ] = useState<number | null>(null);
@@ -100,7 +106,8 @@ export default function FileScreen() {
 
   /** Splits the pages read into lessons and questions; a page that still reads as nonsense is left out. */
   const finish = useCallback(
-    (pages: string[], from: number, total: number, mode: 'marked' | 'all' = questionMode) => {
+    (pages: string[], from: number, total: number, mode: 'marked' | 'all' = questionMode === 'all' ? 'all' : 'marked') => {
+      if (questionMode === 'matn') setQuestionMode(mode);
       const skipped = pages.flatMap((p, i) => (p.trim() && looksGarbled(p) ? [from + i] : []));
       const usable = pages.map((p) => (looksGarbled(p) ? '' : p));
       const found = organize(usable, (n) => s.pageN(n + from - 1), { questions: mode });
@@ -406,11 +413,72 @@ export default function FileScreen() {
   };
 
   /** Organises the same pages again, with or without the questions taken out of the explanation. */
-  const changeQuestionMode = (mode: 'marked' | 'all') => {
-    if (state.step !== 'done' || mode === questionMode || fixingAll || fixingQ !== null) return;
+  const changeQuestionMode = (mode: QuestionMode) => {
+    if (state.step !== 'done' || mode === questionMode || fixingAll || fixingQ !== null || readingAuthor) return;
     haptic();
+    if (mode === 'matn') {
+      readAuthorText();
+      return;
+    }
     setQuestionMode(mode);
     finish(state.pages, state.range.from, state.total, mode);
+  };
+
+  /** Shows the author's text as the lessons to memorise, with no questions. */
+  const showAuthorText = (texts: { pages: number[]; text: string }[]) => {
+    if (state.step !== 'done') return;
+    const found = organize(
+      texts.map((t) => t.text),
+      (n) => s.pageN(texts[n - 1].pages[0]),
+      { questions: 'marked' },
+    );
+    setLessonPicks(found.lessons.map(() => ({ include: true, important: false })));
+    setQuestionPicks([]);
+    setBeforeFixQ({});
+    setQuestionMode('matn');
+    setState({ ...state, lessons: found.lessons, questions: [] });
+  };
+
+  /**
+   * The AI looks at the photos of the pages read, a few per request (one free use each), and copies
+   * only the author's own words, leaving out the commentator. Stops at the first error.
+   */
+  const readAuthorText = async () => {
+    if (!file || state.step !== 'done') return;
+    if (authorTexts) {
+      showAuthorText(authorTexts);
+      return;
+    }
+    const batches = matnBatches(state.range.from, state.range.to, MATN_PAGES);
+    const texts: { pages: number[]; text: string }[] = [];
+    setReadingAuthor({ done: 0, of: batches.length });
+    try {
+      for (let b = 0; b < batches.length; b++) {
+        const images: string[] = [];
+        for (const n of batches[b]) {
+          const url = await engine.pageImage(file.uri, n);
+          images.push(url.slice(url.indexOf(',') + 1));
+        }
+        const text = await aiAuthorText(images);
+        if (!alive.current) return;
+        texts.push({ pages: batches[b], text });
+        setReadingAuthor({ done: b + 1, of: batches.length });
+      }
+    } catch (e) {
+      notify(s.aiErrors[e instanceof HelperError ? e.code : 'failed']);
+    } finally {
+      if (alive.current) setReadingAuthor(null);
+    }
+    if (!alive.current) return;
+    // Only a full read is kept: a partial one would leave pages out without saying so.
+    if (texts.length === batches.length) {
+      if (texts.every((t) => !t.text)) {
+        notify(s.authorTextNone);
+        return;
+      }
+      setAuthorTexts(texts);
+      showAuthorText(texts);
+    }
   };
 
   const toggle = (which: 'lesson' | 'question', i: number, key: keyof Choice) => {
@@ -665,13 +733,32 @@ export default function FileScreen() {
               options={[
                 { value: 'marked' as const, label: s.explanationFirst },
                 { value: 'all' as const, label: s.explanationAndQuestions },
+                ...(aiAvailable() ? [{ value: 'matn' as const, label: s.authorTextOnly }] : []),
               ]}
               value={questionMode}
               onChange={changeQuestionMode}
             />
-            <Txt variant="caption" muted>
-              {questionMode === 'marked' ? s.explanationFirstHint : s.explanationAndQuestionsHint}
-            </Txt>
+            {readingAuthor ? (
+              <Row>
+                <ActivityIndicator color={c.primary} />
+                <Txt variant="caption" style={{ flex: 1 }}>
+                  {s.readingAuthorText(readingAuthor.done, readingAuthor.of)}
+                </Txt>
+              </Row>
+            ) : (
+              <Txt variant="caption" muted>
+                {questionMode === 'matn'
+                  ? s.authorTextOnlyDone
+                  : questionMode === 'marked'
+                    ? s.explanationFirstHint
+                    : s.explanationAndQuestionsHint}
+              </Txt>
+            )}
+            {aiAvailable() && questionMode !== 'matn' && !readingAuthor ? (
+              <Txt variant="caption" muted>
+                {s.authorTextOnlyHint(matnBatches(state.range.from, state.range.to, MATN_PAGES).length)}
+              </Txt>
+            ) : null}
           </Card>
 
           <Card tone="accent">

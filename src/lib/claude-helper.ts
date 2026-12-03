@@ -43,7 +43,7 @@ export function aiAvailable(): boolean {
 }
 
 async function call<T>(
-  mode: 'split' | 'notes' | 'judge' | 'exam' | 'fix' | 'fixqa',
+  mode: 'split' | 'notes' | 'judge' | 'exam' | 'fix' | 'fixqa' | 'matn',
   text: string,
   extra: Record<string, unknown> = {},
 ): Promise<T> {
@@ -137,4 +137,14 @@ export async function aiFixQuestions(
 ): Promise<FixedPair[]> {
   const { items: fixed } = await call<{ items: unknown[] }>('fixqa', '', { items, images });
   return readFixQaReply(items, Array.isArray(fixed) ? fixed : []);
+}
+
+/**
+ * Copies only the original author's text (المتن) from photos of pages of a commentary
+ * (base64 JPEG, up to MATN_PAGES), leaving out the commentator. '' when the pages hold none.
+ * Spends one free use per request.
+ */
+export async function aiAuthorText(images: string[]): Promise<string> {
+  const { text } = await call<{ text?: string }>('matn', '', { images });
+  return typeof text === 'string' ? text.trim() : '';
 }
