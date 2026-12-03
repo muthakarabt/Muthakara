@@ -358,3 +358,28 @@ test('a note edit made after a review on another device keeps the review when it
     assert.deepEqual({ due: p.due, reviews: p.reviews }, { due: '2026-01-05', reviews: 1 });
   }
 });
+
+test('a PDF saved as many pages is uploaded and downloaded once', async () => {
+  const { remote, files } = server();
+  let uploads = 0;
+  let downloads = 0;
+  const counting = {
+    ...remote,
+    uploadMedia: (uid: string, uri: string, kind: string) => (uploads++, remote.uploadMedia(uid, uri, kind)),
+    downloadMedia: (path: string, kind: string) => (downloads++, remote.downloadMedia(path, kind)),
+  };
+  const a = device();
+  const b = device();
+  await migrateSync(a);
+  await migrateSync(b);
+  const sid = await addSubject(a, 'كتاب');
+  for (let i = 0; i < 5; i++) await addPage(a, sid, '', 'file:///book.pdf', 'pdf');
+  await runSync(a, counting, 'u1', 'A');
+  assert.equal(uploads, 1);
+  assert.equal(files.size, 1);
+
+  await runSync(b, counting, 'u1', 'B');
+  assert.equal(downloads, 1);
+  const uris = await b.getAllAsync<any>('SELECT DISTINCT uri FROM pages');
+  assert.deepEqual(uris.map((u: any) => u.uri), ['file:///book.pdf']);
+});
