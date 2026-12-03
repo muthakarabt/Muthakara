@@ -1,12 +1,12 @@
 import { useEffect, useEffectEvent, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, ZoomIn } from 'react-native-reanimated';
 
 import { Button, Card, Icon, Input, ProgressBar, Row, Txt, haptic, type IconName } from '@/components/ui';
 import { Font, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useApp, useDirection } from '@/lib/app-context';
-import { LADDER_STEPS, ladderHint, ladderPoints, orderScore, type SingleRound } from '@/lib/game';
+import { LADDER_STEPS, ladderHint, ladderPoints, type SingleRound } from '@/lib/game';
 import { pickRandom } from '@/lib/i18n';
 import { playSound } from '@/lib/sound';
 import { PASS, scoreRecall } from '@/lib/recall';
@@ -61,9 +61,8 @@ export function Quiz({
 
   // answers
   const [typed, setTyped] = useState('');
-  const [placed, setPlaced] = useState<number[]>([]); // positions in round.shuffled
   const [hints, setHints] = useState(0);
-  const ladder = round.type === 'type' && !!round.ladder;
+  const ladder = !!round.ladder;
   // The ladder first shows the whole text for a short look; the clock starts once it is hidden.
   const [looking, setLooking] = useState(ladder);
 
@@ -120,22 +119,16 @@ export function Quiz({
     return () => clearInterval(id);
   }, [attempt, done, seconds, looking]);
 
-  const lang = detectLanguage(round.type === 'order' ? round.answer.join(' ') : `${round.before} ${round.answer} ${round.after}`);
+  const lang = detectLanguage(`${round.before} ${round.answer} ${round.after}`);
   const dir = lang === 'ar' ? 'rtl' : 'ltr';
-  const question = 'prompt' in round ? round.prompt : undefined;
+  const question = round.prompt;
   const qDir = question && detectLanguage(question) === 'en' ? 'ltr' : 'rtl';
-  const wholeAnswer = round.type === 'type' && !round.before && !round.after;
-  const typed_ = round.type === 'type' || round.type === 'cloze';
-  const finish = round.type === 'type' && !!round.finish;
+  const wholeAnswer = !round.before && !round.after;
+  const finish = !!round.finish;
 
   // ---------- checking ----------
   const checkTyped = () => {
     if (done || !typed.trim()) return;
-    if (round.type === 'cloze') {
-      grade(judge(typed, round.answer));
-      return;
-    }
-    if (round.type !== 'type') return;
     if (round.finish) {
       // Word for word, like the writing practice: the same scoring and the same bar.
       const { percent } = scoreRecall(typed, round.answer, 'verbatim');
@@ -144,23 +137,8 @@ export function Quiz({
     }
     grade(judge(typed, round.answer));
   };
-  const checkOrder = () => {
-    if (done || round.type !== 'order') return;
-    const attemptWords = placed.map((p) => round.answer[round.shuffled[p]]);
-    const score = orderScore(round.answer, attemptWords);
-    grade(score === 1 ? 'correct' : score >= 0.5 ? 'close' : 'wrong');
-  };
 
-  const prompt =
-    round.type === 'cloze'
-      ? s.clozePrompt
-      : round.type === 'type'
-        ? round.finish
-          ? s.finishPrompt
-          : wholeAnswer
-            ? s.answerPrompt
-            : s.typePrompt
-        : s.orderPrompt;
+  const prompt = round.finish ? s.finishPrompt : wholeAnswer ? s.answerPrompt : s.typePrompt;
   const blank = (filled?: string, ok?: boolean) => (
     <Text
       style={{
@@ -168,11 +146,11 @@ export function Quiz({
         fontFamily: Font.bold,
         backgroundColor: ok ? c.primarySoft : c.accentSoft,
       }}>
-      {filled ? ` ${filled} ` : round.type === 'cloze' ? ` ${round.hint}____ ` : ' ________ '}
+      {filled ? ` ${filled} ` : ' ________ '}
     </Text>
   );
 
-  if (looking && round.type === 'type') {
+  if (looking) {
     return (
       <LookFirst
         question={question}
@@ -214,28 +192,24 @@ export function Quiz({
 
       {wholeAnswer ? null : (
         <Card>
-          {round.type === 'order' ? (
-            <OrderBoard round={round} placed={placed} setPlaced={setPlaced} locked={done} dir={dir} />
-          ) : (
-            <Txt variant="reading" dir={dir}>
-              {round.before}
-              {done ? blank(round.answer, feedback?.verdict === 'correct') : blank()}
-              {round.after}
-            </Txt>
-          )}
+          <Txt variant="reading" dir={dir}>
+            {round.before}
+            {done ? blank(round.answer, feedback?.verdict === 'correct') : blank()}
+            {round.after}
+          </Txt>
         </Card>
       )}
 
-      {ladder && round.type === 'type' && !done ? (
+      {ladder && !done ? (
         <HintLadder answer={round.answer} hints={hints} onHint={takeHint} dir={dir} />
       ) : null}
 
-      {typed_ && !done ? (
+      {!done ? (
         <View style={{ gap: Spacing.three }}>
           <Input
             value={typed}
             onChangeText={setTyped}
-            placeholder={finish ? s.finishPlaceholder : round.type === 'cloze' ? s.clozePlaceholder : s.typePlaceholder}
+            placeholder={finish ? s.finishPlaceholder : s.typePlaceholder}
             dir={dir}
             autoFocus
             multiline={finish}
@@ -250,15 +224,6 @@ export function Quiz({
         </View>
       ) : null}
 
-      {round.type === 'order' && !done ? (
-        <Button
-          title={s.check}
-          icon="checkmark"
-          onPress={checkOrder}
-          disabled={placed.length !== round.answer.length}
-        />
-      ) : null}
-
       {feedback ? <FeedbackBanner key={`${attempt}-${feedback.final}`} feedback={feedback} /> : null}
 
       {done && feedback ? (
@@ -269,7 +234,7 @@ export function Quiz({
                 {s.theAnswer}
               </Txt>
               <Txt variant="heading" dir={dir}>
-                {round.type === 'order' ? round.answer.join(' ') : round.answer}
+                {round.answer}
               </Txt>
             </Card>
           ) : null}
@@ -322,77 +287,6 @@ function FeedbackBanner({ feedback }: { feedback: Feedback }) {
         ) : null}
       </View>
     </Animated.View>
-  );
-}
-
-/** Tap words in the bank to build the sentence; tap a placed word to send it back. */
-function OrderBoard({
-  round,
-  placed,
-  setPlaced,
-  locked,
-  dir,
-}: {
-  round: Extract<SingleRound, { type: 'order' }>;
-  placed: number[];
-  setPlaced: (fn: (p: number[]) => number[]) => void;
-  locked: boolean;
-  dir: 'rtl' | 'ltr';
-}) {
-  const c = useTheme();
-  const { s } = useApp();
-  const d = useDirection();
-  // Words flow in the passage's own direction, whatever the app language is.
-  const flow = d.alignFor(dir) === 'right' ? 'row-reverse' : 'row';
-  const chip = (word: string, onPress: () => void, tone: 'placed' | 'bank') => (
-    <Pressable
-      accessibilityRole="button"
-      disabled={locked}
-      onPress={() => {
-        haptic();
-        onPress();
-      }}
-      style={({ pressed }) => ({
-        paddingHorizontal: 14,
-        paddingVertical: 8,
-        borderRadius: 12,
-        backgroundColor: tone === 'placed' ? c.primarySoft : c.cardSolid,
-        borderWidth: 1,
-        borderColor: tone === 'placed' ? c.primary : c.border,
-        opacity: pressed ? 0.7 : 1,
-      })}>
-      <Text style={{ fontFamily: Font.medium, fontSize: 17, color: c.text, writingDirection: dir }}>{word}</Text>
-    </Pressable>
-  );
-  return (
-    <View style={{ gap: Spacing.four }}>
-      <View
-        style={{
-          minHeight: 56,
-          flexDirection: flow,
-          flexWrap: 'wrap',
-          gap: Spacing.two,
-          padding: Spacing.two,
-          borderRadius: Radius.medium,
-          borderWidth: 1.5,
-          borderStyle: 'dashed',
-          borderColor: c.primary,
-        }}>
-        {placed.map((p) => (
-          <View key={`p${p}`}>{chip(round.answer[round.shuffled[p]], () => setPlaced((x) => x.filter((v) => v !== p)), 'placed')}</View>
-        ))}
-      </View>
-      <View style={{ flexDirection: flow, flexWrap: 'wrap', gap: Spacing.two }}>
-        {round.shuffled.map((_, p) =>
-          placed.includes(p) ? null : (
-            <View key={`b${p}`}>{chip(round.answer[round.shuffled[p]], () => setPlaced((x) => [...x, p]), 'bank')}</View>
-          ),
-        )}
-      </View>
-      {placed.length > 0 && !locked ? (
-        <Button small variant="ghost" icon="backspace-outline" title={s.clear} onPress={() => setPlaced(() => [])} />
-      ) : null}
-    </View>
   );
 }
 

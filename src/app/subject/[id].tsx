@@ -7,7 +7,6 @@ import { useCallback, useState } from 'react';
 import { Platform, View } from 'react-native';
 
 import { DatePicker } from '@/components/date-picker';
-import { GAME_ICONS, GamePicker } from '@/components/game-picker';
 import { RecallModePicker } from '@/components/recall-mode-picker';
 import {
   Button,
@@ -37,14 +36,11 @@ import {
   listPages,
   renameSubject,
   setSubjectExam,
-  setSubjectGame,
-  type GameType,
   type Page,
   type Subject,
   getRecallPrefs,
   setRecallPrefs,
   type RecallPrefs,
-  gameOf,
 } from '@/lib/db';
 import { getWriteStrings } from '@/lib/write-strings';
 import { relativeDay } from '@/lib/i18n';
@@ -62,7 +58,6 @@ export default function SubjectScreen() {
   const [subject, setSubject] = useState<Subject | null>(null);
   const [pages, setPages] = useState<Page[]>([]);
   const [renaming, setRenaming] = useState<string | null>(null);
-  const [picking, setPicking] = useState(false);
   const [recall, setRecall] = useState<RecallPrefs | null>(null);
   const w = getWriteStrings(settings.language, settings.gender);
 
@@ -136,17 +131,10 @@ export default function SubjectScreen() {
     await load();
   };
 
-  const chooseGame = async (g: GameType) => {
-    await setSubjectGame(db, subjectId, g);
-    setPicking(false);
-    await load();
-  };
-
   const today = todayStr();
   const fresh = pages.filter((p) => !p.studied_on).length;
   const due = pages.filter((p) => p.due && p.due <= today).length;
   const playable = pages.some((p) => p.text.trim() || p.keywords.trim());
-  const game = gameOf(subject?.game);
 
   const addButtons: { icon: IconName; title: string; onPress: () => void }[] = [
     { icon: 'help-circle-outline', title: s.questionCard, onPress: () => router.push(`/question?subject=${subjectId}`) },
@@ -202,9 +190,9 @@ export default function SubjectScreen() {
         <Button
           variant="light"
           icon="game-controller-outline"
-          title={`${s.play} · ${s.games[game]}`}
+          title={`${s.play} · ${s.gamesTitle}`}
           disabled={!playable}
-          onPress={() => router.push(`/games?subject=${subjectId}&game=${game}`)}
+          onPress={() => router.push(`/games?subject=${subjectId}`)}
         />
       </GradientCard>
 
@@ -242,24 +230,6 @@ export default function SubjectScreen() {
           onPress={() => router.push(`/ai-questions?subject=${subjectId}`)}
         />
       ) : null}
-
-      <Section
-        title={s.testStyle}
-        action={
-          <Button
-            small
-            variant="secondary"
-            icon={picking ? 'close' : GAME_ICONS[game]}
-            title={picking ? s.cancel : s.games[game]}
-            onPress={() => setPicking((p) => !p)}
-          />
-        }>
-        {picking ? <GamePicker value={game} onChange={chooseGame} /> : (
-          <Txt variant="caption" muted>
-            {`${s.gameDescs[game]} · ${s.testStyleHint}`}
-          </Txt>
-        )}
-      </Section>
 
       {recall ? (
         <Section title={w.modeTitle}>
