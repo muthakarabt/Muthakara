@@ -435,7 +435,7 @@ function arabic(f: boolean, profile: Profile) {
     noExplain: 'ما لقيت شرح للشارح على هذا المقطع في الصفحات اللي انقرأت.',
     explainHint: 'تفصيل الشارح لكلام صاحب الكتاب فوق، للفهم.',
     authorTextOnlyHint: (n: number) =>
-      `«المتن والشرح»: لكتب الشروح. الذكاء يشوف صور الصفحات ويطلّع كلام صاحب الكتاب بنصه وتحته شرح الشارح عليه. بعدها تختار: تحفظ المتن والشرح تحته للفهم، أو للفهم فقط (${n === 1 ? 'استخدام واحد' : n === 2 ? 'استخدامين' : `${n} استخدامات`}).`,
+      `«المتن والشرح»: لكتب الشروح. الذكاء يشوف صور الصفحات ويطلّع كلام صاحب الكتاب بنصه وتحته شرح الشارح عليه. تحفظ المتن، والشرح تحته للفهم (${n === 1 ? 'استخدام واحد' : n === 2 ? 'استخدامين' : `${n} استخدامات`}).`,
     authorTextOnlyDone: g(
       'فوق كل مقطع كلام صاحب الكتاب، وتحته شرح الشارح. للفهم فقط: ينحفظ في المادة تقرأه متى ما بغيت، وما يدخل المذاكرة ولا الاختبار.',
       'فوق كل مقطع كلام صاحب الكتاب، وتحته شرح الشارح. للفهم فقط: ينحفظ في المادة تقرئينه متى ما بغيتي، وما يدخل المذاكرة ولا الاختبار.',
@@ -972,7 +972,7 @@ function english(profile: Profile): Dict {
     noExplain: "No commentary on this passage was found on the pages read.",
     explainHint: "The commentator's detail of the author's words above, to understand them.",
     authorTextOnlyHint: (n) =>
-      `"Text and commentary": for books of commentary. The AI looks at the page photos and copies the book author's own words, each with the commentator's explanation under it. Then choose: memorise the text with the commentary under it, or keep it to understand only (${n === 1 ? '1 use' : `${n} uses`}).`,
+      `"Text and commentary": for books of commentary. The AI looks at the page photos and copies the book author's own words, each with the commentator's explanation under it. You memorise the text; the commentary is under it to understand (${n === 1 ? '1 use' : `${n} uses`}).`,
     authorTextOnlyDone: "Each part has the author's words with the commentator's explanation under it. For understanding only: saved in the subject to read any time, never studied or tested.",
     readingAuthorText: (done, of) => `Reading the pages for the author's text… ${done} of ${of}`,
     authorTextNone: "I found no text by the book's author on these pages.",
