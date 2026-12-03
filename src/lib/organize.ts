@@ -10,6 +10,12 @@ export type Lesson = { title: string; text: string; parts: string[] };
 /** `page`: which of the given pages (from 1) the question starts on. */
 export type FoundQuestion = { question: string; answer: string; lesson: string; page: number };
 export type Organized = { lessons: Lesson[]; questions: FoundQuestion[] };
+/**
+ * `questions`: 'all' (default) takes any question line with its answer; 'marked' takes only the
+ * pairs the author marked as questions ("س:" / "ج:", "Q:" / "A:"), and leaves every other
+ * question inside the explanation, in order: for a book of explanation (شرح، متن) to memorise.
+ */
+export type OrganizeOptions = { questions?: 'all' | 'marked' };
 
 const HEADING =
   /^\s*(?:ال)?(?:درس|محاضرة|فصل|وحدة|باب|مبحث|موضوع|lecture|chapter|unit|lesson|section|topic)(?:\s|:|$)/i;
@@ -49,6 +55,10 @@ function normalizeLine(raw: string): string {
     .trim();
 }
 
+/** An unmarked, unnumbered question line: a follow-up, not a new question of a list. */
+const isFollowUp = (line: string) =>
+  !!line && isQuestionLine(line) && !Q_MARK.test(line) && !A_MARK.test(line) && !LIST_NUMBER.test(line) && !isHeading(line);
+
 const strip = (line: string, mark: RegExp) => line.replace(mark, '').trim();
 
 /** A line that starts a question on its own ("ما هو…", "هل…", "What is…"), so nothing before it belongs to it. */
@@ -59,7 +69,8 @@ const SENTENCE_END = /[.!؟?:：»"]\s*$/u;
 /** At most this many earlier lines are pulled into a question that wraps over lines. */
 const MAX_LEAD_LINES = 3;
 
-export function organize(pages: string[], pageLabel: (n: number) => string): Organized {
+export function organize(pages: string[], pageLabel: (n: number) => string, options: OrganizeOptions = {}): Organized {
+  const onlyMarked = options.questions === 'marked';
   const lessons: { title: string; lines: string[] }[] = [];
   const questions: FoundQuestion[] = [];
   let foundHeading = false;
@@ -100,7 +111,7 @@ export function organize(pages: string[], pageLabel: (n: number) => string): Org
     }
     current ??= startLesson(pageLabel(page));
 
-    if (isQuestionLine(text) && !A_MARK.test(text)) {
+    if (isQuestionLine(text) && !A_MARK.test(text) && (!onlyMarked || Q_MARK.test(text))) {
       // Collect the rest of the question (when marked "س:" it may run over lines), then its answer.
       let question = strip(strip(text, Q_MARK), LIST_NUMBER);
       // A question that wraps over lines in the book ends in "؟" only on its last line: take the
@@ -125,6 +136,12 @@ export function organize(pages: string[], pageLabel: (n: number) => string): Org
           question += ' ' + lines[j].text;
           j++;
         }
+      }
+      // A follow-up asked straight after ("ألا يخرج من الملة يا شيخ؟") belongs to the same question
+      // and shares its answer: it is not the answer itself, and not a second card with the same answer.
+      while (j < lines.length && isFollowUp(lines[j].text)) {
+        question += ' ' + lines[j].text;
+        j++;
       }
       while (j < lines.length && !lines[j].text) j++;
       const answer: string[] = [];

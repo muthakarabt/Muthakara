@@ -105,3 +105,34 @@ test('a bullet before "سؤال:" still marks a question', () => {
   assert.equal(r.questions[0].question, 'هل الذبح عبادة؟');
   assert.equal(r.questions[0].answer, 'نعم.');
 });
+
+// A sheikh's explanation (شرح) with a student's question and a follow-up, from the book.
+const sharh = `الدرس الثالث: نواقض الإسلام
+والذين يقولون إن الكفر هو التكذيب فقط قولهم باطل عند أهل السنة.
+ما حكم من يقول إنما الكفر التكذيب؟
+ألا يخرج من الملة يا شيخ؟
+بلى يصير كافرا، فالذين يرون أن الكفر هو التكذيب معناه أن الذي يصلي لغير الله أو يسجد لغير الله ولا يكذّب لا يصير كافرا حتى يكذّب، نسأل الله العافية.`;
+
+test('explanation first: questions inside the explanation stay in it, in order', () => {
+  const r = organize([sharh], label, { questions: 'marked' });
+  assert.equal(r.questions.length, 0);
+  assert.equal(r.lessons.length, 1);
+  const text = r.lessons[0].text;
+  assert.ok(text.includes('ما حكم من يقول إنما الكفر التكذيب؟'));
+  assert.ok(text.indexOf('ألا يخرج من الملة يا شيخ؟') < text.indexOf('بلى يصير كافرا'));
+});
+
+test('explanation first: pairs the author marked "س" and "ج" are still questions', () => {
+  const r = organize(['المحاضرة الأولى: الطلب\nنص الشرح هنا طويل بما يكفي ليكون درساً كاملاً للمذاكرة.\nس1: ما هو قانون الطلب؟\nج: علاقة عكسية بين السعر والكمية.'], label, {
+    questions: 'marked',
+  });
+  assert.equal(r.questions.length, 1);
+  assert.equal(r.questions[0].answer, 'علاقة عكسية بين السعر والكمية.');
+});
+
+test('a question followed straight by another is one question with one answer, not two', () => {
+  const r = organize([sharh], label);
+  assert.equal(r.questions.length, 1);
+  assert.equal(r.questions[0].question, 'ما حكم من يقول إنما الكفر التكذيب؟ ألا يخرج من الملة يا شيخ؟');
+  assert.ok(r.questions[0].answer.startsWith('بلى يصير كافرا'));
+});
