@@ -1,10 +1,12 @@
 /**
  * The natural cloud voice (netlify/functions/tts.mts) for the web app. Each passage is
- * fetched once and kept for the session; playback goes through one shared <audio>
+ * fetched in pieces and kept on the device; playback goes through one shared <audio>
  * element that is unlocked on the first tap, because iPhones only let a page play
  * sound it started from a tap.
  */
 import { Platform } from 'react-native';
+
+import { textKey, voiceChunks } from '@/lib/voice-chunks';
 
 const ENDPOINT = '/.netlify/functions/tts';
 /** A valid, very short silent WAV, played once on the first tap to unlock audio on iPhones. */
@@ -55,11 +57,50 @@ export function cloudVoiceAvailable(): boolean {
   return !off;
 }
 
-/** An object URL for the passage's audio, or null when the cloud voice can't read it now. */
-async function clip(text: string, lang: 'ar' | 'en'): Promise<string | null> {
+/** Audio heard once is kept on the device, so the next time it plays at once and costs nothing. */
+const STORE = 'muthakara-voice-v1';
+const storeKey = (lang: string, text: string) => `${location.origin}/__voice/${lang}/${textKey(text)}`;
+
+async function fromDevice(key: string): Promise<Blob | null> {
+  try {
+    if (typeof caches === 'undefined') return null;
+    const hit = await (await caches.open(STORE)).match(key);
+    return hit ? await hit.blob() : null;
+  } catch {
+    return null;
+  }
+}
+
+function keepOnDevice(key: string, blob: Blob): void {
+  if (typeof caches === 'undefined') return;
+  caches
+    .open(STORE)
+    .then((c) => c.put(key, new Response(blob, { headers: { 'content-type': blob.type || 'audio/mpeg' } })))
+    .catch(() => {});
+}
+
+const pending = new Map<string, Promise<string | null>>();
+
+/** An object URL for a piece's audio, or null when the cloud voice can't read it now. */
+function clip(text: string, lang: 'ar' | 'en'): Promise<string | null> {
   const key = `${lang}|${text}`;
   const known = clips.get(key);
-  if (known) return known;
+  if (known) return Promise.resolve(known);
+  const asked = pending.get(key);
+  if (asked) return asked;
+  const p = fetchClip(text, lang).then((url) => {
+    pending.delete(key);
+    if (url) clips.set(key, url);
+    return url;
+  });
+  pending.set(key, p);
+  return p;
+}
+
+async function fetchClip(text: string, lang: 'ar' | 'en'): Promise<string | null> {
+  const stored = storeKey(lang, text);
+  const kept = await fromDevice(stored);
+  if (kept) return URL.createObjectURL(kept);
   let res: Response;
   try {
     res = await fetch(ENDPOINT, {
@@ -75,15 +116,16 @@ async function clip(text: string, lang: 'ar' | 'en'): Promise<string | null> {
     if (res.status === 503 || res.status === 404 || res.ok) off = true;
     return null;
   }
-  const url = URL.createObjectURL(await res.blob());
-  clips.set(key, url);
-  return url;
+  const blob = await res.blob();
+  keepOnDevice(stored, blob);
+  return URL.createObjectURL(blob);
 }
 
 /**
- * Plays the passage `repeats` times with a pause between readings. Resolves false when the
- * cloud voice could not start (the caller then uses the device voice). The returned
- * `stop` ends playback at any point.
+ * Plays the passage `repeats` times with a pause between readings. The passage goes in pieces:
+ * the short first one starts playing as soon as it arrives while the rest are fetched behind it.
+ * `started` resolves false when the cloud voice could not start (the caller then uses the device
+ * voice). The returned `stop` ends playback at any point.
  */
 export function playCloud(
   text: string,
@@ -99,26 +141,41 @@ export function playCloud(
     audio.onended = null;
     audio.pause();
   };
-  const started = clip(text, lang).then(async (url) => {
-    if (stopped || !url) return !!url;
-    const play = async (round: number): Promise<boolean> => {
-      if (stopped) return true;
-      opts.onRepeat?.(round);
-      audio.onended = () => {
-        if (stopped) return;
-        if (round < opts.repeats) pause = setTimeout(() => void play(round + 1), 1200);
-        else opts.onDone?.();
-      };
-      audio.src = url;
-      try {
-        await audio.play();
-        return true;
-      } catch {
-        return false;
-      }
-    };
-    return play(1);
+  const pieces = voiceChunks(text);
+  const first = clip(pieces[0] ?? '', lang);
+  // Fetch the rest one after another behind the first, so they are ready in time.
+  void first.then(async (ok) => {
+    for (const piece of pieces.slice(1)) {
+      if (!ok || stopped) return;
+      ok = await clip(piece, lang);
+    }
   });
+
+  const playPiece = async (round: number, index: number): Promise<boolean> => {
+    if (stopped) return true;
+    const url = await clip(pieces[index], lang);
+    if (stopped) return true;
+    if (!url) {
+      opts.onDone?.();
+      return false;
+    }
+    if (index === 0) opts.onRepeat?.(round);
+    audio.onended = () => {
+      if (stopped) return;
+      if (index + 1 < pieces.length) void playPiece(round, index + 1);
+      else if (round < opts.repeats) pause = setTimeout(() => void playPiece(round + 1, 0), 1200);
+      else opts.onDone?.();
+    };
+    audio.src = url;
+    try {
+      await audio.play();
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  const started = first.then((url) => (stopped || !url ? !!url : playPiece(1, 0)));
   return { started, stop };
 }
 

@@ -9,7 +9,8 @@
  * resource simply stops at its limit instead of charging). On top of that:
  * - every passage is synthesised once and kept, so playing it again costs nothing;
  * - TTS_MONTHLY_CHARS (default 450,000) stops new audio before the free allowance runs out;
- * - TTS_IP_DAILY (default 200) new passages per internet address per day.
+ * - TTS_IP_DAILY (default 1500) new pieces per internet address per day (the app sends a
+ *   passage in pieces, a short one first so reading starts at once).
  *
  * Settings (Netlify environment variables):
  *   AZURE_SPEECH_KEY     key 1 of the Speech resource in the Azure portal
@@ -80,7 +81,7 @@ export default async (req: Request): Promise<Response> => {
     usage.get(`${month}/chars`).then((v) => Number(v) || 0),
     usage.get(`${day}/ip/${ip}`).then((v) => Number(v) || 0),
   ]);
-  if (used + text.length > num('TTS_MONTHLY_CHARS', 450_000) || byIp >= num('TTS_IP_DAILY', 200)) return fail(429, 'limit');
+  if (used + text.length > num('TTS_MONTHLY_CHARS', 450_000) || byIp >= num('TTS_IP_DAILY', 1500)) return fail(429, 'limit');
 
   const ssml =
     `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${voice.lang}">` +

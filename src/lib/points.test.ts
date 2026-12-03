@@ -21,3 +21,10 @@ test('a single number or ordinal is not a list, and words never change', () => {
   const t = 'يشير إلى: 1- أ\n2- ب\n3- ج';
   assert.equal(splitPoints(t).replace(/\s+/g, ' '), t.replace(/\s+/g, ' '));
 });
+
+test('any number of points splits, not only a few', () => {
+  const many = Array.from({ length: 120 }, (_, i) => `${i + 1}- نقطة`).join(' ');
+  const out = splitPoints(`النقاط: ${many}`).split('\n\n');
+  assert.equal(out.length, 121);
+  assert.equal(out[120], '120- نقطة');
+});

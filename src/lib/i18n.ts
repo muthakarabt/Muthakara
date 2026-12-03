@@ -187,8 +187,10 @@ function arabic(f: boolean, profile: Profile) {
         : n === 2
           ? `صفحتين ما قدرت أقرأهم صح، فتركتهم. ${g('صوّرهم', 'صوّريهم')} إذا ${g('تحتاجهم', 'تحتاجينهم')}.`
           : `${n} صفحات ما قدرت أقرأها صح، فتركتها. ${g('صوّرها', 'صوّريها')} إذا ${g('تحتاجها', 'تحتاجينها')}.`,
-    aiReadHardPages: (n: number) =>
-      n === 1 ? 'اقرأها بالذكاء الاصطناعي (استخدام واحد)' : `اقرأها بالذكاء الاصطناعي (${n} استخدامات، وحدة لكل صفحة)`,
+    aiReadHardPages: (n: number, of: number) =>
+      n === 1
+        ? `اقرأ ${of === 1 ? 'الصفحة' : 'أول صفحة'} بالذكاء الاصطناعي (استخدام واحد)`
+        : `اقرأ ${n === of ? '' : 'أول '}${n === 2 ? 'صفحتين' : `${n} صفحات`} بالذكاء الاصطناعي (${n === 2 ? 'استخدامين' : `${n} استخدامات`}، وحدة لكل صفحة)`,
     aiReadingPages: (done: number, of: number) => `الذكاء الاصطناعي يقرأ الصفحات الصعبة… ${done} من ${of}`,
     pdfPagesTotal: (n: number) => `الملف فيه ${n} صفحة`,
     pdfChooseHint: (max: number) =>
@@ -414,7 +416,7 @@ function arabic(f: boolean, profile: Profile) {
     aiFixQuestion: 'عدّل بالذكاء (استخدام واحد)',
     aiFixedQuestion: g('عدّلته بالذكاء. راجعه قبل الحفظ.', 'عدّلته بالذكاء. راجعيه قبل الحفظ.'),
     aiFixUndoShort: 'ارجع للأصل',
-    aiFixAll: (n: number) => `عدّل الكل بالذكاء (${n === 1 ? 'استخدام واحد' : n === 2 ? 'استخدامين' : `${n} استخدامات`})`,
+    aiFixAll: (n: number): string => (n === 1 ? 'عدّل الكل بالذكاء (استخدام واحد)' : 'عدّل أسئلة الصفحات التالية بالذكاء (استخدام واحد)'),
     aiFixingAll: (done: number, of: number) => `يقرأ الصفحات ويعدّل الأسئلة… ${done} من ${of}`,
     aiFixedAll: g('عدّلتها من صفحات الكتاب بنفس كلامه. راجعها قبل الحفظ.', 'عدّلتها من صفحات الكتاب بنفس كلامه. راجعيها قبل الحفظ.'),
     aiFixUndoAll: 'ارجع للأصل',
@@ -438,7 +440,10 @@ function arabic(f: boolean, profile: Profile) {
     noExplain: 'ما لقيت شرح للشارح على هذا المقطع في الصفحات اللي انقرأت.',
     explainHint: 'تفصيل الشارح لكلام صاحب الكتاب فوق، للفهم.',
     authorTextOnlyHint: (n: number) =>
-      `«متن مع شرح»: لكتب الشروح. الذكاء يشوف صور الصفحات ويطلّع كلام صاحب الكتاب بنصه وتحته شرح الشارح عليه. تحفظ المتن، والشرح تحته للفهم (${n === 1 ? 'استخدام واحد' : n === 2 ? 'استخدامين' : `${n} استخدامات`}).`,
+      `«متن مع شرح»: لكتب الشروح. الذكاء يشوف صور الصفحات ويطلّع كلام صاحب الكتاب بنصه وتحته شرح الشارح عليه. تحفظ المتن، والشرح تحته للفهم. كل ضغطة تقرأ ${n} صفحات بس (استخدام واحد)، والباقي متى ما بغيت.`,
+    authorReadSoFar: (done: number, of: number) => `انقرأ ${done} من ${of} صفحة.`,
+    authorReadNext: (from: number, to: number) =>
+      from === to ? `اقرأ صفحة ${from} (استخدام واحد)` : `اقرأ الصفحات ${from}–${to} (استخدام واحد)`,
     authorTextOnlyDone: g(
       'فوق كل مقطع كلام صاحب الكتاب، وتحته شرح الشارح. للفهم فقط: ينحفظ في المادة تقرأه متى ما بغيت، وما يدخل المذاكرة ولا الاختبار.',
       'فوق كل مقطع كلام صاحب الكتاب، وتحته شرح الشارح. للفهم فقط: ينحفظ في المادة تقرئينه متى ما بغيتي، وما يدخل المذاكرة ولا الاختبار.',
@@ -765,7 +770,10 @@ function english(profile: Profile): Dict {
     countingPages: 'Counting the pages…',
     pagesSkippedGarbled: (n) =>
       n === 1 ? "1 page couldn't be read properly, so I left it out. Snap it if you need it." : `${n} pages couldn't be read properly, so I left them out. Snap them if you need them.`,
-    aiReadHardPages: (n) => (n === 1 ? 'Read it with the AI (1 use)' : `Read them with the AI (${n} uses, one per page)`),
+    aiReadHardPages: (n, of) =>
+      n === 1
+        ? `Read ${of === 1 ? 'it' : 'the first page'} with the AI (1 use)`
+        : `Read ${n === of ? 'them' : `the first ${n} pages`} with the AI (${n} uses, one per page)`,
     aiReadingPages: (done, of) => `The AI is reading the hard pages… ${done} of ${of}`,
     pdfPagesTotal: (n) => `The file has ${n} pages`,
     pdfChooseHint: (max) => `I read up to ${max} pages at a time. Pick which pages, and upload the file again for the rest.`,
@@ -957,7 +965,7 @@ function english(profile: Profile): Dict {
     aiFixQuestion: 'Fix with AI (1 use)',
     aiFixedQuestion: 'Fixed with AI. Check it before saving.',
     aiFixUndoShort: 'Undo',
-    aiFixAll: (n) => `Fix all with AI (${n === 1 ? '1 use' : `${n} uses`})`,
+    aiFixAll: (n) => (n === 1 ? 'Fix all with AI (1 use)' : "Fix the next pages' questions with AI (1 use)"),
     aiFixingAll: (done, of) => `Reading the pages and fixing the questions… ${done} of ${of}`,
     aiFixedAll: "Fixed from the book's pages in its own words. Check them before saving.",
     aiFixUndoAll: 'Undo all',
@@ -978,7 +986,9 @@ function english(profile: Profile): Dict {
     noExplain: "No commentary on this passage was found on the pages read.",
     explainHint: "The commentator's detail of the author's words above, to understand them.",
     authorTextOnlyHint: (n) =>
-      `"Text with commentary": for books of commentary. The AI looks at the page photos and copies the book author's own words, each with the commentator's explanation under it. You memorise the text; the commentary is under it to understand (${n === 1 ? '1 use' : `${n} uses`}).`,
+      `"Text with commentary": for books of commentary. The AI looks at the page photos and copies the book author's own words, each with the commentator's explanation under it. You memorise the text; the commentary is under it to understand. Each tap reads only ${n} pages (1 use); the rest whenever you like.`,
+    authorReadSoFar: (done, of) => `${done} of ${of} pages read.`,
+    authorReadNext: (from, to) => (from === to ? `Read page ${from} (1 use)` : `Read pages ${from}–${to} (1 use)`),
     authorTextOnlyDone: "Each part has the author's words with the commentator's explanation under it. For understanding only: saved in the subject to read any time, never studied or tested.",
     readingAuthorText: (done, of) => `Reading the pages for the author's text… ${done} of ${of}`,
     authorTextNone: "I found no text by the book's author on these pages.",

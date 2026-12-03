@@ -146,7 +146,9 @@ export default function FileScreen() {
   /** Reads the pages left out with the built-in AI (one free use each), until done or the uses run out. */
   const readHardPages = async () => {
     if (!file || progress.step !== 'done' || progress.skipped.length === 0) return;
-    const { pages, range, total, skipped } = progress;
+    const { pages, range, total } = progress;
+    // A few pages per tap (one use each), never the whole book at once.
+    const skipped = progress.skipped.slice(0, MATN_PAGES);
     const next = [...pages];
     setAiReading({ done: 0, of: skipped.length });
     let stop: string | null = null;
@@ -351,7 +353,7 @@ export default function FileScreen() {
     if (state.step !== 'done') return [];
     const byPage = new Map<number, number[]>();
     state.questions.forEach((q, i) => {
-      if (!questionPicks[i]?.include) return;
+      if (!questionPicks[i]?.include || beforeFixQ[i]) return;
       const pdfPage = state.range.from + q.page - 1;
       byPage.set(pdfPage, [...(byPage.get(pdfPage) ?? []), i]);
     });
@@ -366,7 +368,8 @@ export default function FileScreen() {
 
   const fixAllQuestions = async () => {
     if (!file || state.step !== 'done' || fixingAll || fixingQ !== null) return;
-    const batches = fixAllBatches();
+    // The next few pages only, one use per tap: never the whole book at once.
+    const batches = fixAllBatches().slice(0, 1);
     if (batches.length === 0) return;
     const original = state.questions;
     setFixingAll({ done: 0, of: batches.length });
@@ -464,46 +467,48 @@ export default function FileScreen() {
   };
 
   /**
-   * The AI looks at the photos of the pages read, a few per request (one free use each), and copies
-   * only the author's own words, leaving out the commentator. Stops at the first error.
+   * The AI looks at the photos of the next few pages (one free use) and copies the author's own
+   * words with the commentary under them. One request per tap, never the whole book at once, so
+   * the allowance isn't spent on pages the student may not need: the next pages wait for the next tap.
    */
   const readAuthorText = async () => {
-    if (!file || state.step !== 'done') return;
-    if (authorTexts) {
-      showAuthorText(authorTexts);
+    if (!file || state.step !== 'done' || readingAuthor) return;
+    const batches = matnBatches(state.range.from, state.range.to, MATN_PAGES);
+    const done = authorTexts ?? [];
+    const pages = batches[done.length];
+    if (!pages) {
+      showAuthorText(done);
       return;
     }
-    const batches = matnBatches(state.range.from, state.range.to, MATN_PAGES);
-    const texts: AuthorBatch[] = [];
-    setReadingAuthor({ done: 0, of: batches.length });
+    setReadingAuthor({ done: 0, of: 1 });
+    let passages: AuthorPassage[] | null = null;
     try {
-      for (let b = 0; b < batches.length; b++) {
-        const images: string[] = [];
-        for (const n of batches[b]) {
-          const url = await engine.pageImage(file.uri, n);
-          images.push(url.slice(url.indexOf(',') + 1));
-        }
-        // The author's text read so far goes along, so "these three" on these pages can be found.
-        const passages = await aiAuthorText(images, matnContext(texts.flatMap((t) => t.passages)));
-        if (!alive.current) return;
-        texts.push({ pages: batches[b], passages });
-        setReadingAuthor({ done: b + 1, of: batches.length });
+      const images: string[] = [];
+      for (const n of pages) {
+        const url = await engine.pageImage(file.uri, n);
+        images.push(url.slice(url.indexOf(',') + 1));
       }
+      // The author's text read so far goes along, so "these three" on these pages can be found.
+      passages = await aiAuthorText(images, matnContext(done.flatMap((t) => t.passages)));
     } catch (e) {
       notify(s.aiErrors[e instanceof HelperError ? e.code : 'failed']);
     } finally {
       if (alive.current) setReadingAuthor(null);
     }
-    if (!alive.current) return;
-    // Only a full read is kept: a partial one would leave pages out without saying so.
-    if (texts.length === batches.length) {
-      if (texts.every((t) => t.passages.length === 0)) {
-        notify(s.authorTextNone);
-        return;
-      }
-      setAuthorTexts(texts);
-      showAuthorText(texts);
+    if (!alive.current || !passages) return;
+    const texts = [...done, { pages, passages }];
+    setAuthorTexts(texts);
+    if (texts.every((t) => t.passages.length === 0) && texts.length === batches.length) {
+      notify(s.authorTextNone);
+      return;
     }
+    showAuthorText(texts);
+  };
+
+  /** The pages "متن مع شرح" has not read yet: the next tap reads the first few of them. */
+  const authorNext = (): number[] | null => {
+    if (state.step !== 'done') return null;
+    return matnBatches(state.range.from, state.range.to, MATN_PAGES)[authorTexts?.length ?? 0] ?? null;
   };
 
   const toggle = (which: 'lesson' | 'question', i: number, key: keyof Choice) => {
@@ -746,7 +751,7 @@ export default function FileScreen() {
                   small
                   variant="secondary"
                   icon="sparkles-outline"
-                  title={s.aiReadHardPages(state.skipped.length)}
+                  title={s.aiReadHardPages(Math.min(state.skipped.length, MATN_PAGES), state.skipped.length)}
                   onPress={readHardPages}
                 />
               )
@@ -788,9 +793,23 @@ export default function FileScreen() {
                     : s.explanationAndQuestionsHint}
               </Txt>
             )}
+            {questionMode === 'matn' && !readingAuthor && authorNext() ? (
+              <>
+                <Txt variant="caption" muted>
+                  {s.authorReadSoFar((authorTexts ?? []).flatMap((t) => t.pages).length, state.range.to - state.range.from + 1)}
+                </Txt>
+                <Button
+                  small
+                  variant="secondary"
+                  icon="sparkles-outline"
+                  title={s.authorReadNext(authorNext()![0], authorNext()!.at(-1)!)}
+                  onPress={readAuthorText}
+                />
+              </>
+            ) : null}
             {aiAvailable() && questionMode !== 'matn' && !readingAuthor ? (
               <Txt variant="caption" muted>
-                {s.authorTextOnlyHint(matnBatches(state.range.from, state.range.to, MATN_PAGES).length)}
+                {s.authorTextOnlyHint(MATN_PAGES)}
               </Txt>
             ) : null}
           </Card>
@@ -811,19 +830,22 @@ export default function FileScreen() {
             <Section
               title={s.questionsTitle}
               action={
-                Object.keys(beforeFixQ).length > 0 && !fixingAll ? (
-                  <Button small variant="ghost" icon="arrow-undo-outline" title={s.aiFixUndoAll} onPress={undoAllFixes} />
-                ) : file && aiAvailable() && fixAllBatches().length > 0 ? (
-                  <Button
-                    small
-                    variant="secondary"
-                    icon="sparkles-outline"
-                    title={s.aiFixAll(fixAllBatches().length)}
-                    onPress={fixAllQuestions}
-                    loading={!!fixingAll}
-                    disabled={fixingQ !== null}
-                  />
-                ) : null
+                <Row>
+                  {Object.keys(beforeFixQ).length > 0 && !fixingAll ? (
+                    <Button small variant="ghost" icon="arrow-undo-outline" title={s.aiFixUndoAll} onPress={undoAllFixes} />
+                  ) : null}
+                  {file && aiAvailable() && fixAllBatches().length > 0 ? (
+                    <Button
+                      small
+                      variant="secondary"
+                      icon="sparkles-outline"
+                      title={s.aiFixAll(fixAllBatches().length)}
+                      onPress={fixAllQuestions}
+                      loading={!!fixingAll}
+                      disabled={fixingQ !== null}
+                    />
+                  ) : null}
+                </Row>
               }>
               {fixingAll ? (
                 <Txt variant="caption" muted>

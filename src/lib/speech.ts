@@ -61,6 +61,27 @@ async function deviceVoice(lang: 'ar' | 'en'): Promise<Voice | null> {
   return [...voices].sort((a, b) => score(b) - score(a))[0];
 }
 
+const webSpeech = () =>
+  Platform.OS === 'web' && typeof window !== 'undefined' && 'speechSynthesis' in window ? window.speechSynthesis : null;
+
+// Browsers load their voice list in the background: ask now, so it is ready by the first tap.
+webSpeech()?.getVoices();
+
+/**
+ * On the web, a natural voice the browser already has for the language (Edge's "Online (Natural)"
+ * voices, Safari's premium ones): it starts at once and costs nothing, so it goes before the cloud
+ * voice. The plain robotic voices don't count.
+ */
+function naturalWebVoice(lang: 'ar' | 'en'): Voice | null {
+  const all = webSpeech()?.getVoices() ?? [];
+  const natural = all.filter(
+    (v) => v.lang.toLowerCase().replace('_', '-').startsWith(lang) && /natural|neural|premium|enhanced/i.test(v.name),
+  );
+  if (!natural.length) return null;
+  const best = [...natural].sort((a, b) => Number(/sa/i.test(b.lang)) - Number(/sa/i.test(a.lang)))[0];
+  return { identifier: best.voiceURI, name: best.name, language: best.lang, quality: Speech.VoiceQuality.Enhanced };
+}
+
 /** Splits a passage into sentences: short utterances sound more natural and avoid browser cut-offs. */
 function sentences(text: string): string[] {
   return text
@@ -79,6 +100,8 @@ export function readAloud(
   opts: { repeats: number; voice?: Voice | null; onRepeat?: (i: number) => void; onDone?: () => void },
 ): () => void {
   const lang = detectLanguage(text);
+  const natural = naturalWebVoice(lang);
+  if (natural) return deviceReadAloud(text, lang, { ...opts, voice: natural });
   if (cloudVoiceAvailable() && text.trim()) {
     // The natural voice first; the device voice only if it can't play.
     let stopDevice = () => {};
