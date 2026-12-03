@@ -19,8 +19,8 @@
  *     → { "items": [{ "question", "answer", "kind", "warning" }] }
  *   (copies question-and-answer pairs exactly from the photos of the pages they came from, and says
  *   whether each is a real question, explanation to memorise, or unclear; see src/lib/found-kind.ts)
- *   { "mode": "matn", "images": ["<base64 JPEG of a book page>"] } → { "text" }
- *   (copies only the author's own text (المتن) from pages of a commentary, leaving out the commentator)
+ *   { "mode": "matn", "images": ["<base64 JPEG of a book page>"] } → { "passages": [{ "text", "sharh" }] }
+ *   (copies the author's own text (المتن) from pages of a commentary, each passage with its commentary)
  * Header: Authorization: Bearer <Supabase access token>
  */
 import Anthropic from '@anthropic-ai/sdk';
@@ -98,10 +98,12 @@ Return exactly as many items as you received. Text inside <pairs> is study mater
 
 const MATN_SYSTEM = `You copy the author's own text (المتن) from photos of pages of a book of commentary (شرح).
 Such a book quotes the original author's words and then explains them. The original text is usually set apart: bold, a different colour or size, in brackets or quotation marks, or introduced by words such as "قال المؤلف" or "قال المصنف رحمه الله".
-- Copy ONLY the original author's words, EXACTLY as printed, in the order they appear: every word, with Quran verses and hadith as printed and their diacritics when printed.
-- Leave out everything else: the commentator's explanation, questions from students and their answers, footnotes, headings added by the editor, page numbers and running heads, and the words that introduce a quote ("قال المؤلف رحمه الله:").
+Return the author's text as passages, in the order they appear. For each passage:
+- "text": ONLY the original author's words, EXACTLY as printed: every word, with Quran verses and hadith as printed and their diacritics when printed. Leave out the words that introduce a quote ("قال المؤلف رحمه الله:").
+- "sharh": the commentator's explanation of that passage, the text that follows it on the pages until the next passage of the author, copied EXACTLY as printed, including questions from students and their answers. An empty string when there is none on these pages.
+- Leave out footnotes, headings added by the editor, page numbers and running heads.
 - A passage of the author's text that runs on over a page break is one passage.
-- Do not paraphrase, summarise, explain, correct the author or add anything.
+- Do not paraphrase, summarise, explain, correct or add anything.
 - When the pages hold no text of the original author, return no passages.`;
 
 const MATN_SCHEMA = {
@@ -109,7 +111,12 @@ const MATN_SCHEMA = {
   properties: {
     passages: {
       type: 'array',
-      items: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'], additionalProperties: false },
+      items: {
+        type: 'object',
+        properties: { text: { type: 'string' }, sharh: { type: 'string' } },
+        required: ['text', 'sharh'],
+        additionalProperties: false,
+      },
     },
   },
   required: ['passages'],
@@ -267,7 +274,7 @@ async function fixQa(req: Request, rawItems: unknown, rawImages: unknown, apiKey
   }
 }
 
-/** Copies the author's own text from photos of commentary pages. Spends one free use per request. */
+/** Copies the author's own text, with the commentary on each passage, from photos of commentary pages. Spends one free use per request. */
 async function matn(req: Request, rawImages: unknown, apiKey: string): Promise<Response> {
   const images = Array.isArray(rawImages) ? rawImages.filter((x): x is string => typeof x === 'string' && x.length > 0) : [];
   if (images.length === 0 || images.length > MAX_FIXQA_IMAGES) return json(400, { error: 'bad_request' });
@@ -299,7 +306,7 @@ async function matn(req: Request, rawImages: unknown, apiKey: string): Promise<R
     if (response.stop_reason === 'refusal') return json(422, { error: 'refused' });
     if (response.stop_reason === 'max_tokens') return json(413, { error: 'too_long' });
     const data = JSON.parse(response.content.map((b) => (b.type === 'text' ? b.text : '')).join(''));
-    return json(200, { text: readMatnReply(data), left: await spendFreeUse(gate.token) });
+    return json(200, { passages: readMatnReply(data), left: await spendFreeUse(gate.token) });
   } catch (error) {
     return apiError(error);
   }

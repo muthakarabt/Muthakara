@@ -8,6 +8,7 @@ import { BreakScreen, useBreaks } from '@/components/break-time';
 import { GoalClock, useStudyClock } from '@/components/goal-clock';
 import { PageView } from '@/components/page-view';
 import { Quiz, type QuizOutcome } from '@/components/quiz';
+import { ExplainCard } from '@/components/explain-card';
 import { RepeatSteps } from '@/components/repeat-steps';
 import { useRewards } from '@/components/rewards';
 import {
@@ -279,6 +280,7 @@ function TextCard({
               {answer}
             </Txt>
           </Card>
+          {phase === 'look' && page.explain ? <ExplainCard text={page.explain} /> : null}
           {phase === 'look' && isLongPassage(answer) ? <RepeatSteps /> : null}
           {noVoice ? (
             <Card tone="warning">

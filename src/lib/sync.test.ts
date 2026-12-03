@@ -255,3 +255,18 @@ test('signing out clears the device, and a new account starts from scratch', asy
   await runSync(a, other.remote, 'u2', 'A');
   assert.equal(other.rows.size, 0);
 });
+
+test("the commentator's explanation under a part of the author's text syncs with it", async () => {
+  const { remote } = server();
+  const a = device();
+  const b = device();
+  await migrateSync(a);
+  await migrateSync(b);
+  const sid = await addSubject(a, 'كشف الشبهات');
+  const pid = await addPage(a, sid, 'وأطعت الله ونحرت له، هل هذا عبادة؟');
+  await a.runAsync('UPDATE pages SET explain = ? WHERE id = ?', 'يعني أن الذبح عبادة لا تصرف إلا لله.', pid);
+  await runSync(a, remote, 'u1', 'A');
+  await runSync(b, remote, 'u1', 'B');
+  const page = await b.getFirstAsync<any>('SELECT text, explain FROM pages');
+  assert.equal(page.explain, 'يعني أن الذبح عبادة لا تصرف إلا لله.');
+});

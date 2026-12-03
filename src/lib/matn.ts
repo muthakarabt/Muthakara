@@ -1,7 +1,7 @@
 /**
- * "The author's text only" for a book of commentary (شرح على متن): the AI looks at photos of
- * the pages and copies only the author's own words (المتن), leaving out the commentator's
- * explanation, the students' questions, footnotes and page furniture.
+ * "The author's text" for a book of commentary (شرح على متن): the AI looks at photos of the
+ * pages and copies the author's own words (المتن) to memorise, each passage with the
+ * commentator's explanation of it (الشرح) to read for understanding under it.
  *
  * Shared by the app and the Claude function (netlify/functions/claude.mts): no imports.
  */
@@ -18,12 +18,13 @@ export function matnBatches(from: number, to: number, size = MATN_PAGES): number
   return out;
 }
 
-/** The author's passages from the reply, in order, as paragraphs; '' when there are none. */
-export function readMatnReply(data: unknown): string {
+/** A passage of the author's text and the commentator's explanation of it ('' when none). */
+export type AuthorPassage = { text: string; sharh: string };
+
+/** The author's passages from the reply, in order, each with its commentary; [] when there are none. */
+export function readMatnReply(data: unknown): AuthorPassage[] {
   const passages = (data as { passages?: unknown } | null)?.passages;
-  if (!Array.isArray(passages)) return '';
-  return passages
-    .map((p) => (typeof p?.text === 'string' ? p.text.trim() : ''))
-    .filter(Boolean)
-    .join('\n\n');
+  if (!Array.isArray(passages)) return [];
+  const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+  return passages.map((p) => ({ text: str(p?.text), sharh: str(p?.sharh) })).filter((p) => p.text);
 }
