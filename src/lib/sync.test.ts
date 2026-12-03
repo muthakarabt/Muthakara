@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 
+import { resolveMedia } from './media-store.ts';
 import { migrateSync, runSync, wipeLocalData, type PulledRecord, type Remote, type SyncDb, type SyncRecord } from './sync.ts';
 
 /** The app's tables as they are before sync existed (db.ts, schema version 4). */
@@ -238,7 +239,10 @@ test('photos are uploaded once and downloaded on the other device', async () => 
   await runSync(a, remote, 'u1', 'A');
   assert.equal(files.size, 1);
   await runSync(b, remote, 'u1', 'B');
-  assert.equal((await b.getFirstAsync<any>('SELECT uri FROM pages')).uri, 'data:image/jpeg;base64,AAAA');
+  // On the web the photo is kept once, out of the page row, and the page refers to it.
+  const kept = (await b.getFirstAsync<any>('SELECT uri FROM pages')).uri;
+  assert.ok(kept.startsWith('mediadb:'));
+  assert.equal(await resolveMedia(b, kept), 'data:image/jpeg;base64,AAAA');
   // Saving the downloaded photo is not a new edit, so nothing goes back up.
   const second = await runSync(b, remote, 'u1', 'B');
   assert.equal(second.pushed, 0);
