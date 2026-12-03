@@ -46,7 +46,8 @@ export default function Review() {
   const c = useTheme();
   const seconds = useStudyClock(db);
 
-  const [queue, setQueue] = useState<PageWithSubject[] | null>(null);
+  // `retry`: a part forgotten earlier in this session, shown once more for practice only.
+  const [queue, setQueue] = useState<(PageWithSubject & { retry?: boolean })[] | null>(null);
   const [index, setIndex] = useState(0);
   const [tally, setTally] = useState({ good: 0, hard: 0, again: 0 });
   const [combo, setCombo] = useState(0);
@@ -72,12 +73,14 @@ export default function Review() {
 
   const grade = async (g: Grade) => {
     if (!page) return;
-    await recordReview(db, page, g, today);
+    // A forgotten part already waits for tomorrow. Getting it right a minute later is practice:
+    // it must not push it days ahead or count as another review.
+    if (!page.retry) await recordReview(db, page, g, today);
     setTally((t) => ({ ...t, [g]: t[g] + 1 }));
     if (g === 'again') {
       setCombo(0);
       // Forgotten parts come back once more at the end of this session.
-      setQueue((q) => (q ? [...q, { ...page, stage: 0 }] : q));
+      setQueue((q) => (q ? [...q, { ...page, stage: 0, retry: true }] : q));
     } else {
       const next = g === 'good' ? combo + 1 : 0;
       setCombo(next);
