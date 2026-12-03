@@ -2,7 +2,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 import type { ClaudeModel } from '@/lib/claude';
 import { DEFAULT_PASS, type RecallMode } from '@/lib/recall';
-import { addDays, afterReview, afterStudy, todayStr, type Grade } from '@/lib/srs';
+import { addDays, afterReview, afterStudy, capForExam, todayStr, type Grade } from '@/lib/srs';
 import { migrateSync } from '@/lib/sync';
 
 export const DATABASE_NAME = 'muthakara.db';
@@ -506,7 +506,27 @@ export async function countNewPages(db: SQLiteDatabase): Promise<number> {
   return row?.n ?? 0;
 }
 
+/**
+ * Brings reviews forward for subjects with an exam coming: a review planned after the exam, or
+ * further apart than the exam rhythm allows, moves earlier, as it would at its next review.
+ * Done when the due list is read, so it uses the exam date the student settled on (the date is
+ * changed a day at a time) and never moves a review later.
+ */
+export async function pullForExams(db: SQLiteDatabase, today = todayStr()): Promise<void> {
+  const pages = await db.getAllAsync<{ id: number; due: string; exam_date: string }>(
+    `SELECT p.id, p.due, s.exam_date FROM pages p JOIN subjects s ON s.id = p.subject_id
+     WHERE p.due IS NOT NULL AND p.due > ? AND s.exam_date >= ?`,
+    today,
+    today,
+  );
+  for (const p of pages) {
+    const due = capForExam(p.due, today, p.exam_date);
+    if (due !== p.due) await db.runAsync('UPDATE pages SET due = ? WHERE id = ?', due, p.id);
+  }
+}
+
 export async function duePages(db: SQLiteDatabase, today = todayStr(), subjectId?: number): Promise<PageWithSubject[]> {
+  await pullForExams(db, today);
   const where = subjectId ? 'AND p.subject_id = ?' : '';
   const params: (number | string)[] = subjectId ? [today, subjectId] : [today];
   return db.getAllAsync<PageWithSubject>(
