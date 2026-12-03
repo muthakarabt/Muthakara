@@ -518,6 +518,23 @@ export async function duePages(db: SQLiteDatabase, today = todayStr(), subjectId
   );
 }
 
+/** What the reminders need to know: the earliest due date, new parts waiting, and whether today is done. */
+export async function reminderState(
+  db: SQLiteDatabase,
+  today = todayStr(),
+): Promise<{ firstDue: string | null; hasNew: boolean; todayOpen: boolean }> {
+  const row = await db.getFirstAsync<{ first: string | null; fresh: number; studied: number }>(
+    `SELECT MIN(CASE WHEN due IS NOT NULL AND studied_on IS NOT NULL THEN due END) AS first,
+       SUM(CASE WHEN studied_on IS NULL THEN 1 ELSE 0 END) AS fresh,
+       SUM(CASE WHEN studied_on = ? THEN 1 ELSE 0 END) AS studied
+     FROM pages WHERE kind <> 'read'`,
+    today,
+  );
+  const firstDue = row?.first ?? null;
+  const hasNew = (row?.fresh ?? 0) > 0;
+  return { firstDue, hasNew, todayOpen: (firstDue !== null && firstDue <= today) || (hasNew && !(row?.studied ?? 0)) };
+}
+
 export async function markStudied(db: SQLiteDatabase, id: number, today = todayStr()): Promise<void> {
   const sub = await db.getFirstAsync<{ exam_date: string }>(
     'SELECT s.exam_date FROM pages p JOIN subjects s ON s.id = p.subject_id WHERE p.id = ?',
