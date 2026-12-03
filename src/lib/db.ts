@@ -4,6 +4,7 @@ import type { ClaudeModel } from '@/lib/claude';
 import { DEFAULT_PASS, type RecallMode } from '@/lib/recall';
 import { addDays, afterReview, afterStudy, todayStr, type Grade } from '@/lib/srs';
 import { migrateSync } from '@/lib/sync';
+import { takeTurns } from '@/lib/turns';
 
 export const DATABASE_NAME = 'muthakara.db';
 
@@ -484,21 +485,27 @@ export async function studiedTodayCount(db: SQLiteDatabase, today = todayStr()):
   return row?.n ?? 0;
 }
 
-/** New (never studied) pages in study order, optionally for one subject. */
+/**
+ * New (never studied) pages in study order, optionally for one subject.
+ * Across all subjects they take turns, one part from each in a row, and the subject that starts
+ * changes every day, so no subject waits until another is finished.
+ */
 export async function nextNewPages(
   db: SQLiteDatabase,
   limit: number,
   subjectId?: number,
+  today = todayStr(),
 ): Promise<PageWithSubject[]> {
   if (limit <= 0) return [];
   const where = subjectId ? 'AND p.subject_id = ?' : '';
-  const params: (number | string)[] = subjectId ? [subjectId, limit] : [limit];
-  return db.getAllAsync<PageWithSubject>(
+  const params: (number | string)[] = subjectId ? [subjectId, limit] : [];
+  const rows = await db.getAllAsync<PageWithSubject>(
     `SELECT p.*, s.title AS subject_title, s.game AS subject_game, COALESCE((SELECT r.mode FROM recall_subjects r WHERE r.subject_id = s.id), 'verbatim') AS subject_mode FROM pages p JOIN subjects s ON s.id = p.subject_id
      WHERE p.studied_on IS NULL AND ${STUDIED} ${where}
-     ORDER BY s.created_at, p.important DESC, p.position LIMIT ?`,
+     ORDER BY s.created_at, s.id, p.important DESC, p.position${subjectId ? ' LIMIT ?' : ''}`,
     ...params,
   );
+  return subjectId ? rows : takeTurns(rows, limit, today);
 }
 
 export async function countNewPages(db: SQLiteDatabase): Promise<number> {
