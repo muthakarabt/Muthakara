@@ -38,6 +38,7 @@ import {
 } from '@/lib/db';
 import { XP, makeRound, type SingleRound } from '@/lib/game';
 import { pickForDay, withName } from '@/lib/i18n';
+import { splitPoints } from '@/lib/points';
 import { playSound } from '@/lib/sound';
 import { findVoice, readAloud, stopReading } from '@/lib/speech';
 import { todayStr } from '@/lib/srs';
@@ -277,7 +278,7 @@ function TextCard({
               </Row>
             ) : null}
             <Txt variant="reading" dir={dir}>
-              {answer}
+              {splitPoints(answer)}
             </Txt>
           </Card>
           {phase === 'look' && page.explain ? <ExplainCard text={page.explain} /> : null}
