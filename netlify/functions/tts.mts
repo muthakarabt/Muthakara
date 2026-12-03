@@ -9,6 +9,8 @@
  * resource simply stops at its limit instead of charging). On top of that:
  * - every passage is synthesised once and kept, so playing it again costs nothing;
  * - TTS_MONTHLY_CHARS (default 450,000) stops new audio before the free allowance runs out;
+ * - only signed-in accounts can use it, so the allowance can't be used up from outside the app;
+ * - TTS_USER_DAILY (default 200) new passages per account per day;
  * - TTS_IP_DAILY (default 200) new passages per internet address per day.
  *
  * Settings (Netlify environment variables):
@@ -16,6 +18,8 @@
  *   AZURE_SPEECH_REGION  its region, e.g. uaenorth or westeurope
  */
 import { getStore } from '@netlify/blobs';
+
+import { signedIn } from '../lib/allowance.ts';
 
 const MAX_CHARS = 1500;
 const VOICES = {
@@ -53,6 +57,8 @@ export default async (req: Request): Promise<Response> => {
   const key = process.env.AZURE_SPEECH_KEY;
   const region = process.env.AZURE_SPEECH_REGION;
   if (!key || !region) return fail(503, 'off');
+  const userId = await signedIn(req);
+  if (!userId) return fail(401, 'sign_in');
 
   let body: { text?: unknown; lang?: unknown };
   try {
@@ -76,11 +82,17 @@ export default async (req: Request): Promise<Response> => {
   const month = new Date().toISOString().slice(0, 7);
   const day = new Date().toISOString().slice(0, 10);
   const ip = (req.headers.get('x-nf-client-connection-ip') ?? 'unknown').replace(/[^\w.:-]/g, '');
-  const [used, byIp] = await Promise.all([
+  const [used, byIp, byUser] = await Promise.all([
     usage.get(`${month}/chars`).then((v) => Number(v) || 0),
     usage.get(`${day}/ip/${ip}`).then((v) => Number(v) || 0),
+    usage.get(`${day}/user/${userId}`).then((v) => Number(v) || 0),
   ]);
-  if (used + text.length > num('TTS_MONTHLY_CHARS', 450_000) || byIp >= num('TTS_IP_DAILY', 200)) return fail(429, 'limit');
+  if (
+    used + text.length > num('TTS_MONTHLY_CHARS', 450_000) ||
+    byIp >= num('TTS_IP_DAILY', 200) ||
+    byUser >= num('TTS_USER_DAILY', 200)
+  )
+    return fail(429, 'limit');
 
   const ssml =
     `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${voice.lang}">` +
@@ -110,6 +122,7 @@ export default async (req: Request): Promise<Response> => {
     clips.set(id, clip),
     usage.set(`${month}/chars`, String(used + text.length)),
     usage.set(`${day}/ip/${ip}`, String(byIp + 1)),
+    usage.set(`${day}/user/${userId}`, String(byUser + 1)),
   ]);
   return audio(clip);
 };
