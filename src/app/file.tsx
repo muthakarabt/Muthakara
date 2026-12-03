@@ -16,6 +16,7 @@ import { cloudRead } from '@/lib/cloud-ai';
 import { addPages, type NewPage } from '@/lib/db';
 import { applyFix, guessKind, memorizeText, type FoundKind } from '@/lib/found-kind';
 import { takePendingFile } from '@/lib/import-queue';
+import { suggestBookKind, type BookKind } from '@/lib/book-kind';
 import { MATN_PAGES, explainOf, matnBatches, matnContext, type AuthorPassage } from '@/lib/matn';
 import { persistFile } from '@/lib/media';
 import { useOcr } from '@/lib/ocr';
@@ -91,6 +92,8 @@ export default function FileScreen() {
    * pairs the author marked "س" / "ج" become questions. 'all': questions are also taken out of it.
    */
   const [questionMode, setQuestionMode] = useState<QuestionMode>('marked');
+  /** The kind of book the text looks like, suggested once after reading; the student can change it. */
+  const [suggested, setSuggested] = useState<BookKind | null>(null);
   /** 'matn': the author's text the AI copied from the page photos, one string per request; kept so switching back costs nothing. */
   const [authorTexts, setAuthorTexts] = useState<AuthorBatch[] | null>(null);
   const [readingAuthor, setReadingAuthor] = useState<{ done: number; of: number } | null>(null);
@@ -112,8 +115,15 @@ export default function FileScreen() {
 
   /** Splits the pages read into lessons and questions; a page that still reads as nonsense is left out. */
   const finish = useCallback(
-    (pages: string[], from: number, total: number, mode: 'marked' | 'all' = questionMode === 'all' ? 'all' : 'marked') => {
-      if (questionMode === 'matn') setQuestionMode(mode);
+    (pages: string[], from: number, total: number, chosen?: 'marked' | 'all') => {
+      // The first time, the kind of book suggests how to organise it; after that the student's choice.
+      let mode: 'marked' | 'all' = chosen ?? (questionMode === 'all' ? 'all' : 'marked');
+      if (!chosen && suggested === null) {
+        const kind = suggestBookKind(pages);
+        setSuggested(kind);
+        if (kind === 'all') mode = 'all';
+      }
+      if (mode !== questionMode) setQuestionMode(mode);
       const skipped = pages.flatMap((p, i) => (p.trim() && looksGarbled(p) ? [from + i] : []));
       const usable = pages.map((p) => (looksGarbled(p) ? '' : p));
       const found = organize(usable, (n) => s.pageN(n + from - 1), { questions: mode });
@@ -130,7 +140,7 @@ export default function FileScreen() {
       setBeforeFixQ({});
       setState({ step: 'done', lessons, questions, range: { from, to: from + pages.length - 1 }, total, pages, skipped });
     },
-    [s, questionMode],
+    [s, questionMode, suggested],
   );
 
   /** Reads the pages left out with the built-in AI (one free use each), until done or the uses run out. */
@@ -744,6 +754,15 @@ export default function FileScreen() {
           </Card>
 
           <Card>
+            <Txt bold>{s.bookKindTitle}</Txt>
+            {suggested ? (
+              <Txt variant="caption" style={{ color: c.primary }}>
+                {s.bookKindSuggested(suggested === 'matn' ? s.authorTextOnly : suggested === 'all' ? s.explanationAndQuestions : s.explanationFirst)}
+              </Txt>
+            ) : null}
+            {suggested === 'matn' && questionMode !== 'matn' && aiAvailable() && !readingAuthor ? (
+              <Button small icon="sparkles-outline" title={s.useAuthorText} onPress={() => changeQuestionMode('matn')} />
+            ) : null}
             <Segmented
               options={[
                 { value: 'marked' as const, label: s.explanationFirst },
