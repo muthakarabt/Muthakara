@@ -25,11 +25,12 @@ import { looksGarbled } from '@/lib/text-quality';
 import { detectLanguage, splitIntoParts } from '@/lib/text';
 
 type Choice = { include: boolean; important: boolean };
-/** A lesson; for the author's text, `explain` is the commentator's explanation shown under each part. */
+/**
+ * A lesson. For the author's text, `explain` is the commentator's explanation of it: the two are
+ * saved together as one page to read and understand ('read'), never studied or tested.
+ */
 type ShownLesson = Lesson & { explain?: string };
 type AuthorBatch = { pages: number[]; passages: AuthorPassage[] };
-/** A passage of the author's text stays whole as one part, unless it is very long. */
-const AUTHOR_PART_WORDS = 250;
 /** How the pages are organised: see the switch on the results. */
 type QuestionMode = 'marked' | 'all' | 'matn';
 /**
@@ -257,6 +258,10 @@ export default function FileScreen() {
       state.lessons.forEach((l, i) => {
         const pick = lessonPicks[i];
         if (!pick?.include) return;
+        if (l.explain !== undefined) {
+          pages.push({ kind: 'read', uri: '', label: s.readLabel(l.title), text: l.text, explain: l.explain, important: pick.important });
+          return;
+        }
         l.parts.forEach((part, j) => {
           pages.push({
             kind: 'text',
@@ -264,7 +269,6 @@ export default function FileScreen() {
             label: s.partOf(l.title, j + 1, l.parts.length),
             text: part,
             important: pick.important,
-            explain: l.explain,
           });
         });
       });
@@ -437,7 +441,7 @@ export default function FileScreen() {
       b.passages.map((p) => ({
         title: s.pageN(b.pages[0]),
         text: p.text,
-        parts: splitIntoParts(p.text, AUTHOR_PART_WORDS),
+        parts: [p.text],
         explain: p.sharh,
       })),
     );

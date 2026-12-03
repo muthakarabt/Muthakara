@@ -7,7 +7,10 @@ import { migrateSync } from '@/lib/sync';
 
 export const DATABASE_NAME = 'muthakara.db';
 
-export type PageKind = 'image' | 'pdf' | 'text';
+/** 'read': the author's text with its commentary, kept to read and understand: never studied, reviewed or tested. */
+export type PageKind = 'image' | 'pdf' | 'text' | 'read';
+/** Leaves out the pages kept only to read. */
+const STUDIED = "p.kind <> 'read'";
 
 export type GameType = 'mix' | 'ladder' | 'cloze' | 'type' | 'order';
 
@@ -50,7 +53,7 @@ export type Page = {
   qa: number;
   /** 1 = the teacher stressed this part: studied first and reviewed more often. */
   important: number;
-  /** The commentator's explanation of this part of the author's text: shown to read, never tested. */
+  /** The commentator's explanation of the author's text on a 'read' page. */
   explain: string;
   stage: number;
   due: string | null;
@@ -353,7 +356,7 @@ export async function examPages(db: SQLiteDatabase, subjectId: number): Promise<
   return db.getAllAsync<PageWithSubject>(
     `SELECT p.*, s.title AS subject_title, s.game AS subject_game, COALESCE((SELECT r.mode FROM recall_subjects r WHERE r.subject_id = s.id), 'verbatim') AS subject_mode, s.exam_date AS subject_exam
      FROM pages p JOIN subjects s ON s.id = p.subject_id
-     WHERE p.subject_id = ?
+     WHERE p.subject_id = ? AND ${STUDIED}
      ORDER BY p.important DESC, (p.studied_on IS NULL), p.lapses DESC, p.stage, p.position`,
     subjectId,
   );
@@ -492,14 +495,14 @@ export async function nextNewPages(
   const params: (number | string)[] = subjectId ? [subjectId, limit] : [limit];
   return db.getAllAsync<PageWithSubject>(
     `SELECT p.*, s.title AS subject_title, s.game AS subject_game, COALESCE((SELECT r.mode FROM recall_subjects r WHERE r.subject_id = s.id), 'verbatim') AS subject_mode FROM pages p JOIN subjects s ON s.id = p.subject_id
-     WHERE p.studied_on IS NULL ${where}
+     WHERE p.studied_on IS NULL AND ${STUDIED} ${where}
      ORDER BY s.created_at, p.important DESC, p.position LIMIT ?`,
     ...params,
   );
 }
 
 export async function countNewPages(db: SQLiteDatabase): Promise<number> {
-  const row = await db.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM pages WHERE studied_on IS NULL');
+  const row = await db.getFirstAsync<{ n: number }>("SELECT COUNT(*) AS n FROM pages WHERE studied_on IS NULL AND kind <> 'read'");
   return row?.n ?? 0;
 }
 
@@ -509,7 +512,7 @@ export async function duePages(db: SQLiteDatabase, today = todayStr(), subjectId
   return db.getAllAsync<PageWithSubject>(
     `SELECT p.*, s.title AS subject_title, s.game AS subject_game, COALESCE((SELECT r.mode FROM recall_subjects r WHERE r.subject_id = s.id), 'verbatim') AS subject_mode, s.exam_date AS subject_exam
      FROM pages p JOIN subjects s ON s.id = p.subject_id
-     WHERE p.due IS NOT NULL AND p.due <= ? ${where}
+     WHERE p.due IS NOT NULL AND p.due <= ? AND ${STUDIED} ${where}
      ORDER BY p.due, p.important DESC, s.created_at, p.position`,
     ...params,
   );
@@ -660,7 +663,7 @@ export async function gamePool(db: SQLiteDatabase, subjectId?: number): Promise<
   const params: number[] = subjectId ? [subjectId] : [];
   return db.getAllAsync<PageWithSubject>(
     `SELECT p.*, s.title AS subject_title, s.game AS subject_game, COALESCE((SELECT r.mode FROM recall_subjects r WHERE r.subject_id = s.id), 'verbatim') AS subject_mode FROM pages p JOIN subjects s ON s.id = p.subject_id
-     WHERE (TRIM(p.text) <> '' OR TRIM(p.keywords) <> '') ${where}
+     WHERE (TRIM(p.text) <> '' OR TRIM(p.keywords) <> '') AND ${STUDIED} ${where}
      ORDER BY (p.studied_on IS NULL), RANDOM() LIMIT 60`,
     ...params,
   );
