@@ -16,6 +16,13 @@ const CHANNEL = 'muthakara-tab';
 const STEAL_AFTER_MS = 2500;
 
 let claimed: Promise<void> | null = null;
+/** True while this tab waits for another tab to hand the app over. */
+let moving = false;
+
+/** Whether the app is being moved here from another tab (for the message shown while waiting). */
+export function tabMoving(): boolean {
+  return moving;
+}
 
 function claim(): Promise<void> {
   if (claimed) return claimed;
@@ -34,11 +41,13 @@ function claim(): Promise<void> {
     locks.request(LOCK, { ifAvailable: true }, (lock) => {
       if (lock) return hold();
       // Someone else has it: ask them to step aside, and wait for the lock.
+      moving = true;
       channel.postMessage('take-over');
       let got = false;
       const take = () => {
         if (got) return undefined;
         got = true;
+        moving = false;
         return hold();
       };
       locks
