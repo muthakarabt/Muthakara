@@ -5,7 +5,7 @@ import { ActivityIndicator, Pressable, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { useRewards } from '@/components/rewards';
-import { Button, Card, Icon, Input, ProgressBar, Row, Screen, Section, Txt, haptic, notify } from '@/components/ui';
+import { Button, Card, Icon, Input, ProgressBar, Row, Screen, Section, Segmented, Txt, haptic, notify } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useApp } from '@/lib/app-context';
@@ -77,6 +77,11 @@ export default function FileScreen() {
   const [fromText, setFromText] = useState('1');
   const [toText, setToText] = useState(String(MAX_PDF_PAGES));
   const [rangeError, setRangeError] = useState<'invalid' | 'too-many' | null>(null);
+  /**
+   * 'marked' (the default): the explanation comes first and stays whole for memorising, and only
+   * pairs the author marked "س" / "ج" become questions. 'all': questions are also taken out of it.
+   */
+  const [questionMode, setQuestionMode] = useState<'marked' | 'all'>('marked');
   const [aiReading, setAiReading] = useState<{ done: number; of: number } | null>(null);
   /** The question being fixed by the AI, and each fixed question as it was before, for going back. */
   const [fixingQ, setFixingQ] = useState<number | null>(null);
@@ -95,10 +100,10 @@ export default function FileScreen() {
 
   /** Splits the pages read into lessons and questions; a page that still reads as nonsense is left out. */
   const finish = useCallback(
-    (pages: string[], from: number, total: number) => {
+    (pages: string[], from: number, total: number, mode: 'marked' | 'all' = questionMode) => {
       const skipped = pages.flatMap((p, i) => (p.trim() && looksGarbled(p) ? [from + i] : []));
       const usable = pages.map((p) => (looksGarbled(p) ? '' : p));
-      const found = organize(usable, (n) => s.pageN(n + from - 1));
+      const found = organize(usable, (n) => s.pageN(n + from - 1), { questions: mode });
       const lessons = found.lessons.filter((l) => !looksGarbled(`${l.title} ${l.text}`));
       const questions: FoundItem[] = found.questions
         .filter((q) => !looksGarbled(`${q.question} ${q.answer}`))
@@ -109,9 +114,10 @@ export default function FileScreen() {
       }
       setLessonPicks(lessons.map(() => ({ include: true, important: false })));
       setQuestionPicks(questions.map(() => ({ include: true, important: false })));
+      setBeforeFixQ({});
       setState({ step: 'done', lessons, questions, range: { from, to: from + pages.length - 1 }, total, pages, skipped });
     },
-    [s],
+    [s, questionMode],
   );
 
   /** Reads the pages left out with the built-in AI (one free use each), until done or the uses run out. */
@@ -399,6 +405,14 @@ export default function FileScreen() {
     );
   };
 
+  /** Organises the same pages again, with or without the questions taken out of the explanation. */
+  const changeQuestionMode = (mode: 'marked' | 'all') => {
+    if (state.step !== 'done' || mode === questionMode || fixingAll || fixingQ !== null) return;
+    haptic();
+    setQuestionMode(mode);
+    finish(state.pages, state.range.from, state.total, mode);
+  };
+
   const toggle = (which: 'lesson' | 'question', i: number, key: keyof Choice) => {
     haptic();
     const set = which === 'lesson' ? setLessonPicks : setQuestionPicks;
@@ -644,6 +658,20 @@ export default function FileScreen() {
                 />
               )
             ) : null}
+          </Card>
+
+          <Card>
+            <Segmented
+              options={[
+                { value: 'marked' as const, label: s.explanationFirst },
+                { value: 'all' as const, label: s.explanationAndQuestions },
+              ]}
+              value={questionMode}
+              onChange={changeQuestionMode}
+            />
+            <Txt variant="caption" muted>
+              {questionMode === 'marked' ? s.explanationFirstHint : s.explanationAndQuestionsHint}
+            </Txt>
           </Card>
 
           <Card tone="accent">

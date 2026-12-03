@@ -412,6 +412,12 @@ function arabic(f: boolean, profile: Profile) {
     aiFixedAll: g('عدّلتها من صفحات الكتاب بنفس كلامه. راجعها قبل الحفظ.', 'عدّلتها من صفحات الكتاب بنفس كلامه. راجعيها قبل الحفظ.'),
     aiFixUndoAll: 'ارجع للأصل',
     memorizeTitle: 'للحفظ: شرح من الكتاب',
+    explanationFirst: 'الشرح للحفظ',
+    explanationAndQuestions: 'الشرح والأسئلة',
+    explanationFirstHint:
+      'الشرح كامل بالترتيب، والأسئلة اللي داخله (مثل أسئلة الطلاب للشيخ) تبقى في مكانها. ما أطلّع أسئلة إلا اللي كتبها المؤلف بـ «س» و«ج».',
+    explanationAndQuestionsHint:
+      'أطلّع كل سؤال لقيته مع جوابه كبطاقة، والسؤال اللي بعده سؤال متابعة يصيرون سؤال واحد بجواب واحد.',
     memorizeHint: g(
       'هذي مو أسئلة، هذي شرح من كلام المؤلف حتى لو فيها سؤال وجواب. تنحفظ بنفس كلامه بالتكرار.',
       'هذي مو أسئلة، هذي شرح من كلام المؤلف حتى لو فيها سؤال وجواب. تنحفظ بنفس كلامه بالتكرار.',
@@ -918,6 +924,12 @@ function english(profile: Profile): Dict {
     aiFixedAll: "Fixed from the book's pages in its own words. Check them before saving.",
     aiFixUndoAll: 'Undo all',
     memorizeTitle: 'To memorise: explanation from the book',
+    explanationFirst: 'Explanation to memorise',
+    explanationAndQuestions: 'Explanation and questions',
+    explanationFirstHint:
+      'The whole explanation in order; questions inside it (such as students asking the teacher) stay where they are. Only pairs the author marked "Q" and "A" become questions.',
+    explanationAndQuestionsHint:
+      'Every question found becomes a card with its answer; a follow-up asked straight after joins the same question and answer.',
     memorizeHint: "These are not questions: they are the author's explanation, even when phrased as a question and answer. Memorise them in his words with repetition.",
     unsureAsk: 'This looks more like explanation than a question. Memorise it all, or keep it as a question and answer?',
     memorizeWhole: 'Memorise it all',
