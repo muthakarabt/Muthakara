@@ -247,6 +247,34 @@ async function deletedLocallyAfter(db: SyncDb, kind: Kind, uid: string, time: nu
   return !!row && row.deleted_at >= time;
 }
 
+/** A page's review progress: the part of a page that must never be lost in a sync. */
+export type Progress = {
+  stage: number;
+  due: string | null;
+  studied_on: string | null;
+  last_reviewed: string | null;
+  reviews: number;
+  lapses: number;
+};
+
+/**
+ * Whether `a` holds progress that `b` lacks: reviewed on a later day, or the same day but more
+ * times, or studied when `b` was not. Then `a`'s review dates must win over `b`'s.
+ */
+export function moreProgress(a: Progress, b: Progress): boolean {
+  const ar = a.last_reviewed ?? '';
+  const br = b.last_reviewed ?? '';
+  if (ar !== br) return ar > br;
+  if (a.reviews !== b.reviews) return a.reviews > b.reviews;
+  return !!a.studied_on && !b.studied_on;
+}
+
+/** A change time newer than both sides, so a merged page is sent again and wins on the server. */
+function freshStamp(local: number, remote: number): number {
+  // +1: always after the push that ran just before in the same sync, so the next push sends it.
+  return Math.max(Date.now() + 1, local + 1, remote + 1);
+}
+
 /** Writes pulled records into the local database. Older versions never replace newer local edits. */
 export async function applyRemote(db: SyncDb, records: SyncRecord[], device: string): Promise<ApplyResult> {
   const result: ApplyResult = { removedUris: [], settingsChanged: false };
@@ -296,8 +324,47 @@ export async function applyRemote(db: SyncDb, records: SyncRecord[], device: str
       } else if (r.kind === 'page') {
         const subject = await db.getFirstAsync<{ id: number }>('SELECT id FROM subjects WHERE uid = ?', d.subject_uid);
         if (!subject) continue;
-        const local = await db.getFirstAsync<{ updated_at: number }>('SELECT updated_at FROM pages WHERE uid = ?', r.uid);
-        if (local && local.updated_at >= r.updated_at) continue;
+        const local = await db.getFirstAsync<Progress & { updated_at: number }>(
+          'SELECT stage, due, studied_on, last_reviewed, reviews, lapses, updated_at FROM pages WHERE uid = ?',
+          r.uid,
+        );
+        const remote: Progress = {
+          stage: d.stage ?? 0,
+          due: d.due ?? null,
+          studied_on: d.studied_on ?? null,
+          last_reviewed: d.last_reviewed ?? null,
+          reviews: d.reviews ?? 0,
+          lapses: d.lapses ?? 0,
+        };
+        // The text and notes go by the newer edit, but review progress is never lost to an edit
+        // made on another device: the side that was studied or reviewed further keeps its dates.
+        let progress = remote;
+        let updatedAt = r.updated_at;
+        if (local) {
+          const keepLocal = moreProgress(local, remote);
+          if (local.updated_at >= r.updated_at && !moreProgress(remote, local)) continue;
+          if (local.updated_at >= r.updated_at) {
+            // This device's edit is newer, the other device's progress is further: keep this text, take that progress.
+            await db.runAsync(
+              `UPDATE pages SET stage = ?, due = ?, studied_on = ?, last_reviewed = ?, reviews = ?, lapses = ?, updated_at = ? WHERE uid = ?`,
+              remote.stage,
+              remote.due,
+              remote.studied_on,
+              remote.last_reviewed,
+              remote.reviews,
+              remote.lapses,
+              freshStamp(local.updated_at, r.updated_at),
+              r.uid,
+            );
+            continue;
+          }
+          if (keepLocal) {
+            // The other device's edit is newer, this device's progress is further: take that text, keep this progress,
+            // and stamp the result as a new change so it is sent back and wins on the server.
+            progress = local;
+            updatedAt = freshStamp(local.updated_at, r.updated_at);
+          }
+        }
         const values = [
           subject.id,
           d.kind,
@@ -308,15 +375,15 @@ export async function applyRemote(db: SyncDb, records: SyncRecord[], device: str
           d.question ?? '',
           d.qa ?? 0,
           d.important ?? 0,
-          d.stage ?? 0,
-          d.due ?? null,
-          d.studied_on ?? null,
-          d.last_reviewed ?? null,
-          d.reviews ?? 0,
-          d.lapses ?? 0,
+          progress.stage,
+          progress.due,
+          progress.studied_on,
+          progress.last_reviewed,
+          progress.reviews,
+          progress.lapses,
           d.media_path ?? '',
           d.explain ?? '',
-          r.updated_at,
+          updatedAt,
         ];
         if (local)
           await db.runAsync(
@@ -454,6 +521,15 @@ export async function runSync(db: SyncDb, remote: Remote, user: string, device: 
     await setSyncState(db, 'last_pull', newest);
   }
   report.pulled = pulled.length;
+
+  // 3b. Pages merged just now (this device's review progress kept next to another device's newer edit)
+  // are new changes: send them at once, so the server, and then the other devices, keep both.
+  const after = Date.now() + 2;
+  const merged = (await collectChanges(db, until, after, device)).filter((r) => r.kind === 'page');
+  if (merged.length) {
+    for (let i = 0; i < merged.length; i += PUSH_BATCH) await remote.push(merged.slice(i, i + PUSH_BATCH));
+    report.pushed += merged.length;
+  }
 
   // 4. Fetch photos for pages that came from another device.
   const toDownload = await db.getAllAsync<{ id: number; media_path: string; kind: string }>(
