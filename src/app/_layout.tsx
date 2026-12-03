@@ -17,6 +17,7 @@ import { RewardsProvider } from '@/components/rewards';
 import { Backdrop } from '@/components/ui';
 import { Colors } from '@/constants/theme';
 import { AccountProvider } from '@/lib/account';
+import { markActive } from '@/lib/activity';
 import { AppProvider, useApp } from '@/lib/app-context';
 import { DATABASE_NAME, migrate } from '@/lib/db';
 import { useSingleTab } from '@/lib/single-tab';
@@ -110,6 +111,12 @@ export default function RootLayout() {
     ...Ionicons.font,
   });
   const tabReady = useSingleTab();
+  // On the web, keys (typing an answer, Enter) count as activity too.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    document.addEventListener('keydown', markActive);
+    return () => document.removeEventListener('keydown', markActive);
+  }, []);
   const slow = useSlow(15000);
   if (!tabReady && slow) return <StartupHelp onRetry={reloadPage} />;
   if (!tabReady) {
@@ -127,8 +134,14 @@ export default function RootLayout() {
         <AppProvider>
           <AccountProvider>
             <RewardsProvider>
-              {/* If the font fails to load we still open the app with the system font. */}
-              <AppStack fontsReady={loaded || !!error} />
+              {/* Any touch or scroll anywhere tells the study clock the student is still here. */}
+              <View
+                style={{ flex: 1 }}
+                onStartShouldSetResponderCapture={() => (markActive(), false)}
+                onMoveShouldSetResponderCapture={() => (markActive(), false)}>
+                {/* If the font fails to load we still open the app with the system font. */}
+                <AppStack fontsReady={loaded || !!error} />
+              </View>
             </RewardsProvider>
           </AccountProvider>
         </AppProvider>
