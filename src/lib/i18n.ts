@@ -425,6 +425,8 @@ function arabic(f: boolean, profile: Profile) {
     readLabel: (title: string) => `للفهم · ${title}`,
     explainLabel: 'شرح الشارح',
     refersLabel: 'يشير إلى',
+    authorTextTitle: 'كلام صاحب الكتاب',
+    noExplain: 'ما لقيت شرح للشارح على هذا المقطع في الصفحات اللي انقرأت.',
     explainHint: 'تفصيل الشارح لكلام صاحب الكتاب فوق، للفهم.',
     authorTextOnlyHint: (n: number) =>
       `«المتن والشرح للفهم»: لكتب الشروح. الذكاء يشوف صور الصفحات ويطلّع كلام صاحب الكتاب بنصه، وتحته شرح الشارح عليه. ينحفظ في المادة للقراءة والفهم فقط، بدون مذاكرة ولا اختبار (${n === 1 ? 'استخدام واحد' : n === 2 ? 'استخدامين' : `${n} استخدامات`}).`,
@@ -957,6 +959,8 @@ function english(profile: Profile): Dict {
     readLabel: (title) => `To understand · ${title}`,
     explainLabel: "Commentator's explanation",
     refersLabel: 'Refers to',
+    authorTextTitle: "The author's words",
+    noExplain: "No commentary on this passage was found on the pages read.",
     explainHint: "The commentator's detail of the author's words above, to understand them.",
     authorTextOnlyHint: (n) =>
       `"Text and commentary to understand": for books of commentary. The AI looks at the page photos and copies the book author's own words, each with the commentator's explanation under it. Saved in the subject to read and understand only, never studied or tested (${n === 1 ? '1 use' : `${n} uses`}).`,

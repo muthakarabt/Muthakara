@@ -140,6 +140,39 @@ export default function PageScreen() {
   const dir = detectLanguage(text) === 'ar' ? 'rtl' : 'ltr';
   const qa = page.qa === 1;
 
+  // The author's text with its commentary, kept to read and understand: nothing to save, study or test.
+  if (page.kind === 'read') {
+    return (
+      <Screen title={page.label}>
+        <Section
+          title={s.authorTextTitle}
+          action={
+            <Button
+              small
+              variant="secondary"
+              icon={speaking ? 'stop' : 'volume-high-outline'}
+              title={speaking ? s.stopListening : s.listen}
+              onPress={listen}
+            />
+          }>
+          <Card>
+            <Txt variant="reading" dir={dir}>
+              {page.text.trim()}
+            </Txt>
+          </Card>
+        </Section>
+        {page.explain?.trim() ? (
+          <ExplainCard text={page.explain} />
+        ) : (
+          <Txt variant="caption" muted>
+            {s.noExplain}
+          </Txt>
+        )}
+        <Button small variant="danger" icon="trash-outline" title={s.deletePage} onPress={remove} />
+      </Screen>
+    );
+  }
+
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Screen title={page.label}>
@@ -221,8 +254,7 @@ export default function PageScreen() {
             dir={text ? dir : undefined}
             style={{ fontSize: 17, minHeight: 140 }}
           />
-          {page.explain ? <ExplainCard text={page.explain} /> : null}
-          {!qa && page.kind !== 'read' && isLongPassage(text) ? <RepeatSteps /> : null}
+          {!qa && isLongPassage(text) ? <RepeatSteps /> : null}
           {beforeFix ? (
             <Card style={{ backgroundColor: c.accentSoft }}>
               <Txt>{s.aiFixed}</Txt>
