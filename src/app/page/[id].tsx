@@ -254,6 +254,7 @@ export default function PageScreen() {
             dir={text ? dir : undefined}
             style={{ fontSize: 17, minHeight: 140 }}
           />
+          {page.explain?.trim() ? <ExplainCard text={page.explain} /> : null}
           {!qa && isLongPassage(text) ? <RepeatSteps /> : null}
           {beforeFix ? (
             <Card style={{ backgroundColor: c.accentSoft }}>

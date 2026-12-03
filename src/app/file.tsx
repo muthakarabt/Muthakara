@@ -93,6 +93,8 @@ export default function FileScreen() {
   const [questionMode, setQuestionMode] = useState<QuestionMode>('marked');
   /** 'matn': the author's text the AI copied from the page photos, one string per request; kept so switching back costs nothing. */
   const [authorTexts, setAuthorTexts] = useState<AuthorBatch[] | null>(null);
+  /** How the author's text with its commentary is saved: to understand only, or to memorise with the commentary under it. */
+  const [authorSave, setAuthorSave] = useState<'read' | 'memorize'>('memorize');
   const [readingAuthor, setReadingAuthor] = useState<{ done: number; of: number } | null>(null);
   const [aiReading, setAiReading] = useState<{ done: number; of: number } | null>(null);
   /** The question being fixed by the AI, and each fixed question as it was before, for going back. */
@@ -259,7 +261,16 @@ export default function FileScreen() {
         const pick = lessonPicks[i];
         if (!pick?.include) return;
         if (l.explain !== undefined) {
-          pages.push({ kind: 'read', uri: '', label: s.readLabel(l.title), text: l.text, explain: l.explain, important: pick.important });
+          // 'read': to understand only, never studied. 'memorize': the author's text is studied and
+          // tested, with the commentary under it to understand (never tested).
+          pages.push({
+            kind: authorSave === 'read' ? 'read' : 'text',
+            uri: '',
+            label: authorSave === 'read' ? s.readLabel(l.title) : l.title,
+            text: l.text,
+            explain: l.explain,
+            important: pick.important,
+          });
           return;
         }
         l.parts.forEach((part, j) => {
@@ -762,12 +773,27 @@ export default function FileScreen() {
             ) : (
               <Txt variant="caption" muted>
                 {questionMode === 'matn'
-                  ? s.authorTextOnlyDone
+                  ? authorSave === 'read'
+                    ? s.authorTextOnlyDone
+                    : s.authorMemorizeDone
                   : questionMode === 'marked'
                     ? s.explanationFirstHint
                     : s.explanationAndQuestionsHint}
               </Txt>
             )}
+            {questionMode === 'matn' && !readingAuthor ? (
+              <Segmented
+                options={[
+                  { value: 'memorize' as const, label: s.authorSaveMemorize },
+                  { value: 'read' as const, label: s.authorSaveRead },
+                ]}
+                value={authorSave}
+                onChange={(v) => {
+                  haptic();
+                  setAuthorSave(v);
+                }}
+              />
+            ) : null}
             {aiAvailable() && questionMode !== 'matn' && !readingAuthor ? (
               <Txt variant="caption" muted>
                 {s.authorTextOnlyHint(matnBatches(state.range.from, state.range.to, MATN_PAGES).length)}
