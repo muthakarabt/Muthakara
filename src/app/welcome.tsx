@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, View } from 'react-native';
@@ -43,7 +44,11 @@ export default function Welcome() {
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Screen footer={<Button title={s.start} icon="arrow-forward-circle-outline" onPress={start} />}>
         <Animated.View entering={ZoomIn.springify()} style={{ alignItems: 'center', gap: Spacing.three, paddingTop: Spacing.four }}>
-          <IconBadge icon="leaf" tone="primary" size={76} />
+          <Image
+            source={require('../../assets/images/icon.png')}
+            style={{ width: 84, height: 84, borderRadius: 24 }}
+            accessibilityIgnoresInvertColors
+          />
           <Txt variant="hero" center>
             {s.welcomeTitle}
           </Txt>

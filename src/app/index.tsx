@@ -140,9 +140,26 @@ export default function Home() {
   return (
     <Screen>
       <Row style={{ justifyContent: 'space-between' }}>
+        <View
+          style={{
+            width: 52,
+            height: 52,
+            borderRadius: 18,
+            backgroundColor: c.primarySoft,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}>
+          {name ? (
+            <Text style={{ color: c.primary, fontFamily: Font.bold, fontSize: 22 }}>{name.slice(0, 1)}</Text>
+          ) : (
+            <Icon name="book" size={24} color={c.primary} />
+          )}
+        </View>
         <View style={{ flex: 1 }}>
-          <Txt muted>{greeting}</Txt>
-          <Txt variant="hero" numberOfLines={1}>
+          <Txt muted variant="caption">
+            {greeting}
+          </Txt>
+          <Txt variant="title" numberOfLines={1}>
             {name || s.appName}
           </Txt>
         </View>
@@ -350,10 +367,10 @@ export default function Home() {
                   padding: Spacing.three,
                   gap: 6,
                   borderRadius: 16,
-                  backgroundColor: got ? c.accentSoft : c.card,
-                  borderWidth: 1,
-                  borderColor: got ? c.accent : c.border,
-                  opacity: got ? 1 : 0.55,
+                  backgroundColor: got ? c.accentSoft : c.muted,
+                  borderWidth: got ? 1 : 0,
+                  borderColor: c.accent,
+                  opacity: got ? 1 : 0.6,
                 }}>
                 <Icon name={got ? (a.icon as IconName) : 'lock-closed-outline'} size={24} color={got ? c.accent : c.textSecondary} />
                 <Text style={{ color: c.text, fontSize: 12, textAlign: 'center', fontFamily: Font.medium }}>
@@ -390,21 +407,25 @@ function StreakCard({ streak, week }: { streak: number; week: boolean[] }) {
           {s.streakLast7}
         </Txt>
         {/* Oldest day first, read in the app's direction. */}
-        <View style={{ flexDirection: d.row, gap: Spacing.two }}>
+        <View style={{ flexDirection: d.row, justifyContent: 'space-between' }}>
           {week.map((done, i) => {
             const isToday = i === week.length - 1;
             return (
               <View
                 key={i}
                 style={{
-                  flex: 1,
-                  height: 10,
-                  borderRadius: 5,
-                  backgroundColor: done ? c.accent : c.border,
+                  width: 34,
+                  height: 34,
+                  borderRadius: 17,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: done ? c.accent : c.muted,
                   borderWidth: isToday ? 2 : 0,
                   borderColor: c.accent,
-                }}
-              />
+                  borderStyle: isToday && !done ? 'dashed' : 'solid',
+                }}>
+                {done ? <Icon name="flame" size={16} color="#FFFFFF" /> : null}
+              </View>
             );
           })}
         </View>
