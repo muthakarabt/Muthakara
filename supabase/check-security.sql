@@ -45,4 +45,4 @@ union all
 select 'policy on ' || tablename || ': ' || policyname,
        case when 'anon' = any(roles) or 'public' = any(roles) then 'POLICY ALSO APPLIES TO SIGNED-OUT VISITORS' else 'ok' end
 from pg_policies where schemaname in ('public', 'storage')
-order by 2 desc, 1;
+order by problem = 'ok', item;
