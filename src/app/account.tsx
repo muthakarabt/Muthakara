@@ -117,7 +117,16 @@ export default function AccountScreen() {
             });
             if (!ok) return;
             await run(async () => {
-              await account.signOut();
+              if (!(await account.signOut())) {
+                // The last changes did not reach the account: signing out now would lose them.
+                const anyway = await confirmAction({
+                  title: s.signOutUnsyncedTitle,
+                  message: s.signOutUnsyncedBody,
+                  ok: s.signOutAnyway,
+                  cancel: s.cancel,
+                });
+                if (!anyway || !(await account.signOut(true))) return;
+              }
               router.replace("/welcome");
             }, s.signInFailed);
           }}
