@@ -80,8 +80,25 @@ export function splitIntoParts(text: string, maxWords = 30): string[] {
 }
 
 /**
+ * A sentence that waits for what follows: a question ("…هل هذا عبادة؟") waits for its answer,
+ * and "فلابد أن يقول:" or "نعم؛" for the rest of the reply. A part never ends there.
+ */
+const OPEN_END = /[؟?:：;؛]$/u;
+
+/** Words in a passage of about three lines on a phone: longer passages get the repetition steps. */
+const LONG_PASSAGE_WORDS = 35;
+
+/** A passage longer than about three lines, to be memorised by repeating it aloud. */
+export function isLongPassage(text: string): boolean {
+  const t = text.trim();
+  return words(t).length > LONG_PASSAGE_WORDS || t.split(/\n+/).filter((l) => l.trim()).length > 3;
+}
+
+/**
  * Splits a passage into study parts of roughly `maxWords` words, breaking at
- * sentence ends where possible so each part reads on its own.
+ * sentence ends where possible so each part reads on its own. A connected
+ * explanation (a question and its answer, a dialogue) is not cut: the part grows
+ * until the thought ends, up to MAX_OBJECTION_WORDS.
  */
 function splitPlain(text: string, maxWords: number): string[] {
   const sentences = text
@@ -96,15 +113,17 @@ function splitPlain(text: string, maxWords: number): string[] {
   };
   for (const sentence of sentences) {
     const w = words(sentence);
-    if (w.length > maxWords) {
+    const size = words(current.join(' ')).length;
+    const open = current.length > 0 && OPEN_END.test(current[current.length - 1]);
+    if (w.length > maxWords && !(open && size + w.length <= MAX_OBJECTION_WORDS)) {
       // A very long sentence: cut it into even pieces.
       flush();
       const pieces = Math.ceil(w.length / maxWords);
-      const size = Math.ceil(w.length / pieces);
-      for (let i = 0; i < w.length; i += size) parts.push(w.slice(i, i + size).join(' '));
+      const piece = Math.ceil(w.length / pieces);
+      for (let i = 0; i < w.length; i += piece) parts.push(w.slice(i, i + piece).join(' '));
       continue;
     }
-    if (words(current.join(' ')).length + w.length > maxWords) flush();
+    if (size + w.length > (open ? MAX_OBJECTION_WORDS : maxWords)) flush();
     current.push(sentence);
   }
   flush();

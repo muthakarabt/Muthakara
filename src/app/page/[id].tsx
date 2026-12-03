@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, View } from 'react-native';
 
 import { PageView } from '@/components/page-view';
+import { RepeatSteps } from '@/components/repeat-steps';
 import { Button, Card, Icon, Input, Pill, Row, Screen, Section, Txt, confirmAction, haptic, notify } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -14,7 +15,7 @@ import { relativeDay } from '@/lib/i18n';
 import { deleteFiles } from '@/lib/media';
 import { findVoice, readAloud } from '@/lib/speech';
 import { todayStr } from '@/lib/srs';
-import { detectLanguage } from '@/lib/text';
+import { detectLanguage, isLongPassage } from '@/lib/text';
 import { getWriteStrings } from '@/lib/write-strings';
 
 export default function PageScreen() {
@@ -219,6 +220,7 @@ export default function PageScreen() {
             dir={text ? dir : undefined}
             style={{ fontSize: 17, minHeight: 140 }}
           />
+          {!qa && isLongPassage(text) ? <RepeatSteps /> : null}
           {beforeFix ? (
             <Card style={{ backgroundColor: c.accentSoft }}>
               <Txt>{s.aiFixed}</Txt>

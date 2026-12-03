@@ -59,6 +59,12 @@ function normalizeLine(raw: string): string {
 const isFollowUp = (line: string) =>
   !!line && isQuestionLine(line) && !Q_MARK.test(line) && !A_MARK.test(line) && !LIST_NUMBER.test(line) && !isHeading(line);
 
+/** The lesson so far ends mid-sentence (or at a question waiting for its answer), so the next page continues it. */
+function runsOn(lines: string[]): boolean {
+  const last = [...lines].reverse().find((l) => l.trim());
+  return !!last && !/[.!»"]\s*$/u.test(last);
+}
+
 const strip = (line: string, mark: RegExp) => line.replace(mark, '').trim();
 
 /** A line that starts a question on its own ("ما هو…", "هل…", "What is…"), so nothing before it belongs to it. */
@@ -104,7 +110,9 @@ export function organize(pages: string[], pageLabel: (n: number) => string, opti
       currentPage = page;
       continue;
     }
-    // Without headings, each page is its own lesson.
+    // Without headings, each page is its own lesson, unless the page before stopped mid-sentence:
+    // the sheikh's words run on over the page, so they stay in one lesson.
+    if (!foundHeading && page !== currentPage && current && runsOn(current.lines)) currentPage = page;
     if (!foundHeading && page !== currentPage) {
       current = startLesson(pageLabel(page));
       currentPage = page;

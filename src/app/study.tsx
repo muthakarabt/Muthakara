@@ -8,6 +8,7 @@ import { BreakScreen, useBreaks } from '@/components/break-time';
 import { GoalClock, useStudyClock } from '@/components/goal-clock';
 import { PageView } from '@/components/page-view';
 import { Quiz, type QuizOutcome } from '@/components/quiz';
+import { RepeatSteps } from '@/components/repeat-steps';
 import { useRewards } from '@/components/rewards';
 import {
   Button,
@@ -39,7 +40,7 @@ import { pickForDay, withName } from '@/lib/i18n';
 import { playSound } from '@/lib/sound';
 import { findVoice, readAloud, stopReading } from '@/lib/speech';
 import { todayStr } from '@/lib/srs';
-import { detectLanguage } from '@/lib/text';
+import { detectLanguage, isLongPassage } from '@/lib/text';
 
 export default function Study() {
   const { subject } = useLocalSearchParams<{ subject?: string }>();
@@ -278,6 +279,7 @@ function TextCard({
               {answer}
             </Txt>
           </Card>
+          {phase === 'look' && isLongPassage(answer) ? <RepeatSteps /> : null}
           {noVoice ? (
             <Card tone="warning">
               <Txt variant="caption">{s.noVoice(lang, Platform.OS)}</Txt>

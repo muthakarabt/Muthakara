@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { cleanOcrText, detectLanguage, judge, normalize, splitIntoParts } from './text.ts';
+import { cleanOcrText, detectLanguage, isLongPassage, judge, normalize, splitIntoParts } from './text.ts';
 
 test('normalize unifies Arabic spelling variants and strips diacritics', () => {
   assert.equal(normalize('إِنَّ المَدْرَسَةَ'), normalize('ان المدرسه'));
@@ -72,4 +72,21 @@ test('an objection stays in one part with its answer', () => {
 test('text without objections splits as before', () => {
   const text = 'الطلب هو الكميات التي يرغب المستهلك في شرائها. ' + 'وينص قانون الطلب على علاقة عكسية بين السعر والكمية. '.repeat(4);
   assert.ok(splitIntoParts(text, 30).length >= 2);
+});
+
+test('a part never ends at a question or a colon: the sheikh’s reply stays with it', () => {
+  // The dialogue from the book, cut over two parts before: "…غير الله؟" | "فلابد أن يقر ويقول: نعم…".
+  const text =
+    'وأطعت الله ونحرت له، هل هذا عبادة؟ فلابد أن يقول: نعم، فقل له: فإذا نحرت لمخلوق نبي أو جني أو غيرهما هل أشركت في هذه العبادة غير الله؟ فلابد أن يقر ويقول: نعم، وقل له أيضاً: المشركون الذين نزل فيهم القرآن، هل كانوا يعبدون الملائكة والصالحين واللات وغير ذلك؟ فلابد أن يقول: نعم؛ فقل له: وهل كانت عبادتهم إياهم إلا في الدعاء والذبح والالتجاء ونحو ذلك؟ وإلا فهم مقرون أنهم عبيده وتحت قهره، وأن الله هو الذي يدبر الأمر. وهذا ظاهر جداً.';
+  const parts = splitIntoParts(text, 30);
+  for (const p of parts) assert.ok(!/[؟?:؛]$/.test(p.trim()), `ends mid-dialogue: ${p}`);
+  assert.ok(parts[0].includes('هل أشركت في هذه العبادة غير الله؟ فلابد أن يقر ويقول: نعم'));
+  assert.ok(parts[0].includes('يدبر الأمر.'));
+  assert.equal(parts.join(' ').split(/\s+/).length, text.split(/\s+/).length);
+});
+
+test('isLongPassage: more than about three lines asks for repetition', () => {
+  assert.equal(isLongPassage('جملة قصيرة للحفظ.'), false);
+  assert.equal(isLongPassage('كلمة '.repeat(40)), true);
+  assert.equal(isLongPassage('سطر\nسطر\nسطر\nسطر'), true);
 });
