@@ -145,6 +145,6 @@ export async function aiFixQuestions(
  * up to MATN_PAGES), each passage with the commentator's explanation of it. [] when the pages
  * hold none. Spends one free use per request.
  */
-export async function aiAuthorText(images: string[]): Promise<AuthorPassage[]> {
-  return readMatnReply(await call<unknown>('matn', '', { images }));
+export async function aiAuthorText(images: string[], context = ''): Promise<AuthorPassage[]> {
+  return readMatnReply(await call<unknown>('matn', '', { images, context }));
 }

@@ -18,13 +18,31 @@ export function matnBatches(from: number, to: number, size = MATN_PAGES): number
   return out;
 }
 
-/** A passage of the author's text and the commentator's explanation of it ('' when none). */
-export type AuthorPassage = { text: string; sharh: string };
+/**
+ * A passage of the author's text, the commentator's explanation of it, and, when the passage
+ * points back to something the author said earlier ("هذه الشبه الثلاث"), that earlier text.
+ * '' when there is none.
+ */
+export type AuthorPassage = { text: string; sharh: string; refers: string };
+
+/** How much of the author's earlier text goes with each request, so "these three" can be found. */
+export const MATN_CONTEXT_CHARS = 4000;
+
+/** The author's text read so far, the latest part of it, to send as context with the next pages. */
+export function matnContext(passages: AuthorPassage[], max = MATN_CONTEXT_CHARS): string {
+  const all = passages.map((p) => p.text).join('\n\n');
+  return all.length > max ? all.slice(all.length - max) : all;
+}
+
+/** What is saved under the author's text: what it points back to, then the commentary. */
+export function explainOf(p: AuthorPassage, refersLabel: string): string {
+  return [p.refers ? `${refersLabel}: ${p.refers}` : '', p.sharh].filter(Boolean).join('\n\n');
+}
 
 /** The author's passages from the reply, in order, each with its commentary; [] when there are none. */
 export function readMatnReply(data: unknown): AuthorPassage[] {
   const passages = (data as { passages?: unknown } | null)?.passages;
   if (!Array.isArray(passages)) return [];
   const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
-  return passages.map((p) => ({ text: str(p?.text), sharh: str(p?.sharh) })).filter((p) => p.text);
+  return passages.map((p) => ({ text: str(p?.text), sharh: str(p?.sharh), refers: str(p?.refers) })).filter((p) => p.text);
 }
