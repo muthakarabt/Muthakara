@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, Icon, Txt } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
+import { useMediaUri } from '@/hooks/use-media-uri';
 import { useTheme } from '@/hooks/use-theme';
 import { useApp } from '@/lib/app-context';
 import type { Page } from '@/lib/db';
@@ -29,6 +30,7 @@ export function PageView({ page, height = 420 }: { page: Pick<Page, 'kind' | 'ur
   const c = useTheme();
   const { s } = useApp();
   const [full, setFull] = useState(false);
+  const uri = useMediaUri(page.uri);
 
   if (page.kind === 'pdf') {
     return (
@@ -47,7 +49,7 @@ export function PageView({ page, height = 420 }: { page: Pick<Page, 'kind' | 'ur
         <Txt muted center>
           {s.openFileHint(page.label)}
         </Txt>
-        <Button icon="open-outline" title={s.openFile} onPress={() => openPdf(page.uri)} />
+        <Button icon="open-outline" title={s.openFile} onPress={() => uri && openPdf(uri)} />
       </View>
     );
   }
@@ -56,7 +58,7 @@ export function PageView({ page, height = 420 }: { page: Pick<Page, 'kind' | 'ur
     <>
       <Pressable onPress={() => setFull(true)}>
         <Image
-          source={{ uri: page.uri }}
+          source={{ uri }}
           style={{ width: '100%', height, borderRadius: Radius.large, backgroundColor: c.cardSolid }}
           contentFit="contain"
           transition={200}
@@ -82,7 +84,7 @@ export function PageView({ page, height = 420 }: { page: Pick<Page, 'kind' | 'ur
             centerContent
             contentContainerStyle={{ flexGrow: 1 }}
             showsVerticalScrollIndicator={false}>
-            <Image source={{ uri: page.uri }} style={{ flex: 1, minHeight: 500 }} contentFit="contain" />
+            <Image source={{ uri }} style={{ flex: 1, minHeight: 500 }} contentFit="contain" />
           </ScrollView>
           <Pressable
             onPress={() => setFull(false)}
