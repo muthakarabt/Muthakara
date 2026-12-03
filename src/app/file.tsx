@@ -14,15 +14,21 @@ import { AiError } from '@/lib/ai';
 import { FIX_QA_PAGES, HelperError, aiAvailable, aiFixQuestions, aiFixReading } from '@/lib/claude-helper';
 import { cloudRead } from '@/lib/cloud-ai';
 import { addPages, type NewPage } from '@/lib/db';
+import { applyFix, guessKind, memorizeText, type FoundKind } from '@/lib/found-kind';
 import { takePendingFile } from '@/lib/import-queue';
 import { persistFile } from '@/lib/media';
 import { useOcr } from '@/lib/ocr';
 import { organize, type FoundQuestion, type Lesson } from '@/lib/organize';
 import { MAX_PDF_PAGES, checkRange, defaultRange, type PdfRange } from '@/lib/pdf-range';
 import { looksGarbled } from '@/lib/text-quality';
-import { detectLanguage } from '@/lib/text';
+import { detectLanguage, splitIntoParts } from '@/lib/text';
 
 type Choice = { include: boolean; important: boolean };
+/**
+ * A pair found in the file and where it goes: a question card, or (the author's explanation,
+ * even when phrased as a question) a passage to memorise. `decided`: the student chose it.
+ */
+type FoundItem = FoundQuestion & { kind: FoundKind; warning?: string; decided?: boolean };
 type State =
   | { step: 'counting' }
   | { step: 'choose'; total: number }
@@ -30,7 +36,7 @@ type State =
   | {
       step: 'done';
       lessons: Lesson[];
-      questions: FoundQuestion[];
+      questions: FoundItem[];
       range: PdfRange;
       total: number;
       /** The text of every page read, from `range.from` on; '' for a page left out. */
@@ -39,6 +45,13 @@ type State =
       skipped: number[];
     }
   | { step: 'failed'; reason: 'unreadable' | 'too-big' };
+
+/** Undoing an AI fix brings back the old text; a list the student chose for it stays. */
+const undoFix = (now: FoundItem, before: FoundItem): FoundItem =>
+  now.decided ? { ...before, kind: now.kind, decided: true } : before;
+
+/** A passage to memorise, in the author's words, split into short parts. */
+const memorizeParts = (q: FoundQuestion) => splitIntoParts(memorizeText(q));
 
 /**
  * A whole PDF: reads up to 20 pages (a short file whole; for a longer one the
@@ -67,7 +80,7 @@ export default function FileScreen() {
   const [aiReading, setAiReading] = useState<{ done: number; of: number } | null>(null);
   /** The question being fixed by the AI, and each fixed question as it was before, for going back. */
   const [fixingQ, setFixingQ] = useState<number | null>(null);
-  const [beforeFixQ, setBeforeFixQ] = useState<Record<number, FoundQuestion>>({});
+  const [beforeFixQ, setBeforeFixQ] = useState<Record<number, FoundItem>>({});
   /** Progress of "fix all": requests done of all. */
   const [fixingAll, setFixingAll] = useState<{ done: number; of: number } | null>(null);
   const alive = useRef(true);
@@ -87,7 +100,9 @@ export default function FileScreen() {
       const usable = pages.map((p) => (looksGarbled(p) ? '' : p));
       const found = organize(usable, (n) => s.pageN(n + from - 1));
       const lessons = found.lessons.filter((l) => !looksGarbled(`${l.title} ${l.text}`));
-      const questions = found.questions.filter((q) => !looksGarbled(`${q.question} ${q.answer}`));
+      const questions: FoundItem[] = found.questions
+        .filter((q) => !looksGarbled(`${q.question} ${q.answer}`))
+        .map((q) => ({ ...q, kind: guessKind(q) }));
       if (lessons.length === 0 && questions.length === 0 && skipped.length === 0) {
         setState({ step: 'failed', reason: 'unreadable' });
         return;
@@ -197,6 +212,20 @@ export default function FileScreen() {
       state.questions.forEach((q, i) => {
         const pick = questionPicks[i];
         if (!pick?.include) return;
+        if (q.kind === 'memorize') {
+          // The author's explanation: memorised in his words, part by part, never asked as a question.
+          const parts = memorizeParts(q);
+          parts.forEach((part, j) => {
+            pages.push({
+              kind: 'text',
+              uri: '',
+              label: s.partOf(q.lesson || s.memorizeTitle, j + 1, parts.length),
+              text: part,
+              important: pick.important,
+            });
+          });
+          return;
+        }
         pages.push({
           kind: 'text',
           uri: '',
@@ -332,7 +361,7 @@ export default function FileScreen() {
                 ...st,
                 questions: st.questions.map((x, j) => {
                   const k = indices.indexOf(j);
-                  return k < 0 || !fixed[k] ? x : { ...x, question: fixed[k].question, answer: fixed[k].answer };
+                  return k < 0 || !fixed[k] ? x : applyFix(x, fixed[k]);
                 }),
               }
             : st,
@@ -348,7 +377,7 @@ export default function FileScreen() {
 
   const undoAllFixes = () => {
     setState((st) =>
-      st.step === 'done' ? { ...st, questions: st.questions.map((x, j) => beforeFixQ[j] ?? x) } : st,
+      st.step === 'done' ? { ...st, questions: st.questions.map((x, j) => (beforeFixQ[j] ? undoFix(x, beforeFixQ[j]) : x)) } : st,
     );
     setBeforeFixQ({});
   };
@@ -356,8 +385,18 @@ export default function FileScreen() {
   const undoFixQuestion = (i: number) => {
     const old = beforeFixQ[i];
     if (!old) return;
-    setState((st) => (st.step === 'done' ? { ...st, questions: st.questions.map((x, j) => (j === i ? old : x)) } : st));
+    setState((st) => (st.step === 'done' ? { ...st, questions: st.questions.map((x, j) => (j === i ? undoFix(x, old) : x)) } : st));
     setBeforeFixQ(({ [i]: _, ...rest }) => rest);
+  };
+
+  /** The student moves a found pair to memorising or keeps it as a question; the AI will not change it back. */
+  const setKind = (i: number, kind: FoundKind) => {
+    haptic();
+    setState((st) =>
+      st.step === 'done'
+        ? { ...st, questions: st.questions.map((x, j) => (j === i ? { ...x, kind, decided: true } : x)) }
+        : st,
+    );
   };
 
   const toggle = (which: 'lesson' | 'question', i: number, key: keyof Choice) => {
@@ -366,10 +405,52 @@ export default function FileScreen() {
     set((picks) => picks.map((p, j) => (j === i ? { ...p, [key]: !p[key] } : p)));
   };
 
+  /**
+   * Under a found pair: the warning when its question is unclear on its own, the choice when
+   * it may be explanation rather than a question, and a way to move it between the two lists.
+   */
+  const kindControls = (i: number, item: FoundItem, dir: 'rtl' | 'ltr') => {
+    if (item.kind === 'memorize') {
+      return (
+        <View style={{ alignSelf: 'flex-start', marginTop: Spacing.one }}>
+          <Button small variant="ghost" icon="help-circle-outline" title={s.keepAsQuestion} onPress={() => setKind(i, 'question')} />
+        </View>
+      );
+    }
+    return (
+      <View style={{ gap: Spacing.one, marginTop: Spacing.one }}>
+        {item.warning ? (
+          <Row align="flex-start" gap={Spacing.one}>
+            <Icon name="alert-circle-outline" size={18} color={c.warning} />
+            <Txt variant="caption" dir={dir} style={{ flex: 1, color: c.warning }}>
+              {s.unclearQuestion(item.warning)}
+            </Txt>
+          </Row>
+        ) : null}
+        {item.kind === 'unsure' ? (
+          <>
+            <Txt variant="caption" style={{ color: c.primary }}>
+              {s.unsureAsk}
+            </Txt>
+            <Row gap={Spacing.two} style={{ flexWrap: 'wrap' }}>
+              <Button small variant="secondary" icon="repeat-outline" title={s.memorizeWhole} onPress={() => setKind(i, 'memorize')} />
+              <Button small variant="ghost" icon="help-circle-outline" title={s.keepAsQuestion} onPress={() => setKind(i, 'question')} />
+            </Row>
+          </>
+        ) : (
+          <View style={{ alignSelf: 'flex-start' }}>
+            <Button small variant="ghost" icon="repeat-outline" title={s.moveToMemorize} onPress={() => setKind(i, 'memorize')} />
+          </View>
+        )}
+      </View>
+    );
+  };
+
   const row = (which: 'lesson' | 'question', i: number, title: string, sub: string) => {
     const pick = (which === 'lesson' ? lessonPicks : questionPicks)[i];
     if (!pick) return null;
     const fixed = which === 'question' && !!beforeFixQ[i];
+    const item = which === 'question' && state.step === 'done' ? state.questions[i] : undefined;
     const canFix = which === 'question' && pick.include && aiAvailable();
     const dir = detectLanguage(title + ' ' + sub) === 'ar' ? 'rtl' : 'ltr';
     return (
@@ -387,9 +468,10 @@ export default function FileScreen() {
             <Txt bold dir={dir} numberOfLines={fixed ? undefined : 3}>
               {title}
             </Txt>
-            <Txt variant="caption" muted dir={dir} numberOfLines={fixed ? undefined : 2}>
+            <Txt variant="caption" muted dir={dir} numberOfLines={fixed || item?.kind === 'memorize' ? undefined : 2}>
               {sub}
             </Txt>
+            {item ? kindControls(i, item, dir) : null}
             {fixed ? (
               <Row gap={Spacing.two} style={{ marginTop: Spacing.one, flexWrap: 'wrap' }}>
                 <Txt variant="caption" style={{ color: c.primary }}>
@@ -427,8 +509,13 @@ export default function FileScreen() {
   const chosen =
     state.step === 'done'
       ? state.lessons.reduce((n, l, i) => n + (lessonPicks[i]?.include ? l.parts.length : 0), 0) +
-        questionPicks.filter((p) => p.include).length
+        state.questions.reduce(
+          (n, q, i) => n + (questionPicks[i]?.include ? (q.kind === 'memorize' ? memorizeParts(q).length : 1) : 0),
+          0,
+        )
       : 0;
+  const asked = state.step === 'done' ? state.questions.flatMap((q, i) => (q.kind === 'memorize' ? [] : [i])) : [];
+  const toMemorize = state.step === 'done' ? state.questions.flatMap((q, i) => (q.kind === 'memorize' ? [i] : [])) : [];
 
   return (
     <Screen title={s.fileTitle}>
@@ -527,7 +614,7 @@ export default function FileScreen() {
         <Animated.View entering={FadeInDown} style={{ gap: Spacing.four }}>
           <Card tone="primary">
             <Txt variant="heading">
-              {s.fileOrganized(s.lessonsCount(state.lessons.length), s.questionsCount(state.questions.length))}
+              {s.fileOrganized(s.lessonsCount(state.lessons.length), s.questionsCount(asked.length))}
             </Txt>
             {state.range.to - state.range.from + 1 < state.total ? (
               <Txt variant="caption" muted>
@@ -571,7 +658,7 @@ export default function FileScreen() {
             </Row>
           </Card>
 
-          {state.questions.length > 0 ? (
+          {asked.length > 0 ? (
             <Section
               title={s.questionsTitle}
               action={
@@ -599,7 +686,18 @@ export default function FileScreen() {
                 </Txt>
               ) : null}
               <View style={{ gap: Spacing.two }}>
-                {state.questions.map((q, i) => row('question', i, q.question, q.answer))}
+                {asked.map((i) => row('question', i, state.questions[i].question, state.questions[i].answer))}
+              </View>
+            </Section>
+          ) : null}
+
+          {toMemorize.length > 0 ? (
+            <Section title={s.memorizeTitle}>
+              <Txt variant="caption" muted>
+                {s.memorizeHint}
+              </Txt>
+              <View style={{ gap: Spacing.two }}>
+                {toMemorize.map((i) => row('question', i, state.questions[i].question, state.questions[i].answer))}
               </View>
             </Section>
           ) : null}
