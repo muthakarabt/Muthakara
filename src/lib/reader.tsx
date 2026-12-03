@@ -1,14 +1,12 @@
 /**
  * Reads text from page photos, best option first:
- *   1. the user's own Claude key, if they added one in Settings;
- *   2. the app's built-in AI (Claude through the app's server), unless turned off;
- *   3. the free on-device OCR, which is also the fallback whenever 1 or 2 fails
- *      (no internet, daily allowance used up).
+ *   1. the app's built-in AI (Claude through the app's server, which holds the key), unless turned off;
+ *   2. the free on-device OCR, which is also the fallback whenever 1 fails
+ *      (signed out, no internet, allowance used up).
  */
 import { useCallback } from 'react';
 
 import { useApp } from '@/lib/app-context';
-import { isClaudeKey, readPhoto } from '@/lib/claude';
 import { cloudRead } from '@/lib/cloud-ai';
 import { toImageData } from '@/lib/image-data';
 import { useOcr } from '@/lib/ocr';
@@ -16,9 +14,8 @@ import { useOcr } from '@/lib/ocr';
 export function useReader() {
   const { settings } = useApp();
   const ocr = useOcr();
-  const { aiKey, aiModel, aiCloud, deviceId } = settings;
-  const ownKey = isClaudeKey(aiKey);
-  const smart = ownKey || aiCloud;
+  const { aiCloud, deviceId } = settings;
+  const smart = aiCloud;
   const { recognize: ocrRecognize } = ocr;
 
   const recognize = useCallback(
@@ -27,14 +24,14 @@ export function useReader() {
       try {
         onProgress?.(0.15);
         const image = await toImageData(uri);
-        const text = ownKey ? await readPhoto(aiKey, aiModel, image) : await cloudRead(deviceId, image);
+        const text = await cloudRead(deviceId, image);
         onProgress?.(1);
         return text;
       } catch {
         return ocrRecognize(uri, onProgress);
       }
     },
-    [smart, ownKey, aiKey, aiModel, deviceId, ocrRecognize],
+    [smart, deviceId, ocrRecognize],
   );
 
   return {

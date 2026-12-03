@@ -95,8 +95,6 @@ export type Settings = {
   aiCloud: boolean;
   /** Random id for the built-in AI's daily allowance; not linked to the person. */
   deviceId: string;
-  /** Optional: the user's own Claude or Google key instead of the built-in AI (stays on the device). */
-  aiKey: string;
   /** Which Claude model reads photos and writes questions when the key is an Anthropic one. */
   aiModel: ClaudeModel;
   /** Access code for the Claude helper (checked by the Netlify Function; not the API key). */
@@ -123,7 +121,6 @@ export const DEFAULT_SETTINGS: Settings = {
   reminderPrompted: false,
   aiCloud: true,
   deviceId: '',
-  aiKey: '',
   aiModel: 'claude-opus-5-5',
   aiCode: '',
   breaksEnabled: true,
@@ -289,7 +286,9 @@ export async function logRecall(
 
 export async function getSettings(db: SQLiteDatabase): Promise<Settings> {
   const rows = await db.getAllAsync<{ key: string; value: string }>('SELECT key, value FROM settings');
-  const stored = Object.fromEntries(rows.map((r) => [r.key, JSON.parse(r.value)]));
+  // Older versions could keep a personal AI key here. AI now runs only on the server, so remove it.
+  if (rows.some((r) => r.key === 'aiKey')) await db.runAsync("DELETE FROM settings WHERE key = 'aiKey'");
+  const stored = Object.fromEntries(rows.filter((r) => r.key !== 'aiKey').map((r) => [r.key, JSON.parse(r.value)]));
   return { ...DEFAULT_SETTINGS, ...stored };
 }
 
