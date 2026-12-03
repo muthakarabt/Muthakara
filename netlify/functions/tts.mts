@@ -10,8 +10,9 @@
  * resource simply stops at its limit instead of charging). On top of that:
  * - every passage is synthesised once and kept, so playing it again costs nothing;
  * - TTS_MONTHLY_CHARS (default 450,000) stops new audio before the free allowance runs out;
+ * - only signed-in accounts can use it, so the allowance can't be used up from outside the app;
+ * - TTS_USER_DAILY (default 200) new passages per account per day;
  * - TTS_IP_DAILY (default 200) new passages per internet address per day;
- * - TTS_USER_DAILY (default 150) new passages per account per day;
  * - per-minute limits per account and address (../lib/rate-limit.ts).
  *
  * Settings (Netlify environment variables):
@@ -62,8 +63,9 @@ export default async (req: Request): Promise<Response> => {
   // Only signed-in accounts: the voice is paid for by the site.
   const caller = await signedIn(req);
   if (!caller) return fail(401, 'sign_in');
+  const { userId } = caller;
   // Even passages already made count here, so a script cannot hammer the function.
-  if (!(await burst(req, caller.userId, 'tts')).ok) return fail(429, 'limit');
+  if (!(await burst(req, userId, 'tts')).ok) return fail(429, 'limit');
 
   let body: { text?: unknown; lang?: unknown };
   try {
@@ -90,12 +92,12 @@ export default async (req: Request): Promise<Response> => {
   const [used, byIp, byUser] = await Promise.all([
     usage.get(`${month}/chars`).then((v) => Number(v) || 0),
     usage.get(`${day}/ip/${ip}`).then((v) => Number(v) || 0),
-    usage.get(`${day}/user/${caller.userId}`).then((v) => Number(v) || 0),
+    usage.get(`${day}/user/${userId}`).then((v) => Number(v) || 0),
   ]);
   if (
     used + text.length > num('TTS_MONTHLY_CHARS', 450_000) ||
     byIp >= num('TTS_IP_DAILY', 200) ||
-    byUser >= num('TTS_USER_DAILY', 150)
+    byUser >= num('TTS_USER_DAILY', 200)
   )
     return fail(429, 'limit');
 
@@ -127,7 +129,7 @@ export default async (req: Request): Promise<Response> => {
     clips.set(id, clip),
     usage.set(`${month}/chars`, String(used + text.length)),
     usage.set(`${day}/ip/${ip}`, String(byIp + 1)),
-    usage.set(`${day}/user/${caller.userId}`, String(byUser + 1)),
+    usage.set(`${day}/user/${userId}`, String(byUser + 1)),
   ]);
   return audio(clip);
 };

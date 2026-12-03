@@ -20,7 +20,7 @@ import { AccountProvider } from '@/lib/account';
 import { markActive } from '@/lib/activity';
 import { AppProvider, useApp } from '@/lib/app-context';
 import { DATABASE_NAME, migrate } from '@/lib/db';
-import { useSingleTab } from '@/lib/single-tab';
+import { tabMoving, useSingleTab } from '@/lib/single-tab';
 
 /** Shown when the app cannot start, instead of a blank page, so the person knows what to do. */
 function StartupHelp({ detail, onRetry }: { detail?: string; onRetry: () => void }) {
@@ -118,11 +118,18 @@ export default function RootLayout() {
     return () => document.removeEventListener('keydown', markActive);
   }, []);
   const slow = useSlow(15000);
+  const waited = useSlow(600);
   if (!tabReady && slow) return <StartupHelp onRetry={reloadPage} />;
   if (!tabReady) {
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: c.background }}>
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14, padding: 24, backgroundColor: c.background }}>
         <ActivityIndicator color={c.primary} />
+        {waited && tabMoving() ? (
+          // The browser lets only one tab open the study database at a time.
+          <Text style={{ color: c.textSecondary, textAlign: 'center', lineHeight: 22, maxWidth: 340 }}>
+            {'مذاكرة مفتوح في تبويب ثاني. المتصفح ما يسمح يفتح نفس البيانات في تبويبين، فنقفله هناك ونفتحه هنا. شغلك محفوظ.\nThe app is open in another tab. It can only run in one tab, so it is moving here. Nothing is lost.'}
+          </Text>
+        ) : null}
       </View>
     );
   }

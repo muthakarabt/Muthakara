@@ -1,18 +1,15 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
 import Animated, { ZoomIn } from 'react-native-reanimated';
 
-import { GAME_ICONS, GAME_ORDER } from '@/components/game-picker';
 import { Quiz, type QuizOutcome } from '@/components/quiz';
 import { useRewards } from '@/components/rewards';
-import { Button, Card, Empty, GradientCard, Icon, IconBadge, Pill, ProgressBar, Row, Screen, Txt } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
+import { Button, Empty, GradientCard, Icon, Pill, ProgressBar, Screen, Txt } from '@/components/ui';
 import { useSingleFlight } from '@/hooks/use-single-flight';
 import { useTheme } from '@/hooks/use-theme';
 import { useApp } from '@/lib/app-context';
-import { gameOf, gamePool, type GameType, type PageWithSubject } from '@/lib/db';
+import { gamePool, type PageWithSubject } from '@/lib/db';
 import { XP, ladderPoints, makeRound, shuffle, type SingleRound } from '@/lib/game';
 import { pickForDay, withName } from '@/lib/i18n';
 import { playSound } from '@/lib/sound';
@@ -20,19 +17,19 @@ import { todayStr } from '@/lib/srs';
 
 const ROUND_SIZE = 8;
 
-/** Builds a short session of questions from the user's own text. */
-function buildSession(pool: PageWithSubject[], game: GameType): SingleRound[] {
+/** Builds a short hint-ladder session from the user's own text. */
+function buildSession(pool: PageWithSubject[]): SingleRound[] {
   const steps: SingleRound[] = [];
   for (const card of shuffle(pool)) {
     if (steps.length >= ROUND_SIZE) break;
-    const r = makeRound(card, game);
+    const r = makeRound(card);
     if (r) steps.push(r);
   }
   return steps;
 }
 
 export default function Games() {
-  const params = useLocalSearchParams<{ subject?: string; game?: string }>();
+  const params = useLocalSearchParams<{ subject?: string }>();
   const subjectId = params.subject ? Number(params.subject) : undefined;
   const db = useSQLiteContext();
   const { s, settings } = useApp();
@@ -40,7 +37,6 @@ export default function Games() {
   const c = useTheme();
 
   const [pool, setPool] = useState<PageWithSubject[] | null>(null);
-  const [game, setGame] = useState<GameType | null>(params.game ? gameOf(params.game) : null);
   const [session, setSession] = useState<{ steps: SingleRound[] } | null>(null);
   const [index, setIndex] = useState(0);
   const [score, setScore] = useState({ right: 0, total: 0 });
@@ -56,10 +52,10 @@ export default function Games() {
     };
   }, [db, subjectId]);
 
-  // (Re)start a session whenever the game, the pool or the "again" counter changes.
+  // (Re)start a session whenever the pool or the "again" counter changes.
   useEffect(() => {
-    if (!pool || !game) return;
-    const built = buildSession(pool, game);
+    if (!pool) return;
+    const built = buildSession(pool);
     // Building is synchronous but cheap; schedule it so the state update happens outside the effect body.
     const t = setTimeout(() => {
       setSession({ steps: built });
@@ -67,7 +63,7 @@ export default function Games() {
       setScore({ right: 0, total: 0 });
     }, 0);
     return () => clearTimeout(t);
-  }, [pool, game, run]);
+  }, [pool, run]);
 
   /** `points` overrides the usual reward (the hint ladder pays less for each hint). */
   const finishStep = useSingleFlight(async (right: number, total: number, points: number = right * XP.gameCorrect) => {
@@ -81,7 +77,7 @@ export default function Games() {
     setIndex((i) => i + 1);
   });
 
-  const title = game ? s.games[game] : s.gamesTitle;
+  const title = s.gamesTitle;
 
   if (!pool) return <Screen title={title}>{null}</Screen>;
 
@@ -90,30 +86,6 @@ export default function Games() {
       <Screen title={title}>
         <Empty icon="game-controller-outline" tone="sky" text={s.nothingToPlay} />
         <Button title={s.backHome} icon="home-outline" onPress={() => router.back()} />
-      </Screen>
-    );
-  }
-
-  // Choose a game.
-  if (!game) {
-    return (
-      <Screen title={s.gamesTitle}>
-        <Txt muted>{s.gamesHint}</Txt>
-        <View style={{ gap: Spacing.two }}>
-          {GAME_ORDER.map((g) => (
-            <Card key={g} onPress={() => setGame(g)}>
-              <Row>
-                <IconBadge icon={GAME_ICONS[g]} tone="sky" size={48} />
-                <View style={{ flex: 1 }}>
-                  <Txt variant="heading">{s.games[g]}</Txt>
-                  <Txt variant="caption" muted>
-                    {s.gameDescs[g]}
-                  </Txt>
-                </View>
-              </Row>
-            </Card>
-          ))}
-        </View>
       </Screen>
     );
   }
@@ -141,7 +113,6 @@ export default function Games() {
           </GradientCard>
         </Animated.View>
         <Button icon="refresh" title={s.playAgain} onPress={() => setRun((r) => r + 1)} />
-        <Button variant="ghost" icon="grid-outline" title={s.gamesTitle} onPress={() => setGame(null)} />
         <Button variant="ghost" icon="home-outline" title={s.backHome} onPress={() => router.back()} />
       </Screen>
     );

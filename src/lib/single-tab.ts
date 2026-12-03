@@ -2,3 +2,7 @@
 export function useSingleTab(): boolean {
   return true;
 }
+
+export function tabMoving(): boolean {
+  return false;
+}

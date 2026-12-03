@@ -7,7 +7,6 @@ import { useCallback, useState } from 'react';
 import { Platform, View } from 'react-native';
 
 import { DatePicker } from '@/components/date-picker';
-import { GAME_ICONS, GamePicker } from '@/components/game-picker';
 import { RecallModePicker } from '@/components/recall-mode-picker';
 import {
   Button,
@@ -28,6 +27,7 @@ import {
   type IconName,
 } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
+import { useMediaUri } from '@/hooks/use-media-uri';
 import { useTheme } from '@/hooks/use-theme';
 import { useApp } from '@/lib/app-context';
 import {
@@ -36,14 +36,11 @@ import {
   listPages,
   renameSubject,
   setSubjectExam,
-  setSubjectGame,
-  type GameType,
   type Page,
   type Subject,
   getRecallPrefs,
   setRecallPrefs,
   type RecallPrefs,
-  gameOf,
 } from '@/lib/db';
 import { getWriteStrings } from '@/lib/write-strings';
 import { relativeDay } from '@/lib/i18n';
@@ -61,7 +58,6 @@ export default function SubjectScreen() {
   const [subject, setSubject] = useState<Subject | null>(null);
   const [pages, setPages] = useState<Page[]>([]);
   const [renaming, setRenaming] = useState<string | null>(null);
-  const [picking, setPicking] = useState(false);
   const [recall, setRecall] = useState<RecallPrefs | null>(null);
   const w = getWriteStrings(settings.language, settings.gender);
 
@@ -135,17 +131,10 @@ export default function SubjectScreen() {
     await load();
   };
 
-  const chooseGame = async (g: GameType) => {
-    await setSubjectGame(db, subjectId, g);
-    setPicking(false);
-    await load();
-  };
-
   const today = todayStr();
   const fresh = pages.filter((p) => !p.studied_on).length;
   const due = pages.filter((p) => p.due && p.due <= today).length;
   const playable = pages.some((p) => p.text.trim() || p.keywords.trim());
-  const game = gameOf(subject?.game);
 
   const addButtons: { icon: IconName; title: string; onPress: () => void }[] = [
     { icon: 'help-circle-outline', title: s.questionCard, onPress: () => router.push(`/question?subject=${subjectId}`) },
@@ -201,9 +190,9 @@ export default function SubjectScreen() {
         <Button
           variant="light"
           icon="game-controller-outline"
-          title={`${s.play} · ${s.games[game]}`}
+          title={`${s.play} · ${s.gamesTitle}`}
           disabled={!playable}
-          onPress={() => router.push(`/games?subject=${subjectId}&game=${game}`)}
+          onPress={() => router.push(`/games?subject=${subjectId}`)}
         />
       </GradientCard>
 
@@ -242,24 +231,6 @@ export default function SubjectScreen() {
         />
       ) : null}
 
-      <Section
-        title={s.testStyle}
-        action={
-          <Button
-            small
-            variant="secondary"
-            icon={picking ? 'close' : GAME_ICONS[game]}
-            title={picking ? s.cancel : s.games[game]}
-            onPress={() => setPicking((p) => !p)}
-          />
-        }>
-        {picking ? <GamePicker value={game} onChange={chooseGame} /> : (
-          <Txt variant="caption" muted>
-            {`${s.gameDescs[game]} · ${s.testStyleHint}`}
-          </Txt>
-        )}
-      </Section>
-
       {recall ? (
         <Section title={w.modeTitle}>
           <RecallModePicker
@@ -283,11 +254,7 @@ export default function SubjectScreen() {
               <Card key={p.id} onPress={() => router.push(`/page/${p.id}`)} style={{ padding: Spacing.three }}>
                 <Row>
                   {p.kind === 'image' && p.uri ? (
-                    <Image
-                      source={{ uri: p.uri }}
-                      style={{ width: 52, height: 52, borderRadius: Radius.small, backgroundColor: c.border }}
-                      contentFit="cover"
-                    />
+                    <Thumb uri={p.uri} />
                   ) : (
                     <IconBadge
                       icon={p.qa ? 'help-circle-outline' : p.kind === 'pdf' ? 'document-text-outline' : p.kind === 'read' ? 'book-outline' : 'reader-outline'}
@@ -329,6 +296,19 @@ export default function SubjectScreen() {
       <Button variant="danger" icon="trash-outline" title={s.deleteSubject} onPress={remove} />
 
     </Screen>
+  );
+}
+
+/** A page photo's small preview (on the web the photo is read from where it is kept). */
+function Thumb({ uri }: { uri: string }) {
+  const c = useTheme();
+  const shown = useMediaUri(uri);
+  return (
+    <Image
+      source={shown ? { uri: shown } : undefined}
+      style={{ width: 52, height: 52, borderRadius: Radius.small, backgroundColor: c.border }}
+      contentFit="cover"
+    />
   );
 }
 

@@ -133,37 +133,6 @@ function pickKeyWord(candidates: { word: string; index: number }[], rng: Rng) {
   return ranked[Math.floor(rng() * Math.min(3, ranked.length))];
 }
 
-// Fill the gap: one key word is hidden and typed from memory, with its first letter as a hint.
-
-export type ClozeRound = {
-  type: 'cloze';
-  cardId: number;
-  subject: string;
-  /** The question on a question card; the blank is in its answer. */
-  prompt?: string;
-  before: string;
-  after: string;
-  answer: string;
-  /** The start of the hidden word (e.g. "الم…"), shown in the blank. */
-  hint: string;
-};
-
-export function makeCloze(card: PlayCard, rng: Rng = Math.random): ClozeRound | null {
-  const text = passageOf(card);
-  const candidates = candidateWords(text);
-  if (candidates.length < 2) return null; // a single word leaves no context to recall from
-  const pick = pickKeyWord(candidates, rng);
-  return {
-    type: 'cloze',
-    cardId: card.id,
-    subject: card.subject_title,
-    before: text.slice(0, pick.index),
-    after: text.slice(pick.index + pick.word.length),
-    answer: pick.word,
-    hint: firstLetters(pick.word),
-  };
-}
-
 // Write it from memory (typed answer)
 
 export type TypeRound = {
@@ -233,46 +202,6 @@ export function makeTypeRound(card: PlayCard, rng: Rng = Math.random): TypeRound
   };
 }
 
-// Put the words in order
-
-export type OrderRound = {
-  type: 'order';
-  cardId: number;
-  subject: string;
-  prompt?: string;
-  /** The words in the right order. */
-  answer: string[];
-  /** Indexes into `answer`, shuffled. */
-  shuffled: number[];
-};
-
-export function makeOrderRound(card: PlayCard, rng: Rng = Math.random, maxWords = 9): OrderRound | null {
-  const all = passageOf(card).split(/\s+/).filter(Boolean);
-  if (all.length < 3) return null;
-  let start = 0;
-  if (all.length > maxWords) {
-    // Prefer starting right after a sentence end so the piece makes sense on its own.
-    const starts = [0, ...all.flatMap((w, i) => (/[.!?؟؛]$/u.test(w) && i + 1 < all.length - 2 ? [i + 1] : []))].filter(
-      (i) => i <= all.length - 3,
-    );
-    start = starts[Math.floor(rng() * starts.length)];
-  }
-  const answer = all.slice(start, start + maxWords);
-  let shuffled = shuffle(
-    answer.map((_, i) => i),
-    rng,
-  );
-  // Never hand over the answer already solved.
-  if (shuffled.every((v, i) => v === i)) shuffled = [...shuffled.slice(1), shuffled[0]];
-  return { type: 'order', cardId: card.id, subject: card.subject_title, answer, shuffled };
-}
-
-/** Share of words in the right place. */
-export function orderScore(answer: readonly string[], attempt: readonly string[]): number {
-  if (!answer.length) return 0;
-  return answer.filter((w, i) => attempt[i] === w).length / answer.length;
-}
-
 // Question cards
 
 /** Type the whole answer: only for short answers, long ones are tested in parts. */
@@ -281,29 +210,6 @@ export function makeAnswerRound(card: PlayCard): TypeRound | null {
   const answer = card.text.trim().replace(/\s+/g, ' ');
   if (answer.split(' ').length > 4) return null;
   return { type: 'type', cardId: card.id, subject: card.subject_title, prompt: card.question.trim(), before: '', after: '', answer };
-}
-
-type QaGame = 'answer' | 'cloze' | 'type' | 'order';
-
-/** A question card gets a different kind of question each time. */
-export function makeQaRound(
-  card: PlayCard,
-  game: SingleGame | 'mix',
-  rng: Rng = Math.random,
-): SingleRound | null {
-  const prompt = card.question.trim();
-  const answerCard = { ...card, keywords: '' };
-  const all: QaGame[] = shuffle(['answer', 'cloze', 'type', 'order'] as QaGame[], rng);
-  const order: QaGame[] = game === 'mix' ? all : [game, ...all.filter((g) => g !== game)];
-  for (const g of order) {
-    let r: SingleRound | null = null;
-    if (g === 'answer') r = makeAnswerRound(card);
-    else if (g === 'cloze') r = makeCloze(answerCard, rng);
-    else if (g === 'type') r = makeTypeRound(answerCard, rng);
-    else r = makeOrderRound(answerCard, rng);
-    if (r) return { ...r, prompt };
-  }
-  return null;
 }
 
 // Hint ladder
@@ -349,26 +255,10 @@ export function makeLadderRound(card: PlayCard, rng: Rng = Math.random): TypeRou
 
 // Choosing a round
 
-export type SingleRound = ClozeRound | TypeRound | OrderRound;
-export type SingleGame = 'cloze' | 'type' | 'order';
+/** The only kind of round left: typed from memory, with the hint ladder or (exam cram) "finish it". */
+export type SingleRound = TypeRound;
 
-/** Builds one round for a card, trying the requested game first and falling back to any that fits. */
-export function makeRound(
-  card: PlayCard,
-  requested: SingleGame | 'mix' | 'ladder',
-  rng: Rng = Math.random,
-): SingleRound | null {
-  if (requested === 'ladder') {
-    const r = makeLadderRound(card, rng);
-    if (r) return r;
-  }
-  const game = requested === 'ladder' ? 'mix' : requested;
-  if (isQa(card)) return makeQaRound(card, game, rng);
-  const order: SingleGame[] =
-    game === 'mix' ? shuffle(['cloze', 'type', 'order'] as SingleGame[], rng) : [game, 'cloze', 'type', 'order'];
-  for (const g of order) {
-    const r = g === 'cloze' ? makeCloze(card, rng) : g === 'type' ? makeTypeRound(card, rng) : makeOrderRound(card, rng);
-    if (r) return r;
-  }
-  return null;
+/** Builds the hint-ladder round for a card, or null when the passage is too short to test. */
+export function makeRound(card: PlayCard, rng: Rng = Math.random): SingleRound | null {
+  return makeLadderRound(card, rng);
 }
