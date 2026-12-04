@@ -13,7 +13,7 @@ import { useAccount } from '@/lib/account';
 import { AiError } from '@/lib/ai';
 import { FIX_QA_PAGES, HelperError, aiAuthorText, aiAvailable, aiFixQuestions, aiFixReading } from '@/lib/claude-helper';
 import { cloudRead } from '@/lib/cloud-ai';
-import { addPages, type NewPage } from '@/lib/db';
+import { addPages, getPdfSaved, markPdfSaved, type NewPage } from '@/lib/db';
 import { applyFix, guessKind, memorizeText, type FoundKind } from '@/lib/found-kind';
 import { takePendingFile } from '@/lib/import-queue';
 import { suggestBookKind, type BookKind } from '@/lib/book-kind';
@@ -21,6 +21,7 @@ import { MATN_PAGES, explainOf, matnBatches, matnContext, type AuthorPassage } f
 import { persistFile } from '@/lib/media';
 import { useOcr } from '@/lib/ocr';
 import { organize, type FoundQuestion, type Lesson } from '@/lib/organize';
+import { nextPart, partsKey, pdfParts } from '@/lib/pdf-parts';
 import { MAX_PDF_PAGES, checkRange, defaultRange, type PdfRange } from '@/lib/pdf-range';
 import { looksGarbled } from '@/lib/text-quality';
 import { detectLanguage, splitIntoParts } from '@/lib/text';
@@ -87,6 +88,8 @@ export default function FileScreen() {
   const [fromText, setFromText] = useState('1');
   const [toText, setToText] = useState(String(MAX_PDF_PAGES));
   const [rangeError, setRangeError] = useState<'invalid' | 'too-many' | null>(null);
+  /** Pages of this file already saved into this subject before, for the parts' ✓. */
+  const [savedRanges, setSavedRanges] = useState<PdfRange[]>([]);
   /**
    * 'marked' (the default): the explanation comes first and stays whole for memorising, and only
    * pairs the author marked "س" / "ج" become questions. 'all': questions are also taken out of it.
@@ -206,7 +209,21 @@ export default function FileScreen() {
         setPageCount(total);
         if (total <= 0) setState({ step: 'failed', reason: 'unreadable' });
         else if (total <= MAX_PDF_PAGES) read(defaultRange(total), total);
-        else setState({ step: 'choose', total });
+        else {
+          // A long file: show its parts of 20, with a ✓ on the ones saved before, and offer the next.
+          getPdfSaved(db, partsKey(subjectId, file.name, total))
+            .then((saved) => {
+              if (!alive.current) return;
+              setSavedRanges(saved);
+              const next = nextPart(pdfParts(total, saved));
+              if (next) {
+                setFromText(String(next.from));
+                setToText(String(next.to));
+              }
+            })
+            .catch(() => {});
+          setState({ step: 'choose', total });
+        }
       })
       .catch((e: Error) => {
         if (alive.current) setState({ step: 'failed', reason: e.message === 'too-big' ? 'too-big' : 'unreadable' });
@@ -214,6 +231,12 @@ export default function FileScreen() {
     // Only once the engine is ready; `read` changes with the language and must not restart it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [file, status, countPages]);
+
+  const startPart = (range: PdfRange) => {
+    if (progress.step !== 'choose') return;
+    setRangeError(null);
+    read(range, progress.total);
+  };
 
   const startChosen = () => {
     if (progress.step !== 'choose') return;
@@ -286,6 +309,7 @@ export default function FileScreen() {
       // Stressed parts first, so a short session covers them.
       pages.sort((a, b) => Number(!!b.important) - Number(!!a.important));
       await addPages(db, subjectId, pages);
+      if (file && state.total > MAX_PDF_PAGES) await markPdfSaved(db, partsKey(subjectId, file.name, state.total), state.range).catch(() => {});
       haptic('success');
       toast({ icon: 'checkmark-circle', title: s.partsCount(pages.length) });
       router.back();
@@ -645,10 +669,61 @@ export default function FileScreen() {
 
       {state.step === 'choose' ? (
         <Animated.View entering={FadeInDown} style={{ gap: Spacing.three }}>
+          <Card tone="primary">
+            <Row>
+              <Icon name="bulb-outline" color={c.primary} />
+              <Txt style={{ flex: 1 }}>{s.pdfPartsTip(MAX_PDF_PAGES)}</Txt>
+            </Row>
+          </Card>
           <Card>
             <Txt variant="heading">{s.pdfPagesTotal(state.total)}</Txt>
+            {(() => {
+              const parts = pdfParts(state.total, savedRanges);
+              const next = nextPart(parts);
+              const started = parts.some((p) => p.done);
+              return (
+                <>
+                  {next ? (
+                    <Button
+                      icon="play-outline"
+                      title={started ? s.pdfContinue(next.from, next.to) : s.pdfStartFirst(next.from, next.to)}
+                      onPress={() => startPart(next)}
+                    />
+                  ) : (
+                    <Txt style={{ color: c.primary }}>{s.pdfAllPartsDone}</Txt>
+                  )}
+                  <Txt variant="caption" muted>
+                    {s.pdfPartsTitle}
+                  </Txt>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two }}>
+                    {parts.map((p) => (
+                      <Pressable
+                        key={p.from}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: p.done }}
+                        onPress={() => startPart(p)}
+                        style={{
+                          paddingVertical: Spacing.two,
+                          paddingHorizontal: Spacing.three,
+                          borderRadius: 12,
+                          borderWidth: 1,
+                          borderColor: p.done ? c.primary : c.border,
+                          backgroundColor: p.done ? c.primarySoft : 'transparent',
+                        }}>
+                        <Txt variant="caption" style={{ color: p.done ? c.primary : c.text }}>
+                          {p.done ? '✓ ' : ''}
+                          {p.from}–{p.to}
+                        </Txt>
+                      </Pressable>
+                    ))}
+                  </View>
+                </>
+              );
+            })()}
+          </Card>
+          <Card>
             <Txt variant="caption" muted>
-              {s.pdfChooseHint(MAX_PDF_PAGES)}
+              {s.pdfOrType}
             </Txt>
             <Row>
               <View style={{ flex: 1 }}>

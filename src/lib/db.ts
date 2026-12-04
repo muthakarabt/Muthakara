@@ -6,6 +6,8 @@ import { addDays, afterReview, afterStudy, capForExam, todayStr, type Grade } fr
 import { dropUnusedMedia, migrateMedia, storeInline } from '@/lib/media-store';
 import { migrateSync } from '@/lib/sync';
 import { takeTurns } from '@/lib/turns';
+import { addSaved, readSaved } from '@/lib/pdf-parts';
+import type { PdfRange } from '@/lib/pdf-range';
 
 export const DATABASE_NAME = 'muthakara.db';
 
@@ -146,6 +148,10 @@ export async function migrate(db: SQLiteDatabase): Promise<void> {
       ai_correct INTEGER,
       ai_percent INTEGER,
       final_percent INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS pdf_parts (
+      key TEXT PRIMARY KEY,
+      ranges TEXT NOT NULL
     );
   `);
   // One transaction: if the app closes half way, nothing is applied and the next
@@ -715,5 +721,21 @@ export async function gamePool(db: SQLiteDatabase, subjectId?: number): Promise<
      WHERE (TRIM(p.text) <> '' OR TRIM(p.keywords) <> '') AND ${STUDIED} ${where}
      ORDER BY (p.studied_on IS NULL), RANDOM() LIMIT 60`,
     ...params,
+  );
+}
+
+// ---------- parts of long PDFs (src/lib/pdf-parts.ts) ----------
+
+export async function getPdfSaved(db: SQLiteDatabase, key: string): Promise<PdfRange[]> {
+  const row = await db.getFirstAsync<{ ranges: string }>('SELECT ranges FROM pdf_parts WHERE key = ?', key);
+  return readSaved(row?.ranges);
+}
+
+export async function markPdfSaved(db: SQLiteDatabase, key: string, range: PdfRange): Promise<void> {
+  const next = addSaved(await getPdfSaved(db, key), range);
+  await db.runAsync(
+    'INSERT INTO pdf_parts (key, ranges) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET ranges = excluded.ranges',
+    key,
+    JSON.stringify(next),
   );
 }

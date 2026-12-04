@@ -595,6 +595,7 @@ export async function wipeLocalData(db: SyncDb): Promise<void> {
       await db.runAsync(`DELETE FROM ${table}`);
     }
     await db.execAsync('DELETE FROM media_blobs').catch(() => {});
+    await db.execAsync('DELETE FROM pdf_parts').catch(() => {});
     await db.runAsync("DELETE FROM settings WHERE key != 'deviceId'");
   });
 }

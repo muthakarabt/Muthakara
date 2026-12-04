@@ -190,6 +190,13 @@ function arabic(f: boolean, profile: Profile) {
     pdfFrom: 'من صفحة',
     pdfTo: 'إلى صفحة',
     pdfReadPages: 'اقرأ هذي الصفحات',
+    pdfPartsTip: (max: number) =>
+      `الأفضل ${max} صفحة كل مرة: تركيزك فيها أعمق، والأسئلة أقوى، والحفظ أسهل من الكتاب كله دفعة وحدة.`,
+    pdfContinue: (from: number, to: number) => `${g('كمّل', 'كمّلي')} الصفحات ${from}–${to}`,
+    pdfStartFirst: (from: number, to: number) => `${g('ابدأ', 'ابدئي')} بالصفحات ${from}–${to}`,
+    pdfAllPartsDone: 'خلصت كل أجزاء هذا الملف ✓',
+    pdfPartsTitle: 'أجزاء الملف',
+    pdfOrType: g('أو اكتب الصفحات بنفسك', 'أو اكتبي الصفحات بنفسك'),
     pdfTooManyPages: (max: number) => g(`${max} صفحة بالكثير. قسّمها على أكثر من مرة.`, `${max} صفحة بالكثير. قسّميها على أكثر من مرة.`),
     pdfBadRange: (total: number) =>
       g(
@@ -796,6 +803,12 @@ function english(profile: Profile): Dict {
     pdfFrom: 'From page',
     pdfTo: 'To page',
     pdfReadPages: 'Read these pages',
+    pdfPartsTip: (max) => `${max} pages at a time works best: you focus deeper, the questions are sharper, and it's easier to memorise than the whole book at once.`,
+    pdfContinue: (from, to) => `Continue with pages ${from}–${to}`,
+    pdfStartFirst: (from, to) => `Start with pages ${from}–${to}`,
+    pdfAllPartsDone: 'Every part of this file is done ✓',
+    pdfPartsTitle: 'Parts of the file',
+    pdfOrType: 'Or type the pages yourself',
     pdfTooManyPages: (max) => `${max} pages at most. Split it over more than one go.`,
     pdfBadRange: (total) => `Use page numbers from 1 to ${total}, the first no bigger than the second.`,
 
