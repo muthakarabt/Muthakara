@@ -12,7 +12,8 @@
  * - TTS_MONTHLY_CHARS (default 450,000) stops new audio before the free allowance runs out;
  * - only signed-in accounts can use it, so the allowance can't be used up from outside the app;
  * - TTS_USER_DAILY (default 200) new passages per account per day;
- * - TTS_IP_DAILY (default 200) new passages per internet address per day.
+ * - TTS_IP_DAILY (default 200) new passages per internet address per day;
+ * - per-minute limits per account and address (../lib/rate-limit.ts).
  *
  * Settings (Netlify environment variables):
  *   AZURE_SPEECH_KEY     key 1 of the Speech resource in the Azure portal
@@ -21,6 +22,7 @@
 import { getStore } from '@netlify/blobs';
 
 import { signedIn } from '../lib/auth.ts';
+import { burst, clientIp } from '../lib/rate-limit.ts';
 
 const MAX_CHARS = 1500;
 const VOICES = {
@@ -62,6 +64,8 @@ export default async (req: Request): Promise<Response> => {
   const caller = await signedIn(req);
   if (!caller) return fail(401, 'sign_in');
   const { userId } = caller;
+  // Even passages already made count here, so a script cannot hammer the function.
+  if (!(await burst(req, userId, 'tts')).ok) return fail(429, 'limit');
 
   let body: { text?: unknown; lang?: unknown };
   try {
@@ -84,7 +88,7 @@ export default async (req: Request): Promise<Response> => {
   const usage = getStore('tts-usage');
   const month = new Date().toISOString().slice(0, 7);
   const day = new Date().toISOString().slice(0, 10);
-  const ip = (req.headers.get('x-nf-client-connection-ip') ?? 'unknown').replace(/[^\w.:-]/g, '');
+  const ip = clientIp(req);
   const [used, byIp, byUser] = await Promise.all([
     usage.get(`${month}/chars`).then((v) => Number(v) || 0),
     usage.get(`${day}/ip/${ip}`).then((v) => Number(v) || 0),

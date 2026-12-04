@@ -17,6 +17,7 @@ import { getStore } from '@netlify/blobs';
 
 import { SUPABASE_KEY, SUPABASE_URL } from '../../src/lib/supabase-config.ts';
 import { signedIn } from './auth.ts';
+import { burst, clientIp } from './rate-limit.ts';
 
 const num = (name: string, fallback: number) => Number(process.env[name]) || fallback;
 
@@ -72,8 +73,11 @@ export async function admit(req: Request, kind: string, spendsFree = true): Prom
   if (left === null) return { ok: false, status: 401, error: 'sign_in' };
   const unlimited = isUnlimited(email);
   if (spendsFree && left <= 0 && !unlimited) return { ok: false, status: 402, error: 'free_used' };
+  // Bursts first: a refused burst should not use up the day's allowance.
+  const quick = await burst(req, userId, spendsFree ? 'ai' : 'check');
+  if (!quick.ok) return { ok: false, status: 429, error: 'limit' };
   const day = new Date().toISOString().slice(0, 10);
-  const ip = (req.headers.get('x-nf-client-connection-ip') ?? 'unknown').replace(/[^\w.:-]/g, '');
+  const ip = clientIp(req);
   const allowed = await take([
     [`${day}/total`, num('AI_TOTAL_DAILY', 1000)],
     [`${day}/${kind}`, 0],
