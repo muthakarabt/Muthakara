@@ -38,6 +38,9 @@ function reply(status: number, body: unknown): Response {
   });
 }
 
+/** A photo sent for reading, as base64 (about 3.4 MB of image; Claude takes up to 5 MB). */
+const MAX_IMAGE_B64 = 4_500_000;
+
 // Rough cost per request with Claude Haiku 5.5, in US dollars.
 const KINDS = [
   ['read', 'صور', 0.0004],
@@ -123,7 +126,15 @@ export default async (req: Request): Promise<Response> => {
   }
   const device = String(body?.device ?? '').replace(/[^\w-]/g, '').slice(0, 64);
   if (!device) return reply(400, { error: 'bad' });
-  if (body.action === 'read' && !(body.image?.base64 && /^image\/(jpeg|png)$/.test(body.image.mediaType)))
+  if (
+    body.action === 'read' &&
+    !(
+      typeof body.image?.base64 === 'string' &&
+      body.image.base64.length <= MAX_IMAGE_B64 &&
+      /^[A-Za-z0-9+/=]+$/.test(body.image.base64) &&
+      /^image\/(jpeg|png)$/.test(body.image.mediaType)
+    )
+  )
     return reply(400, { error: 'bad' });
   if (body.action === 'questions' && !(typeof body.text === 'string' && body.text.trim()))
     return reply(400, { error: 'bad' });
