@@ -514,6 +514,9 @@ function arabic(f: boolean, profile: Profile) {
     aiNeedsAccount: g('سجّل دخول وتحصل على 5 استخدامات مجانية للذكاء.', 'سجّلي دخول وتحصلين على 5 استخدامات مجانية للذكاء.'),
     aiSignIn: g('سجّل دخول', 'سجّلي دخول'),
     aiSubscribe: g('اشترك في مذاكرة برو', 'اشتركي في مذاكرة برو'),
+    proTitle: 'مذاكرة برو',
+    proHint: (n: number) =>
+      `باقي لك ${n === 1 ? 'استخدام واحد مجاني' : n === 2 ? 'استخدامين مجانيين' : `${n} استخدامات مجانية`} للذكاء. ${g('اشترك وكمّل', 'اشتركي وكمّلي')} قراءة الصور وكتابة الأسئلة بدون ما تخلص.`,
     aiSubscribed: g('مشترك في مذاكرة برو: الذكاء مفتوح لك.', 'مشتركة في مذاكرة برو: الذكاء مفتوح لك.'),
     aiSubscribeHint: g('اشتراك شهري، وتقدر تلغيه متى ما بغيت. بعد الدفع ارجع هنا وبيتفعّل خلال دقيقة.', 'اشتراك شهري، وتقدرين تلغينه متى ما بغيتي. بعد الدفع ارجعي هنا وبيتفعّل خلال دقيقة.'),
     aiErrors: {
@@ -1051,6 +1054,8 @@ function english(profile: Profile): Dict {
     aiNeedsAccount: 'Sign in to get 5 free AI uses.',
     aiSignIn: 'Sign in',
     aiSubscribe: 'Subscribe to Muthakara Pro',
+    proTitle: 'Muthakara Pro',
+    proHint: (n) => `${n} free AI ${n === 1 ? 'use' : 'uses'} left. Subscribe to keep reading photos and writing questions without running out.`,
     aiSubscribed: 'Subscribed to Muthakara Pro: AI is open for you.',
     aiSubscribeHint: 'Monthly, cancel any time. After paying, come back here and it turns on within a minute.',
     aiErrors: {
