@@ -7,6 +7,8 @@ import { Button, Card, IconBadge, Input, Row, Screen, Section, Segmented, Steppe
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAccount } from '@/lib/account';
+import { ARABIC_VOICES, cloudVoiceAvailable, setArabicVoice, type ArabicVoice } from '@/lib/cloud-voice';
+import { readAloud } from '@/lib/speech';
 import { aiAvailable } from '@/lib/claude-helper';
 import { useApp } from '@/lib/app-context';
 import type { Profile } from '@/lib/db';
@@ -156,6 +158,23 @@ export default function Settings() {
               onChange={(v) => updateSettings({ listenRepeats: v })}
             />
           </View>
+          {cloudVoiceAvailable() ? (
+            <View style={{ gap: Spacing.two }}>
+              <Txt>{s.readingVoice}</Txt>
+              <Segmented<ArabicVoice>
+                options={ARABIC_VOICES.map((v) => ({ value: v, label: s.voiceNames[v] }))}
+                value={settings.arVoice}
+                onChange={(arVoice) => {
+                  setArabicVoice(arVoice);
+                  void updateSettings({ arVoice });
+                  readAloud(s.voiceSample, { repeats: 1 });
+                }}
+              />
+              <Txt variant="caption" muted>
+                {s.readingVoiceHint}
+              </Txt>
+            </View>
+          ) : null}
         </Card>
       </Section>
 
