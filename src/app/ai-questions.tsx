@@ -8,9 +8,8 @@ import { useRewards } from '@/components/rewards';
 import { Button, Card, Icon, ProgressBar, Row, Screen, Txt, haptic } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { AiError, generateQuestions, type AiQuestion } from '@/lib/ai';
+import { AiError, type AiQuestion } from '@/lib/ai';
 import { useApp } from '@/lib/app-context';
-import { isClaudeKey, writeQuestions } from '@/lib/claude';
 import { cloudQuestions } from '@/lib/cloud-ai';
 import { addPages, listPages, type Page } from '@/lib/db';
 import { detectLanguage } from '@/lib/text';
@@ -39,15 +38,14 @@ function chunks(pages: Page[], size = 2500): string[] {
 }
 
 /**
- * Writes question cards from the subject's passages with the built-in AI (or
- * the user's own Claude/Gemini key). The user picks which to keep and stars what the teacher stressed.
+ * Writes question cards from the subject's passages with the built-in AI (through the site's server). The user picks which to keep and stars what the teacher stressed.
  */
 export default function AiQuestionsScreen() {
   const { subject } = useLocalSearchParams<{ subject: string }>();
   const subjectId = Number(subject);
   const db = useSQLiteContext();
   const { s, settings } = useApp();
-  const canAi = !!settings.aiKey || settings.aiCloud;
+  const canAi = settings.aiCloud;
   const { toast } = useRewards();
   const c = useTheme();
   const [passages, setPassages] = useState<Page[] | null>(null);
@@ -70,11 +68,7 @@ export default function AiQuestionsScreen() {
         const words = text.split(/\s+/).length;
         const count = Math.max(3, Math.min(8, Math.round(words / 45)));
         const lang = detectLanguage(text);
-        const found = isClaudeKey(settings.aiKey)
-          ? await writeQuestions(settings.aiKey, settings.aiModel, text, lang, count)
-          : settings.aiKey
-            ? await generateQuestions(settings.aiKey, text, lang, count)
-            : await cloudQuestions(settings.deviceId, text, lang, count);
+        const found = await cloudQuestions(settings.deviceId, text, lang, count);
         setItems((prev) => [...prev, ...found.map((q) => ({ ...q, include: true, important: false }))]);
         setState({ step: 'working', done: i + 1, total: groups.length });
       }

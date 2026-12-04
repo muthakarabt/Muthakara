@@ -1,25 +1,21 @@
 /**
- * Optional: Claude reads page photos directly (far better than on-device OCR
- * for Arabic) and writes study questions. Uses the user's own Anthropic API key,
- * kept in Settings on their device; the photo or text is sent to Anthropic only
- * when one of these functions runs.
+ * SERVER ONLY: Claude reads page photos (far better than on-device OCR for Arabic)
+ * and writes study questions. Used by netlify/functions/ai.mts with the site's key,
+ * which never reaches the app. The app itself may import only the types from here
+ * (an ESLint rule enforces it), and the calls refuse to run in a browser.
  */
 import { AiError, type AiQuestion } from './ai';
 
-export const CLAUDE_KEY_URL = 'https://console.anthropic.com/settings/keys';
-
 export type ClaudeModel = 'claude-opus-5-5' | 'claude-sonnet-5-5' | 'claude-haiku-5-5';
 export const CLAUDE_MODELS: ClaudeModel[] = ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'];
-
-export function isClaudeKey(key: string): boolean {
-  return key.trim().startsWith('sk-ant-');
-}
 
 /**
  * Plain HTTP rather than the official SDK: the SDK's modules have an import
  * cycle that crashes the app at startup under Metro (React Native / Expo web).
  */
 async function callClaude(key: string, model: ClaudeModel, body: Record<string, unknown>): Promise<string> {
+  // A key in a web page can be read by anyone who opens it.
+  if (typeof document !== 'undefined') throw new AiError('key');
   // Opus and Sonnet: if a safety check declines, let the API retry on a fallback model it picks.
   const fallback = model !== 'claude-haiku-5-5';
   let res: Response;
@@ -30,8 +26,6 @@ async function callClaude(key: string, model: ClaudeModel, body: Record<string, 
         'content-type': 'application/json',
         'x-api-key': key.trim(),
         'anthropic-version': '2026-10-21',
-        // The key is the user's own and stays on their device, so calling from the app is intended.
-        'anthropic-dangerous-direct-browser-access': 'true',
         ...(fallback ? { 'anthropic-beta': 'server-side-fallback-2026-07-01' } : {}),
       },
       body: JSON.stringify({ model, max_tokens: 8000, ...(fallback ? { fallbacks: 'default' } : {}), ...body }),
