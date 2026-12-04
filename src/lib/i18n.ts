@@ -517,6 +517,7 @@ function arabic(f: boolean, profile: Profile) {
     aiSignIn: g('سجّل دخول', 'سجّلي دخول'),
     aiSubscribe: g('اشترك في مذاكرة برو', 'اشتركي في مذاكرة برو'),
     proTitle: 'مذاكرة برو',
+    proFeaturesLink: 'مميزات الاشتراك ←',
     proHint: (n: number) =>
       `باقي لك ${n === 1 ? 'استخدام واحد مجاني' : n === 2 ? 'استخدامين مجانيين' : `${n} استخدامات مجانية`} للذكاء. ${g('اشترك وكمّل', 'اشتركي وكمّلي')} قراءة الصور وكتابة الأسئلة بدون ما تخلص.`,
     proPitch: 'الذكاء يشتغل معك كل يوم: يقرأ دروسك، يرتّبها، ويسوي لك أسئلة منها.',
@@ -1073,6 +1074,7 @@ function english(profile: Profile): Dict {
     aiSignIn: 'Sign in',
     aiSubscribe: 'Subscribe to Muthakara Pro',
     proTitle: 'Muthakara Pro',
+    proFeaturesLink: 'What Pro gives you →',
     proHint: (n) => `${n} free AI ${n === 1 ? 'use' : 'uses'} left. Subscribe to keep reading photos and writing questions without running out.`,
     proPitch: 'AI that works with you every day: it reads your lessons, organizes them and writes questions from them.',
     proPrice: '$8.99 a month',
