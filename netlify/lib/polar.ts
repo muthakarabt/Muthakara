@@ -72,6 +72,8 @@ export type SubscriptionRow = {
   p_status: string;
   p_current_period_end: string | null;
   p_updated_at: string;
+  /** The payer's email, kept so the subscription can find its account again. */
+  p_email: string | null;
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -101,5 +103,29 @@ export function subscriptionRow(event: unknown): SubscriptionRow | null {
     p_status: type === 'subscription.revoked' ? 'canceled' : status,
     p_current_period_end: type === 'subscription.revoked' ? (str(data.ended_at) ?? new Date().toISOString()) : str(data.current_period_end),
     p_updated_at: str(data.modified_at) ?? str(data.created_at) ?? new Date().toISOString(),
+    p_email: str(customer.email)?.toLowerCase() ?? null,
   };
+}
+
+/**
+ * The subscription to end after a full refund, or null. Polar's own refunds leave the
+ * subscription running (it would charge again next month), so a fully refunded renewal or
+ * first payment ends it. A partial refund keeps it.
+ */
+export function refundedSubscription(event: unknown): string | null {
+  if (!event || typeof event !== 'object') return null;
+  const { type, data } = event as { type?: unknown; data?: Record<string, unknown> };
+  if (type !== 'order.refunded' || !data || typeof data !== 'object') return null;
+  if (data.status !== 'refunded') return null;
+  return str(data.subscription_id);
+}
+
+/** Ends a subscription now (Polar's "revoke"). True when it is ended or already was. */
+export async function revokeSubscription(id: string, token: string, fetcher: typeof fetch = fetch): Promise<boolean> {
+  const res = await fetcher(`https://api.polar.sh/v1/subscriptions/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    headers: { authorization: `Bearer ${token}` },
+  });
+  // 403 here means it has already ended (Polar refuses to revoke twice).
+  return res.ok || res.status === 403 || res.status === 404;
 }

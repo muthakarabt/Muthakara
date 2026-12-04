@@ -215,8 +215,11 @@ grant execute on function public.ai_spend_use() to authenticated;
 -- Subscriptions. After the 5 free AI uses, AI needs an active subscription.
 -- Only the site's payment webhook writes here (with the server-only service key);
 -- people can read their own row but never change it, so the app cannot fake one.
+-- A subscription outlives a deleted account (the payment service keeps charging until the
+-- person cancels there), so the row stays with the account's email, and the same email
+-- signing up again gets it back (claim_subscription).
 create table if not exists public.subscriptions (
-  user_id uuid primary key references auth.users (id) on delete cascade,
+  user_id uuid references auth.users (id) on delete set null,
   provider text not null,
   customer_id text,
   subscription_id text,
@@ -226,6 +229,30 @@ create table if not exists public.subscriptions (
   updated_at timestamptz not null default now()
 );
 
+-- Earlier versions keyed the table on user_id and deleted the row with the account.
+alter table public.subscriptions add column if not exists email text;
+do $$
+declare c record;
+begin
+  for c in
+    select conname from pg_constraint
+    where conrelid = 'public.subscriptions'::regclass
+      and (contype = 'p' or (contype = 'f' and confdeltype <> 'n'))
+  loop
+    execute format('alter table public.subscriptions drop constraint %I', c.conname);
+  end loop;
+  if not exists (select 1 from pg_constraint where conrelid = 'public.subscriptions'::regclass and contype = 'f') then
+    alter table public.subscriptions
+      add constraint subscriptions_user_id_fkey foreign key (user_id) references auth.users (id) on delete set null;
+  end if;
+end $$;
+alter table public.subscriptions alter column user_id drop not null;
+create unique index if not exists subscriptions_one_per_user on public.subscriptions (user_id);
+create unique index if not exists subscriptions_by_id on public.subscriptions (subscription_id);
+update public.subscriptions s set email = lower(u.email)
+  from auth.users u where s.user_id = u.id and s.email is null;
+create index if not exists subscriptions_unclaimed on public.subscriptions (lower(email)) where user_id is null;
+
 alter table public.subscriptions enable row level security;
 revoke all on public.subscriptions from anon;
 revoke insert, update, delete, truncate, references, trigger on public.subscriptions from authenticated;
@@ -234,17 +261,53 @@ drop policy if exists "own subscription: read" on public.subscriptions;
 create policy "own subscription: read" on public.subscriptions
   for select to authenticated using (user_id = (select auth.uid()));
 
--- Whether the signed-in person may use the AI now: subscribed (paid up, with a day's
--- grace for a late renewal) or with free uses left. The site checks this before every
--- AI call, with the person's own sign-in.
-create or replace function public.ai_access()
-returns jsonb
-language sql
-stable
+-- Gives the signed-in person a subscription left behind by a deleted account with the same
+-- (verified) email, when they have none of their own.
+create or replace function public.claim_subscription()
+returns void
+language plpgsql
 security definer
 set search_path = ''
 as $$
-  select jsonb_build_object(
+declare
+  me uuid := auth.uid();
+  my_email text;
+begin
+  if me is null or exists (select 1 from public.subscriptions where user_id = me) then
+    return;
+  end if;
+  select lower(email) into my_email from auth.users where id = me;
+  if my_email is null or my_email = '' then
+    return;
+  end if;
+  update public.subscriptions
+    set user_id = me
+    where subscription_id = (
+      select subscription_id from public.subscriptions
+      where user_id is null and lower(email) = my_email
+      order by (status in ('active', 'trialing')) desc, updated_at desc
+      limit 1
+    );
+end;
+$$;
+
+revoke all on function public.claim_subscription() from public, anon, authenticated;
+
+-- Whether the signed-in person may use the AI now: subscribed (paid up, with a day's
+-- grace for a late renewal) or with free uses left. The site checks this before every
+-- AI call, with the person's own sign-in. It first picks up a subscription left by an
+-- earlier account with the same email.
+drop function if exists public.ai_access();
+create function public.ai_access()
+returns jsonb
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+begin
+  perform public.claim_subscription();
+  return jsonb_build_object(
     'subscribed', exists (
       select 1 from public.subscriptions s
       where s.user_id = (select auth.uid())
@@ -253,6 +316,7 @@ as $$
     ),
     'left', greatest(0, 5 - coalesce((select used from public.ai_allowance where user_id = (select auth.uid())), 0))
   );
+end;
 $$;
 
 revoke all on function public.ai_access() from public, anon;
@@ -261,6 +325,9 @@ grant execute on function public.ai_access() to authenticated;
 -- Called only by the payment webhook (netlify/functions/polar-webhook.mts) with the server-only
 -- secret key. Payment events can arrive late or twice, so an older event never overwrites a
 -- newer one, and a stale event about an old, ended subscription never ends a newer active one.
+-- The account is the checkout's reference id when it is a real account; otherwise the row is
+-- kept with the payer's email, for that email's account to claim.
+drop function if exists public.save_subscription(uuid, text, text, text, text, timestamptz, timestamptz);
 create or replace function public.save_subscription(
   p_user_id uuid,
   p_provider text,
@@ -268,34 +335,70 @@ create or replace function public.save_subscription(
   p_subscription_id text,
   p_status text,
   p_current_period_end timestamptz,
-  p_updated_at timestamptz
+  p_updated_at timestamptz,
+  p_email text default null
 )
 returns void
-language sql
+language plpgsql
 security definer
 set search_path = ''
 as $$
-  insert into public.subscriptions as s
-    (user_id, provider, customer_id, subscription_id, status, current_period_end, updated_at)
-  -- An id that is not an account (made up in the checkout link, or deleted) is skipped, so the
-  -- webhook answers normally and the payment service does not keep retrying it.
-  select p_user_id, p_provider, p_customer_id, p_subscription_id, p_status, p_current_period_end, p_updated_at
-  where exists (select 1 from auth.users u where u.id = p_user_id)
-  on conflict (user_id) do update
-    set provider = excluded.provider,
-        customer_id = excluded.customer_id,
-        subscription_id = excluded.subscription_id,
-        status = excluded.status,
-        current_period_end = excluded.current_period_end,
-        updated_at = excluded.updated_at
-    where excluded.updated_at >= s.updated_at
-      and (s.subscription_id is not distinct from excluded.subscription_id
-           or excluded.status in ('active', 'trialing')
-           or s.status not in ('active', 'trialing'));
+declare
+  acct uuid;
+  acct_email text;
+  cur public.subscriptions;
+begin
+  select id, lower(email) into acct, acct_email from auth.users where id = p_user_id;
+
+  select * into cur from public.subscriptions where subscription_id = p_subscription_id;
+  if found then
+    if p_updated_at < cur.updated_at then
+      return;
+    end if;
+    update public.subscriptions
+      set provider = p_provider,
+          customer_id = coalesce(p_customer_id, customer_id),
+          status = p_status,
+          current_period_end = p_current_period_end,
+          updated_at = p_updated_at,
+          email = coalesce(email, acct_email, lower(p_email)),
+          user_id = coalesce(
+            user_id,
+            case when acct is not null and not exists (select 1 from public.subscriptions where user_id = acct) then acct end
+          )
+      where subscription_id = p_subscription_id;
+    return;
+  end if;
+
+  if acct is not null then
+    select * into cur from public.subscriptions where user_id = acct;
+    if found then
+      if p_updated_at < cur.updated_at
+         or not (p_status in ('active', 'trialing') or cur.status not in ('active', 'trialing')) then
+        return;
+      end if;
+      update public.subscriptions
+        set provider = p_provider,
+            customer_id = p_customer_id,
+            subscription_id = p_subscription_id,
+            status = p_status,
+            current_period_end = p_current_period_end,
+            updated_at = p_updated_at,
+            email = acct_email
+        where user_id = acct;
+      return;
+    end if;
+  end if;
+
+  insert into public.subscriptions
+    (user_id, provider, customer_id, subscription_id, status, current_period_end, updated_at, email)
+  values (acct, p_provider, p_customer_id, p_subscription_id, p_status, p_current_period_end, p_updated_at,
+          coalesce(acct_email, lower(p_email)));
+end;
 $$;
 
-revoke all on function public.save_subscription(uuid, text, text, text, text, timestamptz, timestamptz) from public, anon, authenticated;
-grant execute on function public.save_subscription(uuid, text, text, text, text, timestamptz, timestamptz) to service_role;
+revoke all on function public.save_subscription(uuid, text, text, text, text, timestamptz, timestamptz, text) from public, anon, authenticated;
+grant execute on function public.save_subscription(uuid, text, text, text, text, timestamptz, timestamptz, text) to service_role;
 
 -- Supabase's optional "automatic RLS" trigger function (rls_auto_enable), when the project has it,
 -- is a security definer that signed-out visitors could call through the API. Only the event

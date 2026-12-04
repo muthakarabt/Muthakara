@@ -62,6 +62,7 @@ test('a subscription event becomes the account row', async () => {
     p_status: 'active',
     p_current_period_end: '2027-01-04T10:00:00Z',
     p_updated_at: '2026-12-04T10:00:00Z',
+    p_email: null,
   });
 });
 
@@ -83,4 +84,25 @@ test('other events, and events not tied to a real account id, are ignored', asyn
   assert.equal(subscriptionRow(sub('subscription.active', { metadata: { reference_id: "x'; drop table" } })), null);
   assert.equal(subscriptionRow(null), null);
   assert.equal(subscriptionRow('text'), null);
+});
+
+test('a full refund ends the subscription; a partial one does not', async () => {
+  const { refundedSubscription } = await import('./polar.ts');
+  assert.equal(refundedSubscription({ type: 'order.refunded', data: { status: 'refunded', subscription_id: 'sub_1' } }), 'sub_1');
+  assert.equal(refundedSubscription({ type: 'order.refunded', data: { status: 'partially_refunded', subscription_id: 'sub_1' } }), null);
+  assert.equal(refundedSubscription({ type: 'order.refunded', data: { status: 'refunded', subscription_id: null } }), null);
+  assert.equal(refundedSubscription({ type: 'order.paid', data: { status: 'refunded', subscription_id: 'sub_1' } }), null);
+});
+
+test('revoking calls Polar with the server token', async () => {
+  const { revokeSubscription } = await import('./polar.ts');
+  let seen: { url: string; method?: string; auth?: string } | null = null;
+  const fake = (async (url: string, init?: RequestInit) => {
+    seen = { url, method: init?.method, auth: (init?.headers as Record<string, string>).authorization };
+    return new Response(null, { status: 204 });
+  }) as unknown as typeof fetch;
+  assert.equal(await revokeSubscription('sub_1', 'tok', fake), true);
+  assert.deepEqual(seen, { url: 'https://api.polar.sh/v1/subscriptions/sub_1', method: 'DELETE', auth: 'Bearer tok' });
+  const failing = (async () => new Response('x', { status: 500 })) as unknown as typeof fetch;
+  assert.equal(await revokeSubscription('sub_1', 'tok', failing), false);
 });

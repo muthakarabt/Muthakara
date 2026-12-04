@@ -7,12 +7,16 @@
  *   POLAR_WEBHOOK_SECRET  the secret Polar shows when the webhook endpoint is made
  *   SUPABASE_SECRET_KEY   a Supabase secret key (sb_secret_…), or the older service_role key;
  *                         it may write subscriptions, through save_subscription only
+ *   POLAR_ACCESS_TOKEN    (optional) a Polar access token with subscriptions:write. With it, a
+ *                         fully refunded order ends its subscription, since a refund alone
+ *                         leaves it charging; without it the owner is told to end it by hand.
  *
  * Answers: 202 for a handled or ignored event, 403 for a missing, stale or forged signature
  * (Polar does not retry those), 500 when the database could not be reached (Polar retries).
  */
 import { SUPABASE_URL } from '../../src/lib/supabase-config.ts';
-import { subscriptionRow, verify } from '../lib/polar.ts';
+import { refundedSubscription, revokeSubscription, subscriptionRow, verify } from '../lib/polar.ts';
+import { telegram } from '../lib/heavy-use.ts';
 import { clientIp } from '../lib/rate-limit.ts';
 import { note } from '../lib/watch.ts';
 
@@ -42,6 +46,19 @@ export default async (req: Request) => {
   } catch {
     return reply(400, { error: 'json' });
   }
+  const refunded = refundedSubscription(event);
+  if (refunded) {
+    const token = process.env.POLAR_ACCESS_TOKEN;
+    if (token) {
+      const ended = await revokeSubscription(refunded, token).catch(() => false);
+      // Polar retries until it ends; its subscription.revoked event then updates the app.
+      return ended ? reply(202, { revoked: true }) : reply(500, { error: 'revoke' });
+    }
+    await note('refund_open', refunded, 'refunded; end the subscription in Polar').catch(() => {});
+    await telegram(`💸 مذاكرة: رجّعت مبلغ اشتراك (${refunded}). الاشتراك ما ينتهي لحاله: افتحه في Polar واضغط Revoke.`);
+    return reply(202, { refunded: true });
+  }
+
   const row = subscriptionRow(event);
   if (!row) return reply(202, { ignored: true });
 

@@ -19,7 +19,7 @@ import {
 } from "@/components/ui";
 import { useAccount } from "@/lib/account";
 import { useApp } from "@/lib/app-context";
-import { emailSignIn } from "@/lib/supabase";
+import { aiAccess, emailSignIn } from "@/lib/supabase";
 
 export default function AccountScreen() {
   const { s, settings } = useApp();
@@ -137,9 +137,10 @@ export default function AccountScreen() {
           title={s.deleteAccount}
           disabled={busy}
           onPress={async () => {
+            const subscribed = (await aiAccess())?.subscribed === true;
             const ok = await confirmAction({
               title: s.deleteAccountConfirmTitle,
-              message: s.deleteAccountConfirmBody,
+              message: s.deleteAccountConfirmBody + (subscribed ? s.deleteAccountSubscribed : ""),
               ok: s.deleteAccount,
               cancel: s.cancel,
             });
