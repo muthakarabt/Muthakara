@@ -277,7 +277,10 @@ set search_path = ''
 as $$
   insert into public.subscriptions as s
     (user_id, provider, customer_id, subscription_id, status, current_period_end, updated_at)
-  values (p_user_id, p_provider, p_customer_id, p_subscription_id, p_status, p_current_period_end, p_updated_at)
+  -- An id that is not an account (made up in the checkout link, or deleted) is skipped, so the
+  -- webhook answers normally and the payment service does not keep retrying it.
+  select p_user_id, p_provider, p_customer_id, p_subscription_id, p_status, p_current_period_end, p_updated_at
+  where exists (select 1 from auth.users u where u.id = p_user_id)
   on conflict (user_id) do update
     set provider = excluded.provider,
         customer_id = excluded.customer_id,

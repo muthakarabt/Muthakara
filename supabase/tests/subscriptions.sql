@@ -40,3 +40,10 @@ begin
   if (select subscription_id from public.subscriptions where user_id = b) = 'sub_2' then raise notice 'ok: an old subscription ending does not end the new one'; else raise notice 'FAIL old sub ended new one'; end if;
 end $$;
 reset role;
+set role service_role;
+do $$ begin
+  perform public.save_subscription('00000000-0000-0000-0000-0000000000ff', 'polar', 'cus_x', 'sub_x', 'active', null, now());
+  raise notice 'ok: an unknown account id is skipped without an error';
+exception when others then raise notice 'FAIL unknown id: %', sqlerrm; end $$;
+reset role;
+do $$ begin if not exists (select 1 from public.subscriptions where user_id = '00000000-0000-0000-0000-0000000000ff') then raise notice 'ok: nothing saved for it'; else raise notice 'FAIL saved'; end if; end $$;
