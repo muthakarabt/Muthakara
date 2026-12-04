@@ -12,13 +12,14 @@
  */
 import { getStore } from '@netlify/blobs';
 
-export type Sign = 'many_accounts_ip' | 'bad_token' | 'rate_limited' | 'daily_limit' | 'bad_webhook';
+export type Sign = 'many_accounts_ip' | 'bad_token' | 'rate_limited' | 'daily_limit' | 'heavy_ai' | 'bad_webhook';
 
 export const SIGN_LABELS: Record<Sign, string> = {
   many_accounts_ip: 'حسابات كثيرة من عنوان واحد',
   bad_token: 'توكن دخول مزيّف أو منتهي',
   rate_limited: 'طلبات سريعة متكررة (تجاوز حد الدقيقة)',
   daily_limit: 'وصل الحد اليومي',
+  heavy_ai: 'استخدام كثير للذكاء اليوم',
   bad_webhook: 'رسالة دفع بتوقيع غير صحيح (مو من Polar)',
 };
 

@@ -20,6 +20,7 @@ import { getStore } from '@netlify/blobs';
 import { SUPABASE_KEY, SUPABASE_URL } from '../../src/lib/supabase-config.ts';
 import { bearer, signedIn } from './auth.ts';
 import { burst, clientIp } from './rate-limit.ts';
+import { countAiUse } from './heavy-use.ts';
 import { note, seen } from './watch.ts';
 
 const num = (name: string, fallback: number) => Number(process.env[name]) || fallback;
@@ -126,6 +127,8 @@ export async function admit(req: Request, kind: string, spendsFree = true): Prom
     await note('daily_limit', userId, `${kind} from ${ip}`);
     return { ok: false, status: 429, error: 'limit' };
   }
+  // Owner alert for heavy use (only AI that spends a use; never blocks).
+  if (spendsFree) await countAiUse(userId);
   return { ok: true, userId, email, token, unlimited, subscribed: now.subscribed };
 }
 
