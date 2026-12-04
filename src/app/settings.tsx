@@ -1,10 +1,11 @@
-import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { router } from 'expo-router';
+import { useState } from 'react';
 import { Linking, Platform, Switch, View } from 'react-native';
 
 import { BackupCard } from '@/components/backup-card';
 import { Button, Card, IconBadge, Input, Row, Screen, Section, Segmented, Stepper, Txt, notify } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
+import { useAiAccess } from '@/hooks/use-ai-access';
 import { useTheme } from '@/hooks/use-theme';
 import { useAccount } from '@/lib/account';
 import { aiAvailable } from '@/lib/claude-helper';
@@ -14,8 +15,6 @@ import { buildIcs, downloadIcs, googleCalendarUrl } from '@/lib/calendar';
 import { pickForDay } from '@/lib/i18n';
 import { todayStr } from '@/lib/srs';
 import { scheduleDailyReminder } from '@/lib/reminders';
-import { openCheckout } from '@/lib/subscribe';
-import { aiAccess } from '@/lib/supabase';
 
 export default function Settings() {
   const { settings, updateSettings, s } = useApp();
@@ -250,7 +249,7 @@ export default function Settings() {
                       variant={ai?.left === 0 ? 'primary' : 'secondary'}
                       icon="star-outline"
                       title={s.aiSubscribe}
-                      onPress={() => void openCheckout()}
+                      onPress={() => router.push('/pro')}
                     />
                     <Txt variant="caption" muted>
                       {s.aiSubscribeHint}
@@ -308,20 +307,4 @@ export default function Settings() {
       </Section>
     </Screen>
   );
-}
-
-/** Subscription and free AI uses of the signed-in account; refreshed whenever the screen opens. */
-function useAiAccess(signedIn: boolean): { subscribed: boolean; left: number } | null {
-  const [access, setAccess] = useState<{ subscribed: boolean; left: number } | null>(null);
-  useFocusEffect(
-    useCallback(() => {
-      if (!signedIn) return;
-      let alive = true;
-      aiAccess().then((a) => alive && setAccess(a));
-      return () => {
-        alive = false;
-      };
-    }, [signedIn]),
-  );
-  return signedIn ? access : null;
 }

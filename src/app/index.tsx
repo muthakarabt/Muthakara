@@ -21,8 +21,11 @@ import {
   type IconName,
 } from '@/components/ui';
 import { Font, Spacing } from '@/constants/theme';
+import { useAiAccess } from '@/hooks/use-ai-access';
 import { useTheme } from '@/hooks/use-theme';
+import { useAccount } from '@/lib/account';
 import { useApp, useDirection } from '@/lib/app-context';
+import { aiAvailable } from '@/lib/claude-helper';
 import {
   countNewPages,
   reviewedTodayCount,
@@ -286,6 +289,8 @@ export default function Home() {
         </Row>
       </Animated.View>
 
+      <SubscribeCard />
+
       <Animated.View entering={FadeInDown.delay(200).duration(400)}>
         <Card tone="sky" onPress={() => router.push('/games')}>
           <Row>
@@ -391,6 +396,30 @@ export default function Home() {
 }
 
 /** Day streak: a tracking card, not a challenge. Shows the run of study days and the last week. */
+/** Muthakara Pro on the home screen, for signed-in people who are not subscribed yet. */
+function SubscribeCard() {
+  const { s } = useApp();
+  const account = useAccount();
+  const access = useAiAccess(account.signedIn);
+  if (!aiAvailable() || !access || access.subscribed) return null;
+  return (
+    <Animated.View entering={FadeInDown.delay(150).duration(400)}>
+      <Card tone="accent" style={{ gap: Spacing.two }}>
+        <Row>
+          <IconBadge icon="star-outline" tone="accent" size={48} />
+          <View style={{ flex: 1 }}>
+            <Txt variant="heading">{s.proTitle}</Txt>
+            <Txt variant="caption" muted>
+              {access.left > 0 ? s.proHint(access.left) : s.aiFreeLeft(0)}
+            </Txt>
+          </View>
+        </Row>
+        <Button icon="star-outline" title={s.aiSubscribe} onPress={() => router.push('/pro')} />
+      </Card>
+    </Animated.View>
+  );
+}
+
 function StreakCard({ streak, week }: { streak: number; week: boolean[] }) {
   const { s } = useApp();
   const d = useDirection();
