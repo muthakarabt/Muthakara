@@ -4,6 +4,15 @@ import { daysBetween } from '@/lib/srs';
 
 export type Gender = 'm' | 'f';
 
+/** The day's AI allowance starts again at midnight UTC; this is that moment on the reader's clock. */
+function resetClock(): string {
+  const d = new Date(Date.UTC(2026, 0, 1));
+  return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+/** Where people can ask for more, when the owner sets it (EXPO_PUBLIC_SUPPORT_EMAIL). */
+const SUPPORT = process.env.EXPO_PUBLIC_SUPPORT_EMAIL ?? '';
+
 /**
  * All user-facing text. Arabic is written in a light Gulf colloquial tone and
  * addresses the reader by gender (طالب / طالبة); English mirrors the same tone.
@@ -214,7 +223,7 @@ function arabic(f: boolean, profile: Profile) {
     aiPrivacy: 'نص المادة يُرسل لخدمة الذكاء الاصطناعي عشان تطلع الأسئلة.',
     aiStart: g('ابدأ', 'ابدئي'),
     aiErrorKey: 'المفتاح غير صحيح. تأكد منه في الإعدادات.',
-    aiErrorLimit: 'وصلت حد اليوم. جرّب بكرة.',
+    aiErrorLimit: g('طلبات كثيرة ورا بعض. جرّب بعد دقيقة.', 'طلبات كثيرة ورا بعض. جرّبي بعد دقيقة.'),
     aiErrorNetwork: 'ما فيه اتصال بالإنترنت.',
     aiErrorOther: 'الذكاء الاصطناعي مشغول الحين. جرّب بعد شوي.',
     aiNone: 'ما طلع أسئلة. جرّب مرة ثانية.',
@@ -506,7 +515,11 @@ function arabic(f: boolean, profile: Profile) {
     aiErrors: {
       sign_in: g('سجّل دخول عشان تستخدم الذكاء. تحصل على 5 استخدامات مجانية.', 'سجّلي دخول عشان تستخدمين الذكاء. تحصلين على 5 استخدامات مجانية.'),
       free_used: g('خلصت استخداماتك المجانية الخمسة للذكاء. اشترك في مذاكرة برو عشان تكمل، أو كمّل بالقراءة على الجهاز مجانًا.', 'خلصت استخداماتك المجانية الخمسة للذكاء. اشتركي في مذاكرة برو عشان تكملين، أو كمّلي بالقراءة على الجهاز مجانًا.'),
-      limit: g('وصلت حد اليوم. جرّب بكرة.', 'وصلتي حد اليوم. جرّبي بكرة.'),
+      limit: g('طلبات كثيرة ورا بعض. جرّب بعد دقيقة.', 'طلبات كثيرة ورا بعض. جرّبي بعد دقيقة.'),
+      daily_limit:
+        g('خذيت نصيبك من الذكاء اليوم، وكل شي محفوظ.', 'خذيتي نصيبك من الذكاء اليوم، وكل شي محفوظ.') +
+        ` يرجع الساعة ${resetClock()} بتوقيتك.` +
+        (SUPPORT ? g(` تحتاج أكثر؟ راسلنا: ${SUPPORT}`, ` تحتاجين أكثر؟ راسلينا: ${SUPPORT}`) : ''),
       not_configured: 'مساعد Claude مو مفعّل في الموقع بعد (مفتاح Anthropic ناقص في Netlify).',
       bad_key: 'مفتاح Anthropic المحفوظ في Netlify غير صحيح أو انتهى. تأكد منه في console.anthropic.com.',
       too_long: g('النص طويل مرة. قسّمه على أكثر من مرة.', 'النص طويل مرة. قسّميه على أكثر من مرة.'),
@@ -784,7 +797,7 @@ function english(profile: Profile): Dict {
     aiPrivacy: "The subject's text is sent to the AI service to write the questions.",
     aiStart: 'Start',
     aiErrorKey: 'The key is not valid. Check it in Settings.',
-    aiErrorLimit: "You've reached today's limit. Try tomorrow.",
+    aiErrorLimit: 'Too many requests in a row. Try again in a minute.',
     aiErrorNetwork: 'No internet connection.',
     aiErrorOther: 'The AI is busy right now. Try again shortly.',
     aiNone: 'No questions came back. Try again.',
@@ -1037,7 +1050,10 @@ function english(profile: Profile): Dict {
     aiErrors: {
       sign_in: 'Sign in to use the AI. You get 5 free uses.',
       free_used: "You've used your 5 free AI uses. Subscribe to Muthakara Pro to keep going; reading on the device stays free.",
-      limit: "You've reached today's limit. Try tomorrow.",
+      limit: 'Too many requests in a row. Try again in a minute.',
+      daily_limit:
+        `You've had today's share of AI, and everything is saved. It's back at ${resetClock()} your time.` +
+        (SUPPORT ? ` Need more? Write to us: ${SUPPORT}` : ''),
       not_configured: "The Claude helper isn't set up on the site yet (the Anthropic key is missing in Netlify).",
       bad_key: 'The Anthropic key saved in Netlify is wrong or expired. Check it at console.anthropic.com.',
       too_long: 'The text is too long. Add it in a few smaller pieces.',

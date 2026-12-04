@@ -83,6 +83,8 @@ export default function AiQuestionsScreen() {
             ? s.aiErrors.free_used
             : kind === 'key'
           ? s.aiErrorKey
+          : kind === 'daily_limit'
+            ? s.aiErrors.daily_limit
           : kind === 'limit'
             ? s.aiErrorLimit
             : kind === 'credit'

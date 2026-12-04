@@ -162,7 +162,7 @@ export default function FileScreen() {
       } catch (e) {
         const kind = e instanceof AiError ? e.kind : 'other';
         stop =
-          kind === 'sign_in' || kind === 'free_used' || kind === 'limit' || kind === 'network'
+          kind === 'sign_in' || kind === 'free_used' || kind === 'limit' || kind === 'daily_limit' || kind === 'network'
             ? s.aiErrors[kind]
             : s.aiErrors.failed;
         break;
