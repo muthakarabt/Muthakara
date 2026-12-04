@@ -13,6 +13,7 @@ import { useApp } from '@/lib/app-context';
 import { cloudQuestions } from '@/lib/cloud-ai';
 import { addPages, listPages, type Page } from '@/lib/db';
 import { detectLanguage } from '@/lib/text';
+import { openCheckout } from '@/lib/subscribe';
 
 type Item = AiQuestion & { include: boolean; important: boolean };
 type State =
@@ -162,8 +163,11 @@ export default function AiQuestionsScreen() {
       ) : null}
 
       {state.step === 'error' ? (
-        <Card tone="warning">
+        <Card tone="warning" style={{ gap: Spacing.two }}>
           <Txt>{state.message}</Txt>
+          {state.message === s.aiErrors.free_used ? (
+            <Button variant="ghost" icon="star-outline" title={s.aiSubscribe} onPress={() => void openCheckout()} />
+          ) : null}
         </Card>
       ) : null}
 

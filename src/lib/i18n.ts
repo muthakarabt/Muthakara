@@ -495,15 +495,17 @@ function arabic(f: boolean, profile: Profile) {
     accountPrivacy: 'كل شخص يشوف دروسه بس، والبيانات مشفّرة. مفاتيحك الخاصة ما تطلع من جهازك.',
     aiFreeLeft: (n: number) =>
       n === 0
-        ? 'خلصت استخداماتك المجانية للذكاء. الاشتراك قريب.'
+        ? g('خلصت استخداماتك المجانية للذكاء. اشترك في مذاكرة برو وكمّل.', 'خلصت استخداماتك المجانية للذكاء. اشتركي في مذاكرة برو وكمّلي.')
         : `باقي لك ${n === 1 ? 'استخدام واحد مجاني' : n === 2 ? 'استخدامين مجانيين' : `${n} استخدامات مجانية`} من 5 للذكاء.`,
     aiFreeHint: 'قراءة صورة، أو ترتيب نص، أو كتابة أسئلة: كل وحدة تحسب استخدام. القراءة على الجهاز مجانية دايمًا.',
     aiNeedsAccount: g('سجّل دخول وتحصل على 5 استخدامات مجانية للذكاء.', 'سجّلي دخول وتحصلين على 5 استخدامات مجانية للذكاء.'),
     aiSignIn: g('سجّل دخول', 'سجّلي دخول'),
-    aiSubscribeSoon: 'اشترك (قريبًا)',
+    aiSubscribe: g('اشترك في مذاكرة برو', 'اشتركي في مذاكرة برو'),
+    aiSubscribed: g('مشترك في مذاكرة برو: الذكاء مفتوح لك.', 'مشتركة في مذاكرة برو: الذكاء مفتوح لك.'),
+    aiSubscribeHint: g('اشتراك شهري، وتقدر تلغيه متى ما بغيت. بعد الدفع ارجع هنا وبيتفعّل خلال دقيقة.', 'اشتراك شهري، وتقدرين تلغينه متى ما بغيتي. بعد الدفع ارجعي هنا وبيتفعّل خلال دقيقة.'),
     aiErrors: {
       sign_in: g('سجّل دخول عشان تستخدم الذكاء. تحصل على 5 استخدامات مجانية.', 'سجّلي دخول عشان تستخدمين الذكاء. تحصلين على 5 استخدامات مجانية.'),
-      free_used: 'خلصت استخداماتك المجانية الخمسة للذكاء. الاشتراك قريب، وتقدر تكمل بالقراءة على الجهاز مجانًا.',
+      free_used: g('خلصت استخداماتك المجانية الخمسة للذكاء. اشترك في مذاكرة برو عشان تكمل، أو كمّل بالقراءة على الجهاز مجانًا.', 'خلصت استخداماتك المجانية الخمسة للذكاء. اشتركي في مذاكرة برو عشان تكملين، أو كمّلي بالقراءة على الجهاز مجانًا.'),
       limit: g('وصلت حد اليوم. جرّب بكرة.', 'وصلتي حد اليوم. جرّبي بكرة.'),
       not_configured: 'مساعد Claude مو مفعّل في الموقع بعد (مفتاح Anthropic ناقص في Netlify).',
       bad_key: 'مفتاح Anthropic المحفوظ في Netlify غير صحيح أو انتهى. تأكد منه في console.anthropic.com.',
@@ -1025,14 +1027,16 @@ function english(profile: Profile): Dict {
     deleteAccountFailed: "Couldn't delete the account right now. Check your internet and try again.",
     haveAccount: 'I have an account, restore my lessons',
     accountPrivacy: 'Only you can see your lessons, and they are encrypted. Your own API keys never leave this device.',
-    aiFreeLeft: (n) => (n === 0 ? 'Your free AI uses are spent. Subscriptions are coming soon.' : `${n} of 5 free AI uses left.`),
+    aiFreeLeft: (n) => (n === 0 ? 'Your free AI uses are spent. Subscribe to Muthakara Pro to keep going.' : `${n} of 5 free AI uses left.`),
     aiFreeHint: 'Reading a photo, organising a text or writing questions each count as one use. Reading on the device is always free.',
     aiNeedsAccount: 'Sign in to get 5 free AI uses.',
     aiSignIn: 'Sign in',
-    aiSubscribeSoon: 'Subscribe (soon)',
+    aiSubscribe: 'Subscribe to Muthakara Pro',
+    aiSubscribed: 'Subscribed to Muthakara Pro: AI is open for you.',
+    aiSubscribeHint: 'Monthly, cancel any time. After paying, come back here and it turns on within a minute.',
     aiErrors: {
       sign_in: 'Sign in to use the AI. You get 5 free uses.',
-      free_used: "You've used your 5 free AI uses. Subscriptions are coming soon; reading on the device stays free.",
+      free_used: "You've used your 5 free AI uses. Subscribe to Muthakara Pro to keep going; reading on the device stays free.",
       limit: "You've reached today's limit. Try tomorrow.",
       not_configured: "The Claude helper isn't set up on the site yet (the Anthropic key is missing in Netlify).",
       bad_key: 'The Anthropic key saved in Netlify is wrong or expired. Check it at console.anthropic.com.',

@@ -212,6 +212,88 @@ grant execute on function public.ai_uses_left() to authenticated;
 revoke all on function public.ai_spend_use() from public, anon;
 grant execute on function public.ai_spend_use() to authenticated;
 
+-- Subscriptions. After the 5 free AI uses, AI needs an active subscription.
+-- Only the site's payment webhook writes here (with the server-only service key);
+-- people can read their own row but never change it, so the app cannot fake one.
+create table if not exists public.subscriptions (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  provider text not null,
+  customer_id text,
+  subscription_id text,
+  -- active, trialing, past_due, canceled, …: as the payment service reports it.
+  status text not null,
+  current_period_end timestamptz,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.subscriptions enable row level security;
+revoke all on public.subscriptions from anon;
+revoke insert, update, delete, truncate, references, trigger on public.subscriptions from authenticated;
+
+drop policy if exists "own subscription: read" on public.subscriptions;
+create policy "own subscription: read" on public.subscriptions
+  for select to authenticated using (user_id = (select auth.uid()));
+
+-- Whether the signed-in person may use the AI now: subscribed (paid up, with a day's
+-- grace for a late renewal) or with free uses left. The site checks this before every
+-- AI call, with the person's own sign-in.
+create or replace function public.ai_access()
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select jsonb_build_object(
+    'subscribed', exists (
+      select 1 from public.subscriptions s
+      where s.user_id = (select auth.uid())
+        and s.status in ('active', 'trialing')
+        and (s.current_period_end is null or s.current_period_end > now() - interval '1 day')
+    ),
+    'left', greatest(0, 5 - coalesce((select used from public.ai_allowance where user_id = (select auth.uid())), 0))
+  );
+$$;
+
+revoke all on function public.ai_access() from public, anon;
+grant execute on function public.ai_access() to authenticated;
+
+-- Called only by the payment webhook (netlify/functions/polar-webhook.mts) with the server-only
+-- secret key. Payment events can arrive late or twice, so an older event never overwrites a
+-- newer one, and a stale event about an old, ended subscription never ends a newer active one.
+create or replace function public.save_subscription(
+  p_user_id uuid,
+  p_provider text,
+  p_customer_id text,
+  p_subscription_id text,
+  p_status text,
+  p_current_period_end timestamptz,
+  p_updated_at timestamptz
+)
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+  insert into public.subscriptions as s
+    (user_id, provider, customer_id, subscription_id, status, current_period_end, updated_at)
+  values (p_user_id, p_provider, p_customer_id, p_subscription_id, p_status, p_current_period_end, p_updated_at)
+  on conflict (user_id) do update
+    set provider = excluded.provider,
+        customer_id = excluded.customer_id,
+        subscription_id = excluded.subscription_id,
+        status = excluded.status,
+        current_period_end = excluded.current_period_end,
+        updated_at = excluded.updated_at
+    where excluded.updated_at >= s.updated_at
+      and (s.subscription_id is not distinct from excluded.subscription_id
+           or excluded.status in ('active', 'trialing')
+           or s.status not in ('active', 'trialing'));
+$$;
+
+revoke all on function public.save_subscription(uuid, text, text, text, text, timestamptz, timestamptz) from public, anon, authenticated;
+grant execute on function public.save_subscription(uuid, text, text, text, text, timestamptz, timestamptz) to service_role;
+
 -- Supabase's optional "automatic RLS" trigger function (rls_auto_enable), when the project has it,
 -- is a security definer that signed-out visitors could call through the API. Only the event
 -- trigger needs it, and an event trigger runs without these rights, so nobody keeps them.
