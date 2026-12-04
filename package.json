@@ -62,7 +62,7 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "postinstall": "node scripts/copy-ocr-assets.js",
-    "test": "node --experimental-strip-types --test src/lib/*.test.ts"
+    "test": "node --experimental-strip-types --test src/lib/*.test.ts netlify/lib/*.test.ts"
   },
   "private": true
 }
