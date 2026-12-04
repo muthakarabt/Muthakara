@@ -62,6 +62,7 @@ test('a subscription event becomes the account row', async () => {
     p_status: 'active',
     p_current_period_end: '2027-01-04T10:00:00Z',
     p_updated_at: '2026-12-04T10:00:00Z',
+    p_email: null,
   });
 });
 

@@ -499,6 +499,10 @@ function arabic(f: boolean, profile: Profile) {
     deleteAccount: 'حذف الحساب',
     deleteAccountConfirmTitle: 'تحذف حسابك نهائيًا؟',
     deleteAccountConfirmBody: 'ينمسح حسابك وكل دروسك وصورك من السحابة ومن هذا الجهاز، وما تقدر ترجعها.',
+    deleteAccountSubscribed: g(
+      '\n\nانتبه: عندك اشتراك مذاكرة برو شغّال، وحذف الحساب ما يلغيه. Polar بيكمل يسحب كل شهر، ولو رجعت بنفس الإيميل يرجع لك الاشتراك. إذا ما تبغاه، ألغه أول من رابط "إدارة الاشتراك" في إيميل Polar.',
+      '\n\nانتبهي: عندك اشتراك مذاكرة برو شغّال، وحذف الحساب ما يلغيه. Polar بيكمل يسحب كل شهر، ولو رجعتي بنفس الإيميل يرجع لك الاشتراك. إذا ما تبغينه، ألغيه أول من رابط "إدارة الاشتراك" في إيميل Polar.',
+    ),
     deleteAccountFailed: 'ما قدرنا نحذف الحساب الحين. تأكد من النت وجرّب مرة ثانية.',
     haveAccount: 'عندي حساب، أبي أرجّع دروسي',
     accountPrivacy: 'كل شخص يشوف دروسه بس، والبيانات مشفّرة. مفاتيحك الخاصة ما تطلع من جهازك.',
@@ -1037,6 +1041,8 @@ function english(profile: Profile): Dict {
     deleteAccount: 'Delete account',
     deleteAccountConfirmTitle: 'Delete your account for good?',
     deleteAccountConfirmBody: 'Your account and all your lessons and photos are deleted from the cloud and this device. This cannot be undone.',
+    deleteAccountSubscribed:
+      '\n\nNote: you have an active Muthakara Pro subscription, and deleting the account does not cancel it. Polar keeps charging every month; if you come back with the same email, the subscription returns. If you don\'t want it, cancel it first from the "manage subscription" link in Polar\'s email.',
     deleteAccountFailed: "Couldn't delete the account right now. Check your internet and try again.",
     haveAccount: 'I have an account, restore my lessons',
     accountPrivacy: 'Only you can see your lessons, and they are encrypted. Your own API keys never leave this device.',

@@ -72,6 +72,8 @@ export type SubscriptionRow = {
   p_status: string;
   p_current_period_end: string | null;
   p_updated_at: string;
+  /** The payer's email, kept so the subscription can find its account again. */
+  p_email: string | null;
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -101,5 +103,6 @@ export function subscriptionRow(event: unknown): SubscriptionRow | null {
     p_status: type === 'subscription.revoked' ? 'canceled' : status,
     p_current_period_end: type === 'subscription.revoked' ? (str(data.ended_at) ?? new Date().toISOString()) : str(data.current_period_end),
     p_updated_at: str(data.modified_at) ?? str(data.created_at) ?? new Date().toISOString(),
+    p_email: str(customer.email)?.toLowerCase() ?? null,
   };
 }
