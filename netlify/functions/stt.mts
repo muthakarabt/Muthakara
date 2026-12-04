@@ -10,12 +10,13 @@
  * Privacy: the recording is passed straight to Azure and dropped. Nothing here stores
  * audio; only a running count of seconds is kept, to stay inside the free allowance.
  *
- * Cost stays at zero on Azure's free tier (F0: 5 audio hours a month for speech to text,
- * and a free resource stops at its limit instead of charging). On top of that:
+ * Azure's free tier (F0) gives 5 audio hours a month and then simply stops; the owner chose to
+ * pay beyond that (paid tier S0, about $1 per audio hour). On top of that:
  * - only signed-in accounts may use it, inside the AI daily ceilings (../lib/allowance.ts),
  *   and it never spends the 5 free AI uses;
- * - STT_MONTHLY_SECONDS (default 16,200 = 4.5 hours) stops it before the free hours run out;
- * - STT_ALERT_SECONDS (default 12,600 = 3.5 hours) tells the owner once a month (../lib/voice-alert.ts);
+ * - STT_MONTHLY_SECONDS (default 180,000 = 50 hours) for the whole site a month. Beyond Azure's
+ *   5 free hours this needs the Speech resource on the paid tier (S0), about $1 an hour;
+ * - STT_ALERT_SECONDS (default 162,000 = 45 hours) tells the owner once a month (../lib/voice-alert.ts);
  * - each recording is at most 60 seconds (Azure's limit for short audio).
  */
 import { getStore } from '@netlify/blobs';
@@ -55,7 +56,7 @@ export default async (req: Request): Promise<Response> => {
   const usage = getStore('stt-usage');
   const month = new Date().toISOString().slice(0, 7);
   const used = Number(await usage.get(`${month}/seconds`)) || 0;
-  if (used + seconds > num('STT_MONTHLY_SECONDS', 16_200)) return json(429, { error: 'limit' });
+  if (used + seconds > num('STT_MONTHLY_SECONDS', 180_000)) return json(429, { error: 'limit' });
 
   let res: Response;
   try {

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import { hours, voiceAlertDue } from './voice-alert.ts';
 
-test('fires on the recording that crosses 3.5 hours, once', () => {
+test('fires on the recording that crosses the line, once', () => {
   assert.equal(voiceAlertDue(12_550, 12_600, 12_600), true);
   assert.equal(voiceAlertDue(12_550, 12_610, 12_600), true);
   assert.equal(voiceAlertDue(12_600, 12_650, 12_600), false);
