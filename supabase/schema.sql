@@ -36,6 +36,19 @@ create policy "own records: change" on public.sync_records
   for update to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 
 revoke all on public.sync_records from anon;
+-- Records are never removed by hand (a deletion is a record with deleted = true), so
+-- signed-in people get no DELETE right either; "delete my account" removes them all.
+revoke delete, truncate, references, trigger on public.sync_records from authenticated;
+
+-- Sanity limits so one account cannot fill the database. Each record is one subject,
+-- page or setting as text (photos and PDFs live in storage), far below 1 MB.
+-- NOT VALID: rows already saved are left alone; only new or changed rows are checked.
+alter table public.sync_records drop constraint if exists sync_records_sizes;
+alter table public.sync_records add constraint sync_records_sizes check (
+  kind in ('setting', 'subject', 'page', 'recall', 'xp', 'study')
+  and length(uid) between 1 and 128
+  and (data is null or pg_column_size(data) <= 1048576)
+) not valid;
 
 -- Rate limit for saving: at most 500 records in one call and 120 calls a minute per
 -- account. The app sends 200 at a time every few minutes, so only a script runs into it.
@@ -116,9 +129,13 @@ revoke all on function public.delete_my_account() from public, anon;
 grant execute on function public.delete_my_account() to authenticated;
 
 -- Photos and PDF pages. Private: each person's files live in a folder named after their id.
-insert into storage.buckets (id, name, public)
-values ('media', 'media', false)
-on conflict (id) do nothing;
+-- Only pictures and PDFs, at most 50 MB each, so the bucket cannot hold anything else.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('media', 'media', false, 52428800, array['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/heic', 'application/pdf'])
+on conflict (id) do update
+  set public = false,
+      file_size_limit = excluded.file_size_limit,
+      allowed_mime_types = excluded.allowed_mime_types;
 
 drop policy if exists "own media: read" on storage.objects;
 create policy "own media: read" on storage.objects
@@ -151,6 +168,9 @@ create table if not exists public.ai_allowance (
 );
 
 alter table public.ai_allowance enable row level security;
+-- The count changes only through ai_spend_use below, never by a direct write.
+revoke all on public.ai_allowance from anon;
+revoke insert, update, delete, truncate, references, trigger on public.ai_allowance from authenticated;
 
 drop policy if exists "own allowance: read" on public.ai_allowance;
 create policy "own allowance: read" on public.ai_allowance
@@ -162,9 +182,9 @@ returns integer
 language sql
 stable
 security definer
-set search_path = public
+set search_path = ''
 as $$
-  select greatest(0, 5 - coalesce((select used from public.ai_allowance where user_id = auth.uid()), 0));
+  select greatest(0, 5 - coalesce((select used from public.ai_allowance where user_id = (select auth.uid())), 0));
 $$;
 
 -- Spends one free AI use and returns how many are left.
@@ -172,7 +192,7 @@ create or replace function public.ai_spend_use()
 returns integer
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   n integer;
