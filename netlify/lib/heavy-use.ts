@@ -28,7 +28,8 @@ export function alertText(userId: string, today: number, month: number): string 
   return `⚠️ مذاكرة: استخدام كثير للذكاء اليوم\nالحساب: ${userId}\nاليوم: ${today}\nهذا الشهر: ${month}`;
 }
 
-async function telegram(text: string): Promise<void> {
+/** Sends the owner a Telegram message when TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID are set. */
+export async function telegram(text: string): Promise<void> {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   const chat = process.env.TELEGRAM_CHAT_ID;
   if (!token || !chat) return;

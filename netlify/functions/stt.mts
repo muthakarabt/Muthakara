@@ -15,11 +15,13 @@
  * - only signed-in accounts may use it, inside the AI daily ceilings (../lib/allowance.ts),
  *   and it never spends the 5 free AI uses;
  * - STT_MONTHLY_SECONDS (default 16,200 = 4.5 hours) stops it before the free hours run out;
+ * - STT_ALERT_SECONDS (default 12,600 = 3.5 hours) tells the owner once a month (../lib/voice-alert.ts);
  * - each recording is at most 60 seconds (Azure's limit for short audio).
  */
 import { getStore } from '@netlify/blobs';
 
 import { admit } from '../lib/allowance.ts';
+import { checkVoiceHours } from '../lib/voice-alert.ts';
 
 const MAX_SECONDS = 60;
 const BYTES_PER_SECOND = 16000 * 2; // 16 kHz, 16-bit, mono
@@ -74,6 +76,7 @@ export default async (req: Request): Promise<Response> => {
   }
   // Azure counts the audio it received, whatever the outcome.
   await usage.set(`${month}/seconds`, String(used + seconds));
+  await checkVoiceHours(month, used, used + seconds);
   if (!res.ok) {
     console.error('Azure speech to text failed', res.status);
     return json(res.status === 429 || res.status === 403 ? 429 : 502, { error: res.status === 401 ? 'off' : 'busy' });
