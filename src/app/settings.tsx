@@ -15,7 +15,6 @@ import { buildIcs, downloadIcs, googleCalendarUrl } from '@/lib/calendar';
 import { pickForDay } from '@/lib/i18n';
 import { todayStr } from '@/lib/srs';
 import { scheduleDailyReminder } from '@/lib/reminders';
-import { openCheckout } from '@/lib/subscribe';
 
 export default function Settings() {
   const { settings, updateSettings, s } = useApp();
@@ -250,7 +249,7 @@ export default function Settings() {
                       variant={ai?.left === 0 ? 'primary' : 'secondary'}
                       icon="star-outline"
                       title={s.aiSubscribe}
-                      onPress={() => void openCheckout()}
+                      onPress={() => router.push('/pro')}
                     />
                     <Txt variant="caption" muted>
                       {s.aiSubscribeHint}

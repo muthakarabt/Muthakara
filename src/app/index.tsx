@@ -45,7 +45,6 @@ import {
 import { ACHIEVEMENTS, levelFor } from '@/lib/game';
 import { formatDate, pickForDay, withName } from '@/lib/i18n';
 import { daysToExam, newPartsPerDay, reviewsPerDay, todayStr } from '@/lib/srs';
-import { openCheckout } from '@/lib/subscribe';
 
 type HomeData = {
   subjects: SubjectSummary[];
@@ -415,7 +414,7 @@ function SubscribeCard() {
             </Txt>
           </View>
         </Row>
-        <Button icon="star-outline" title={s.aiSubscribe} onPress={() => void openCheckout()} />
+        <Button icon="star-outline" title={s.aiSubscribe} onPress={() => router.push('/pro')} />
       </Card>
     </Animated.View>
   );
