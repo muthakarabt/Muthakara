@@ -257,3 +257,13 @@ $$;
 
 revoke all on function public.ai_access() from public, anon;
 grant execute on function public.ai_access() to authenticated;
+
+-- Supabase's optional "automatic RLS" trigger function (rls_auto_enable), when the project has it,
+-- is a security definer that signed-out visitors could call through the API. Only the event
+-- trigger needs it, and an event trigger runs without these rights, so nobody keeps them.
+do $$
+begin
+  if to_regprocedure('public.rls_auto_enable()') is not null then
+    revoke all on function public.rls_auto_enable() from public, anon, authenticated;
+  end if;
+end $$;
