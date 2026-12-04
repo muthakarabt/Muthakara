@@ -1,6 +1,6 @@
 -- Test only: a stand-in for the parts of Supabase that schema.sql uses (roles, auth.uid(), storage),
 -- for checking schema.sql on a plain local PostgreSQL. Never run this on the real project.
-create role anon nologin; create role authenticated nologin;
+create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
 create schema auth; create table auth.users (id uuid primary key);
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 grant usage on schema auth to anon, authenticated; grant execute on function auth.uid() to anon, authenticated;
@@ -10,3 +10,4 @@ create function storage.foldername(name text) returns text[] language sql as $$ 
 grant usage on schema public, storage to anon, authenticated;
 alter default privileges in schema public grant all on tables to anon, authenticated;
 alter default privileges in schema public grant all on functions to anon, authenticated;
+grant usage on schema public to service_role; alter default privileges in schema public grant all on tables to service_role;

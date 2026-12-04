@@ -1,5 +1,5 @@
-import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { Linking, Platform, Switch, View } from 'react-native';
 
 import { BackupCard } from '@/components/backup-card';
@@ -14,14 +14,15 @@ import { buildIcs, downloadIcs, googleCalendarUrl } from '@/lib/calendar';
 import { pickForDay } from '@/lib/i18n';
 import { todayStr } from '@/lib/srs';
 import { scheduleDailyReminder } from '@/lib/reminders';
-import { aiUsesLeft } from '@/lib/supabase';
+import { openCheckout } from '@/lib/subscribe';
+import { aiAccess } from '@/lib/supabase';
 
 export default function Settings() {
   const { settings, updateSettings, s } = useApp();
   const account = useAccount();
   const c = useTheme();
   const [name, setName] = useState(settings.name);
-  const usesLeft = useAiUsesLeft(account.signedIn);
+  const ai = useAiAccess(account.signedIn);
 
   const toggleReminder = async (enabled: boolean) => {
     if (enabled && Platform.OS !== 'web') {
@@ -237,11 +238,25 @@ export default function Settings() {
           <Card style={{ gap: Spacing.two }}>
             {account.signedIn ? (
               <>
-                <Txt>{usesLeft === null ? '…' : s.aiFreeLeft(usesLeft)}</Txt>
-                <Txt variant="caption" muted>
-                  {s.aiFreeHint}
-                </Txt>
-                {usesLeft === 0 ? <Button variant="secondary" icon="star-outline" title={s.aiSubscribeSoon} onPress={() => {}} disabled /> : null}
+                {ai?.subscribed ? (
+                  <Txt>{s.aiSubscribed}</Txt>
+                ) : (
+                  <>
+                    <Txt>{ai === null ? '…' : s.aiFreeLeft(ai.left)}</Txt>
+                    <Txt variant="caption" muted>
+                      {s.aiFreeHint}
+                    </Txt>
+                    <Button
+                      variant={ai?.left === 0 ? 'primary' : 'secondary'}
+                      icon="star-outline"
+                      title={s.aiSubscribe}
+                      onPress={() => void openCheckout()}
+                    />
+                    <Txt variant="caption" muted>
+                      {s.aiSubscribeHint}
+                    </Txt>
+                  </>
+                )}
               </>
             ) : (
               <>
@@ -295,16 +310,18 @@ export default function Settings() {
   );
 }
 
-/** Free AI uses left on the signed-in account; refreshed whenever the screen opens. */
-function useAiUsesLeft(signedIn: boolean): number | null {
-  const [left, setLeft] = useState<number | null>(null);
-  useEffect(() => {
-    if (!signedIn) return;
-    let alive = true;
-    aiUsesLeft().then((n) => alive && setLeft(n));
-    return () => {
-      alive = false;
-    };
-  }, [signedIn]);
-  return signedIn ? left : null;
+/** Subscription and free AI uses of the signed-in account; refreshed whenever the screen opens. */
+function useAiAccess(signedIn: boolean): { subscribed: boolean; left: number } | null {
+  const [access, setAccess] = useState<{ subscribed: boolean; left: number } | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      if (!signedIn) return;
+      let alive = true;
+      aiAccess().then((a) => alive && setAccess(a));
+      return () => {
+        alive = false;
+      };
+    }, [signedIn]),
+  );
+  return signedIn ? access : null;
 }

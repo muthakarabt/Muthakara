@@ -258,6 +258,42 @@ $$;
 revoke all on function public.ai_access() from public, anon;
 grant execute on function public.ai_access() to authenticated;
 
+-- Called only by the payment webhook (netlify/functions/polar-webhook.mts) with the server-only
+-- secret key. Payment events can arrive late or twice, so an older event never overwrites a
+-- newer one, and a stale event about an old, ended subscription never ends a newer active one.
+create or replace function public.save_subscription(
+  p_user_id uuid,
+  p_provider text,
+  p_customer_id text,
+  p_subscription_id text,
+  p_status text,
+  p_current_period_end timestamptz,
+  p_updated_at timestamptz
+)
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+  insert into public.subscriptions as s
+    (user_id, provider, customer_id, subscription_id, status, current_period_end, updated_at)
+  values (p_user_id, p_provider, p_customer_id, p_subscription_id, p_status, p_current_period_end, p_updated_at)
+  on conflict (user_id) do update
+    set provider = excluded.provider,
+        customer_id = excluded.customer_id,
+        subscription_id = excluded.subscription_id,
+        status = excluded.status,
+        current_period_end = excluded.current_period_end,
+        updated_at = excluded.updated_at
+    where excluded.updated_at >= s.updated_at
+      and (s.subscription_id is not distinct from excluded.subscription_id
+           or excluded.status in ('active', 'trialing')
+           or s.status not in ('active', 'trialing'));
+$$;
+
+revoke all on function public.save_subscription(uuid, text, text, text, text, timestamptz, timestamptz) from public, anon, authenticated;
+grant execute on function public.save_subscription(uuid, text, text, text, text, timestamptz, timestamptz) to service_role;
+
 -- Supabase's optional "automatic RLS" trigger function (rls_auto_enable), when the project has it,
 -- is a security definer that signed-out visitors could call through the API. Only the event
 -- trigger needs it, and an event trigger runs without these rights, so nobody keeps them.
