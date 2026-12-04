@@ -16,7 +16,6 @@ import { clearPendingImages, getPendingImages } from '@/lib/import-queue';
 import { extensionOf, persistFile } from '@/lib/media';
 import { useReader } from '@/lib/reader';
 import { cleanOcrText, detectLanguage, splitIntoParts } from '@/lib/text';
-import { openCheckout } from '@/lib/subscribe';
 
 type Ocr = { status: 'reading' | 'ready' | 'failed'; progress: number; text: string };
 
@@ -234,7 +233,7 @@ export default function ImportScreen() {
                     {aiError === 'sign_in' ? (
                       <Button variant="ghost" icon="person-circle-outline" title={s.aiSignIn} onPress={() => router.push('/account')} />
                     ) : aiError === 'free_used' ? (
-                      <Button variant="ghost" icon="star-outline" title={s.aiSubscribe} onPress={() => void openCheckout()} />
+                      <Button variant="ghost" icon="star-outline" title={s.aiSubscribe} onPress={() => router.push('/pro')} />
                     ) : null}
                   </Card>
                 ) : (
