@@ -18,6 +18,7 @@ import { getStore } from '@netlify/blobs';
 
 import { AiError } from '../../src/lib/ai.ts';
 import { admit, spendFreeUse } from '../lib/allowance.ts';
+import { report, SIGN_LABELS } from '../lib/watch.ts';
 import { readPhoto, writeQuestions, type ClaudeModel, type ImageData } from '../../src/lib/claude.ts';
 
 type Body =
@@ -50,9 +51,36 @@ const KINDS = [
   ['matn', 'متن المؤلف من الصفحات', 0.01],
 ] as const;
 
+/** Compares two strings in time that does not depend on where they differ. */
+function sameSecret(a: string, b: string): boolean {
+  const x = new TextEncoder().encode(a);
+  const y = new TextEncoder().encode(b);
+  let diff = x.length ^ y.length;
+  for (let i = 0; i < Math.max(x.length, y.length); i++) diff |= (x[i] ?? 0) ^ (y[i] ?? 0);
+  return diff === 0;
+}
+
+const esc = (t: string) => t.replace(/[<>&"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
+
+/** Signs of abuse from the last 7 days (../lib/watch.ts). */
+function securityTable(rows: Awaited<ReturnType<typeof report>>): string {
+  if (!rows.length) return '<h2>استخدام مريب</h2><p>ما فيه شي آخر 7 أيام.</p>';
+  const time = (ms: number) => new Date(ms).toISOString().slice(11, 16);
+  return `<h2>استخدام مريب (آخر 7 أيام)</h2>
+<p>«مين» رقم حساب أو عنوان IP. الحساب تلقاه في Supabase ← Authentication ← Users. الطلبات المرفوضة ما كلّفت شي.</p>
+<table><tr><th>اليوم</th><th>وش صار</th><th>مين</th><th>كم مرة</th><th>من–إلى (UTC)</th><th>تفاصيل</th></tr>${rows
+    .slice(0, 200)
+    .map(
+      (r) =>
+        `<tr><td>${r.day}</td><td>${SIGN_LABELS[r.sign]}</td><td>${esc(r.who)}</td><td>${r.noted.count}</td><td>${time(r.noted.first)}–${time(r.noted.last)}</td><td>${esc(r.noted.detail)}</td></tr>`,
+    )
+    .join('')}</table>`;
+}
+
 async function usagePage(token: string | null): Promise<Response> {
   const admin = process.env.ADMIN_TOKEN;
-  if (!admin || token !== admin) return new Response('Not found', { status: 404 });
+  // A short admin password is easy to guess; refuse it rather than show the page.
+  if (!admin || admin.length < 16 || !token || !sameSecret(token, admin)) return new Response('Not found', { status: 404 });
   const store = getStore('ai-usage');
   const rows: string[] = [];
   let monthCost = 0;
@@ -75,6 +103,7 @@ th{background:#1f6f5c;color:#fff}.big{font-size:22px;font-weight:700}</style></h
 <p class="big">تقريباً $${monthCost.toFixed(2)} آخر 30 يوم</p>
 <p>تقدير تقريبي. الرقم الدقيق في console.anthropic.com ← Usage.</p>
 <table><tr><th>اليوم (UTC)</th><th>حسابات</th>${KINDS.map(([, label]) => `<th>${label}</th>`).join('')}<th>التكلفة</th></tr>${rows.join('')}</table>
+${securityTable(await report(7).catch(() => []))}
 </body></html>`;
   return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
 }
@@ -107,12 +136,12 @@ export default async (req: Request): Promise<Response> => {
   try {
     if (body.action === 'read') {
       const text = await readPhoto(key, model, body.image);
-      return reply(200, { text, left: await spendFreeUse(gate.token) });
+      return reply(200, { text, left: await spendFreeUse(gate) });
     }
     const count = Math.max(1, Math.min(10, Number(body.count) || 5));
     const lang = body.lang === 'en' ? 'en' : 'ar';
     const questions = await writeQuestions(key, model, body.text.slice(0, 12000), lang, count);
-    return reply(200, { questions, left: await spendFreeUse(gate.token) });
+    return reply(200, { questions, left: await spendFreeUse(gate) });
   } catch (e) {
     const kind = e instanceof AiError ? e.kind : 'other';
     console.error('claude call failed:', kind);

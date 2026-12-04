@@ -3,6 +3,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import type { ClaudeModel } from '@/lib/claude';
 import { DEFAULT_PASS, type RecallMode } from '@/lib/recall';
 import { addDays, afterReview, afterStudy, capForExam, todayStr, type Grade } from '@/lib/srs';
+import { dropUnusedMedia, migrateMedia, storeInline } from '@/lib/media-store';
 import { migrateSync } from '@/lib/sync';
 import { takeTurns } from '@/lib/turns';
 
@@ -13,21 +14,13 @@ export type PageKind = 'image' | 'pdf' | 'text' | 'read';
 /** Leaves out the pages kept only to read. */
 const STUDIED = "p.kind <> 'read'";
 
-export type GameType = 'mix' | 'ladder' | 'cloze' | 'type' | 'order';
-
-const GAMES: readonly string[] = ['mix', 'ladder', 'cloze', 'type', 'order'];
-
-/** A stored test style, or "mixed" for one that no longer exists (matching was removed). */
-export function gameOf(value: string | null | undefined): GameType {
-  return GAMES.includes(value ?? '') ? (value as GameType) : 'mix';
-}
-
 export type Profile = 'university' | 'school' | 'self';
 
 export type Subject = {
   id: number;
   title: string;
-  game: GameType;
+  /** Old test-style choice, kept for sync; every subject is now tested with the hint ladder. */
+  game: string;
   /** The exam day (YYYY-MM-DD), or '' when none is set. */
   exam_date: string;
   created_at: string;
@@ -67,7 +60,7 @@ export type Page = {
 
 export type PageWithSubject = Page & {
   subject_title: string;
-  subject_game: GameType;
+  subject_game: string;
   subject_exam?: string;
   /** 'verbatim' subjects (duas, Quran, poetry) are learnt by repetition only: no key words or questions. */
   subject_mode?: RecallMode;
@@ -160,6 +153,8 @@ export async function migrate(db: SQLiteDatabase): Promise<void> {
   if (version < SCHEMA_VERSION) await db.withTransactionAsync(() => migrateVersions(db, version));
   // Cloud sync columns and triggers; added outside the version ladder like the recall tables.
   await migrateSync(db);
+  // Web: photos and PDFs kept once, out of the page rows.
+  await migrateMedia(db);
 }
 
 async function migrateVersions(db: SQLiteDatabase, version: number): Promise<void> {
@@ -320,11 +315,11 @@ export async function getSubject(db: SQLiteDatabase, id: number): Promise<Subjec
   return db.getFirstAsync<Subject>('SELECT * FROM subjects WHERE id = ?', id);
 }
 
-export async function createSubject(db: SQLiteDatabase, title: string, game: GameType = 'mix'): Promise<number> {
+export async function createSubject(db: SQLiteDatabase, title: string): Promise<number> {
   const res = await db.runAsync(
     'INSERT INTO subjects (title, game, created_at) VALUES (?, ?, ?)',
     title.trim(),
-    game,
+    'ladder',
     new Date().toISOString(),
   );
   return res.lastInsertRowId;
@@ -332,10 +327,6 @@ export async function createSubject(db: SQLiteDatabase, title: string, game: Gam
 
 export async function renameSubject(db: SQLiteDatabase, id: number, title: string): Promise<void> {
   await db.runAsync('UPDATE subjects SET title = ? WHERE id = ?', title.trim(), id);
-}
-
-export async function setSubjectGame(db: SQLiteDatabase, id: number, game: GameType): Promise<void> {
-  await db.runAsync('UPDATE subjects SET game = ? WHERE id = ?', game, id);
 }
 
 export async function setSubjectExam(db: SQLiteDatabase, id: number, examDate: string): Promise<void> {
@@ -371,6 +362,7 @@ export async function deleteSubject(db: SQLiteDatabase, id: number): Promise<str
   );
   await db.runAsync('DELETE FROM pages WHERE subject_id = ?', id);
   await db.runAsync('DELETE FROM subjects WHERE id = ?', id);
+  await dropUnusedMedia(db);
   return uris.map((u) => u.uri);
 }
 
@@ -399,12 +391,17 @@ export async function addPages(db: SQLiteDatabase, subjectId: number, pages: New
   let position = (row?.max ?? 0) + 1;
   const now = new Date().toISOString();
   await db.withTransactionAsync(async () => {
+    // Web: a photo or PDF is kept once and the pages refer to it (all pages of one PDF share it).
+    const refs = new Map<string, string>();
+    for (const p of pages) {
+      if (p.uri && !refs.has(p.uri)) refs.set(p.uri, await storeInline(db, p.uri));
+    }
     for (const p of pages) {
       await db.runAsync(
         'INSERT INTO pages (subject_id, kind, uri, label, position, text, keywords, question, qa, important, explain, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         subjectId,
         p.kind,
-        p.uri,
+        refs.get(p.uri) ?? p.uri,
         p.label,
         position++,
         p.text ?? '',
@@ -464,6 +461,7 @@ export async function deletePage(db: SQLiteDatabase, id: number): Promise<string
   const page = await db.getFirstAsync<{ uri: string }>('SELECT uri FROM pages WHERE id = ?', id);
   if (!page) return null;
   await db.runAsync('DELETE FROM pages WHERE id = ?', id);
+  await dropUnusedMedia(db);
   const others = await db.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM pages WHERE uri = ?', page.uri);
   return (others?.n ?? 0) === 0 ? page.uri : null;
 }

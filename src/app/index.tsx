@@ -4,7 +4,6 @@ import { useCallback, useState } from 'react';
 import { Platform, Text, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
-import { GAME_ICONS } from '@/components/game-picker';
 import {
   Button,
   Card,
@@ -30,7 +29,6 @@ import {
   studiedTodayCount,
   duePages,
   gamePool,
-  gameOf,
   getStats,
   listSubjects,
   recentStudyDays,
@@ -312,7 +310,7 @@ export default function Home() {
         {data?.subjects.map((sub) => (
           <Card key={sub.id} onPress={() => router.push(`/subject/${sub.id}`)}>
             <Row>
-              <IconBadge icon={GAME_ICONS[gameOf(sub.game)]} tone="primary" size={40} />
+              <IconBadge icon="book-outline" tone="primary" size={40} />
               <View style={{ flex: 1, gap: 2 }}>
                 <Row style={{ justifyContent: 'space-between' }}>
                   <Txt variant="heading" style={{ flex: 1 }} numberOfLines={1}>
