@@ -20,11 +20,13 @@ export type Sign =
   | 'heavy_ai'
   | 'voice_hours'
   | 'bad_webhook'
-  | 'refund_open';
+  | 'refund_open'
+  | 'free_mailbox';
 
 export const SIGN_LABELS: Record<Sign, string> = {
   many_accounts_ip: 'حسابات كثيرة من عنوان واحد',
   bad_token: 'توكن دخول مزيّف أو منتهي',
+  free_mailbox: 'حساب ثاني لنفس الإيميل أو إيميل مؤقت يبي المجاني',
   rate_limited: 'طلبات سريعة متكررة (تجاوز حد الدقيقة)',
   daily_limit: 'وصل الحد اليومي',
   heavy_ai: 'استخدام كثير للذكاء اليوم',

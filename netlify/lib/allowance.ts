@@ -23,6 +23,7 @@ import { SUPABASE_KEY, SUPABASE_URL } from '../../src/lib/supabase-config.ts';
 import { bearer, signedIn } from './auth.ts';
 import { burst, clientIp } from './rate-limit.ts';
 import { countAiUse } from './heavy-use.ts';
+import { mayUseFreeUses } from './email-guard.ts';
 import { note, seen } from './watch.ts';
 
 const num = (name: string, fallback: number) => Number(process.env[name]) || fallback;
@@ -137,6 +138,11 @@ export async function admit(req: Request, kind: string, spendsFree = true): Prom
   if (now === null) return { ok: false, status: 401, error: 'sign_in' };
   const unlimited = isUnlimited(email);
   if (!mayUseAi(now, spendsFree, unlimited)) return { ok: false, status: 402, error: 'free_used' };
+  // One set of free uses per real mailbox: not for throwaway addresses or a second account on the same one.
+  if (spendsFree && !unlimited && !now.subscribed && !(await mayUseFreeUses(userId, email))) {
+    await note('free_mailbox', userId, kind);
+    return { ok: false, status: 402, error: 'free_used' };
+  }
   // Bursts first: a refused burst should not use up the day's allowance.
   const quick = await burst(req, userId, spendsFree ? 'ai' : 'check');
   if (!quick.ok) {

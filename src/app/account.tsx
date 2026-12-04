@@ -19,6 +19,7 @@ import {
 } from "@/components/ui";
 import { useAccount } from "@/lib/account";
 import { useApp } from "@/lib/app-context";
+import { CaptchaError, captchaOn, getCaptchaToken } from "@/lib/captcha";
 import { aiAccess, emailSignIn } from "@/lib/supabase";
 
 export default function AccountScreen() {
@@ -230,12 +231,20 @@ export default function AccountScreen() {
                   title={s.sendCode}
                   loading={busy}
                   disabled={!/^\S+@\S+\.\S+$/.test(email.trim())}
-                  onPress={() =>
+                  onPress={() => {
+                    // Opened right away, inside the press, or the browser blocks the window.
+                    const captcha = captchaOn ? getCaptchaToken(settings.language) : undefined;
                     run(async () => {
-                      await account.sendCode(email);
+                      try {
+                        await account.sendCode(email, captcha);
+                      } catch (error) {
+                        if (!(error instanceof CaptchaError)) throw error;
+                        notify(error.code === "blocked" ? s.captchaBlocked : s.captchaClosed);
+                        return;
+                      }
                       setCodeSentTo(email.trim());
-                    }, s.signInFailed)
-                  }
+                    }, s.signInFailed);
+                  }}
                 />
               </>
             )}

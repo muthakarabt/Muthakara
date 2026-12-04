@@ -23,7 +23,8 @@ type AccountValue = {
   lastSync: number | null;
   /** Bumps after each sync that brought changes, so open screens can reload. */
   syncCount: number;
-  sendCode: (email: string) => Promise<void>;
+  /** captchaToken: the pending "are you a person?" check (src/lib/captcha.ts), when it is on. */
+  sendCode: (email: string, captchaToken?: Promise<string>) => Promise<void>;
   verifyCode: (email: string, code: string) => Promise<void>;
   signInWithGoogle: () => Promise<void>;
   syncNow: () => Promise<boolean>;
@@ -106,9 +107,13 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     };
   }, [ready, userId, syncNow]);
 
-  const sendCode = useCallback(async (email: string) => {
+  const sendCode = useCallback(async (email: string, captchaToken?: Promise<string>) => {
     if (!supabase) return;
-    const { error } = await supabase.auth.signInWithOtp({ email: email.trim(), options: { shouldCreateUser: true } });
+    const token = captchaToken ? await captchaToken : undefined;
+    const { error } = await supabase.auth.signInWithOtp({
+      email: email.trim(),
+      options: { shouldCreateUser: true, captchaToken: token },
+    });
     if (error) throw error;
   }, []);
 
