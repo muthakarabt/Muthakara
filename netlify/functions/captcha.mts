@@ -9,11 +9,12 @@
  * - web: through a BroadcastChannel (same site, so it works across the isolated window);
  * - phone app: by returning to ?return=muthakara://... with ?token=...
  *
- * Setting (Netlify environment variable): EXPO_PUBLIC_TURNSTILE_SITE_KEY, the widget's
- * public site key. Its secret key goes only into Supabase (Authentication > Bot and Abuse
- * Protection), which checks the token when the code is requested.
+ * The widget's site key is public (it ships in every page), so it lives here; a Netlify
+ * variable TURNSTILE_SITE_KEY overrides it. Its secret key goes only into Supabase
+ * (Authentication > Bot and Abuse Protection), which checks the token when the code is requested.
  */
 export const CHANNEL = 'muthakara-captcha';
+const SITE_KEY = '0x4AAAAAAGfugM2fm4PAcyYy';
 
 /** Only the app itself may receive the token. */
 export function safeReturn(value: string | null): string | null {
@@ -22,8 +23,7 @@ export function safeReturn(value: string | null): string | null {
 }
 
 export default async (req: Request): Promise<Response> => {
-  const siteKey = process.env.EXPO_PUBLIC_TURNSTILE_SITE_KEY;
-  if (!siteKey) return new Response('off', { status: 503 });
+  const siteKey = process.env.TURNSTILE_SITE_KEY || SITE_KEY;
   const url = new URL(req.url);
   const ar = url.searchParams.get('lang') !== 'en';
   const back = safeReturn(url.searchParams.get('return'));

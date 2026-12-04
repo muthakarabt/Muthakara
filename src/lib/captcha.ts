@@ -1,7 +1,7 @@
 /**
  * The "are you a person?" check before an email sign-in code is sent (Cloudflare Turnstile,
- * page in netlify/functions/captcha.mts). Off until EXPO_PUBLIC_TURNSTILE_SITE_KEY is set;
- * Supabase must only require it after the app sends it.
+ * page in netlify/functions/captcha.mts). Off until the EXPO_PUBLIC_TURNSTILE flag is "1"
+ * (netlify.toml); Supabase must only require it after a deploy that has it on.
  *
  * The check runs in a small window of its own: the app's pages are cross-origin isolated,
  * which keeps Cloudflare's widget from loading inside them.
@@ -10,7 +10,6 @@ import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
 
-const SITE_KEY = process.env.EXPO_PUBLIC_TURNSTILE_SITE_KEY ?? '';
 const CHANNEL = 'muthakara-captcha';
 /** A person needs a few seconds at most; past this the window was probably closed. */
 const WAIT_MS = 120_000;
@@ -20,7 +19,7 @@ const PAGE =
     ? '/.netlify/functions/captcha'
     : (process.env.EXPO_PUBLIC_AI_URL ?? '').replace(/\/claude$/, '/captcha');
 
-export const captchaOn = SITE_KEY !== '' && PAGE !== '';
+export const captchaOn = process.env.EXPO_PUBLIC_TURNSTILE === '1' && PAGE !== '';
 
 export class CaptchaError extends Error {
   constructor(public code: 'blocked' | 'closed') {
