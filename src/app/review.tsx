@@ -9,6 +9,7 @@ import { KeyTerms } from '@/components/key-terms';
 import { PageView } from '@/components/page-view';
 import { BreakScreen, useBreaks } from '@/components/break-time';
 import { Quiz, gradeFor, type QuizOutcome } from '@/components/quiz';
+import { ReviewTest, canTest } from '@/components/review-test';
 import { useRewards } from '@/components/rewards';
 import {
   Button,
@@ -33,6 +34,9 @@ import { XP, makeFinishRound, type SingleRound } from '@/lib/game';
 import { pickForDay, relativeDay, withName } from '@/lib/i18n';
 import { playSound } from '@/lib/sound';
 import { afterReview, reviewsPerDay, todayStr, type Grade } from '@/lib/srs';
+
+/** Review test first (src/components/review-test.tsx); on in deploy previews (netlify.toml). */
+const REVIEW_TEST = process.env.EXPO_PUBLIC_REVIEW_TEST === '1';
 
 export default function Review() {
   const { subject, exam, ids } = useLocalSearchParams<{ subject?: string; exam?: string; ids?: string }>();
@@ -191,6 +195,11 @@ function TextReview({
   const [round] = useState<SingleRound | null>(() =>
     cram && page.subject_mode === 'verbatim' && !page.qa ? makeFinishRound(page, page.stage) : null,
   );
+  // "سمّعت في بالي": the old way, reveal and rate yourself.
+  const [quick, setQuick] = useState(false);
+  if (!round && REVIEW_TEST && !quick && canTest(page)) {
+    return <ReviewTest page={page} onGrade={onGrade} onQuick={() => setQuick(true)} />;
+  }
   if (!round) return <FlipReview page={page} onGrade={onGrade} />;
   return (
     <Quiz

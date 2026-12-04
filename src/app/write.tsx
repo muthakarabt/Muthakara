@@ -1,10 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { KeyboardAvoidingView, Platform, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, TextInput, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { BreakScreen, useBreaks } from '@/components/break-time';
+import { TokenChip } from '@/components/token-chip';
 import { useRewards } from '@/components/rewards';
 import { Button, Card, Empty, Pill, ProgressBar, Row, Screen, Txt, haptic, notify } from '@/components/ui';
 import { Font, Radius, Spacing } from '@/constants/theme';
@@ -37,7 +38,6 @@ import {
   type Level,
   type RecallMode,
   type RecallResult,
-  type Token,
 } from '@/lib/recall';
 import { findVoice, readAloud, stopReading } from '@/lib/speech';
 import { afterStudy, todayStr } from '@/lib/srs';
@@ -630,42 +630,3 @@ function Feedback({
   );
 }
 
-function TokenChip({ token }: { token: Token }) {
-  const c = useTheme();
-  const colors: Record<Token['status'], { fg: string; bg: string }> = {
-    right: { fg: c.primary, bg: c.primarySoft },
-    near: { fg: c.warning, bg: c.warningSoft },
-    wrong: { fg: c.danger, bg: c.dangerSoft },
-    extra: { fg: c.danger, bg: 'transparent' },
-    missing: { fg: c.textSecondary, bg: 'transparent' },
-  };
-  const { fg, bg } = colors[token.status];
-  const showExpected = (token.status === 'wrong' || token.status === 'near') && token.expected;
-  return (
-    <View
-      style={{
-        backgroundColor: bg,
-        borderRadius: Radius.small,
-        paddingHorizontal: Spacing.two,
-        paddingVertical: 2,
-        borderWidth: token.status === 'missing' ? 1 : 0,
-        borderStyle: 'dashed',
-        borderColor: c.border,
-        alignItems: 'center',
-      }}>
-      <Text
-        style={{
-          color: fg,
-          fontFamily: Font.medium,
-          fontSize: 17,
-          textDecorationLine: token.status === 'extra' ? 'line-through' : 'none',
-          opacity: token.status === 'missing' ? 0.7 : 1,
-        }}>
-        {token.text}
-      </Text>
-      {showExpected ? (
-        <Text style={{ color: c.textSecondary, fontFamily: Font.regular, fontSize: 12 }}>{token.expected}</Text>
-      ) : null}
-    </View>
-  );
-}

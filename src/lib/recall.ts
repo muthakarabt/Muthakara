@@ -184,6 +184,12 @@ export function gradeFromPercent(percent: number, pass = PASS): 'good' | 'hard' 
   return 'again';
 }
 
+/** A review's grade from its final score; a part looked at before answering is "hard" at best. */
+export function reviewGrade(percent: number, pass: number, looked: boolean): 'good' | 'hard' | 'again' {
+  const g = gradeFromPercent(percent, pass);
+  return looked && g === 'good' ? 'hard' : g;
+}
+
 /**
  * In 'meaning' mode a score in this band is unclear enough that Claude is asked whether the meaning is right.
  * Below it the answer is clearly off; at or above the pass bar it is clearly fine. Nothing is sent otherwise.

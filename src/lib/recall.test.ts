@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { combinedPercent, firstLetters, gradeFromPercent, needsMeaningCheck, nextLevel, scoreRecall, splitIntoLines } from './recall.ts';
+import { combinedPercent, firstLetters, gradeFromPercent, needsMeaningCheck, reviewGrade, nextLevel, scoreRecall, splitIntoLines } from './recall.ts';
 
 const VERSE = 'الحمد لله رب العالمين';
 
@@ -121,4 +121,11 @@ test('a spoken answer in meaning mode always goes to Claude unless the words are
   assert.equal(needsMeaningCheck('meaning', 100, 80, true), false);
   // Word-for-word texts are still scored on the device only.
   assert.equal(needsMeaningCheck('verbatim', 60, 90, true), false);
+});
+
+test('review grade: a part looked at first is "hard" at best', () => {
+  assert.equal(reviewGrade(95, 80, false), 'good');
+  assert.equal(reviewGrade(95, 80, true), 'hard');
+  assert.equal(reviewGrade(70, 80, true), 'hard');
+  assert.equal(reviewGrade(30, 80, false), 'again');
 });
