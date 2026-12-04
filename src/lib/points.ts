@@ -38,3 +38,26 @@ export function splitPoints(text: string): string {
   }
   return out;
 }
+
+const LABELS = 'الدليل|الأدلة|الفكرة|التعريف|الشاهد|Evidence|Idea|Definition|First|Second|Third|Fourth|Fifth|Sixth|Seventh|Eighth|Ninth|Tenth';
+const HEADING = /^(?:المطلب|المبحث|الفصل|الباب|التمهيد|المسألة|الفرع)(?=[\s:：]|$)/u;
+/** A bold lead at the start of a line: a label or ordinal with its colon ("الدليل:", "ثانياً:") or a number ("2- "). */
+const LEAD = new RegExp(`^(?:(?:${LABELS}|${ORDINALS})\\s*[:：]|\\(?${DIGITS}\\s*[-–)])`, 'u');
+
+/** The text in pieces, with headings, labels and point numbers marked bold, for display. */
+export function emphasis(text: string): { text: string; bold: boolean }[] {
+  const out: { text: string; bold: boolean }[] = [];
+  text.split('\n').forEach((line, i) => {
+    if (i > 0) out.push({ text: '\n', bold: false });
+    if (HEADING.test(line.trim())) {
+      out.push({ text: line, bold: true });
+      return;
+    }
+    const lead = line.match(LEAD);
+    if (lead) {
+      out.push({ text: lead[0], bold: true });
+      if (line.length > lead[0].length) out.push({ text: line.slice(lead[0].length), bold: false });
+    } else if (line) out.push({ text: line, bold: false });
+  });
+  return out;
+}

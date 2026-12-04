@@ -6,12 +6,12 @@ import { KeyboardAvoidingView, Platform, Pressable, View } from 'react-native';
 import { PageView } from '@/components/page-view';
 import { ExplainCard } from '@/components/explain-card';
 import { RepeatSteps } from '@/components/repeat-steps';
+import { PointsText } from '@/components/points-text';
 import { Button, Card, Icon, Input, Pill, Row, Screen, Section, Txt, confirmAction, haptic, notify } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { HelperError, aiAvailable, aiFixReading, aiNotes } from '@/lib/claude-helper';
 import { useApp } from '@/lib/app-context';
-import { splitPoints } from '@/lib/points';
 import { deletePage, getPage, resetPage, setPageImportant, updatePageNotes, type PageWithSubject } from '@/lib/db';
 import { relativeDay } from '@/lib/i18n';
 import { deleteFiles } from '@/lib/media';
@@ -157,9 +157,7 @@ export default function PageScreen() {
             />
           }>
           <Card>
-            <Txt variant="reading" dir={dir}>
-              {splitPoints(page.text)}
-            </Txt>
+            <PointsText variant="reading" dir={dir} text={page.text} />
           </Card>
         </Section>
         {page.explain?.trim() ? (

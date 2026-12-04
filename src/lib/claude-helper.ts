@@ -5,6 +5,7 @@
 import { Platform } from 'react-native';
 
 import { readFixQaReply, type FixedPair } from '@/lib/found-kind';
+import { readKeyPointsReply, type KeySection } from '@/lib/key-points';
 import { readMatnReply, type AuthorPassage } from '@/lib/matn';
 import { accessToken } from '@/lib/supabase';
 
@@ -45,7 +46,7 @@ export function aiAvailable(): boolean {
 }
 
 async function call<T>(
-  mode: 'split' | 'notes' | 'judge' | 'exam' | 'fix' | 'fixqa' | 'matn',
+  mode: 'split' | 'notes' | 'judge' | 'exam' | 'fix' | 'fixqa' | 'matn' | 'points',
   text: string,
   extra: Record<string, unknown> = {},
 ): Promise<T> {
@@ -148,4 +149,13 @@ export async function aiFixQuestions(
  */
 export async function aiAuthorText(images: string[], context = ''): Promise<AuthorPassage[]> {
   return readMatnReply(await call<unknown>('matn', '', { images, context }));
+}
+
+/**
+ * The important points of book pages from their photos (base64 JPEG, up to POINTS_PAGES): per
+ * heading its evidence and points. `context` is the last heading read before, so one that runs
+ * on is continued. Spends one free use per request.
+ */
+export async function aiKeyPoints(images: string[], context = ''): Promise<KeySection[]> {
+  return readKeyPointsReply(await call<unknown>('points', '', { images, context }));
 }

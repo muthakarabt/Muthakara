@@ -234,6 +234,22 @@ export default function Settings() {
       </Section>
 
       {aiAvailable() ? (
+        <Section title={s.importStyleTitle}>
+          <Segmented
+            options={[
+              { value: 'points' as const, label: s.importStylePoints },
+              { value: 'full' as const, label: s.importStyleFull },
+            ]}
+            value={settings.importStyle}
+            onChange={(importStyle) => updateSettings({ importStyle })}
+          />
+          <Txt variant="caption" muted>
+            {s.importStyleHint}
+          </Txt>
+        </Section>
+      ) : null}
+
+      {aiAvailable() ? (
         <Section title={s.helperSettingsTitle}>
           <Card style={{ gap: Spacing.two }}>
             {account.signedIn ? (

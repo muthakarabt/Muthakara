@@ -68,7 +68,8 @@ const PAGE_SCHEMA = {
 /** Reads all the text on a page photo, in reading order. */
 export async function readPhoto(key: string, model: ClaudeModel, image: ImageData): Promise<string> {
   const raw = await callClaude(key, model, {
-    output_config: { effort: 'low', format: { type: 'json_schema', schema: PAGE_SCHEMA } },
+    // Medium effort: low effort cut long Quran verses short and ran headings into the text.
+    output_config: { effort: 'medium', format: { type: 'json_schema', schema: PAGE_SCHEMA } },
     messages: [
       {
         role: 'user',
@@ -80,6 +81,8 @@ export async function readPhoto(key: string, model: ClaudeModel, image: ImageDat
               'Transcribe all the text in this photo of a study page exactly as written, in reading order. ' +
               'Keep the original language and spelling (Arabic stays Arabic), keep line breaks between paragraphs, ' +
               'and leave out page numbers, headers/footers and anything that is not part of the content. ' +
+              'Put each heading (such as "المطلب الأول: ...") on its own line. Copy every Quran verse and hadith completely, ' +
+              'even when it runs over several lines, with its reference (e.g. "المائدة: 3"). Never skip or shorten a line. ' +
               'If there is no readable text, return an empty string.',
           },
         ],

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { splitPoints } from './points.ts';
+import { emphasis, splitPoints } from './points.ts';
 
 test('numbered points inside a paragraph go one to a line, with a space between', () => {
   assert.equal(
@@ -20,4 +20,13 @@ test('a single number or ordinal is not a list, and words never change', () => {
   assert.equal(splitPoints('توفي سنة 728 هـ'), 'توفي سنة 728 هـ');
   const t = 'يشير إلى: 1- أ\n2- ب\n3- ج';
   assert.equal(splitPoints(t).replace(/\s+/g, ' '), t.replace(/\s+/g, ' '));
+});
+
+test('emphasis marks headings, labels and point numbers bold', () => {
+  const got = emphasis('المطلب الأول: الدين\nالدليل: ﴿أ﴾\nأولاً: نقطة\n2- ثانية\nكلام عادي');
+  assert.deepEqual(
+    got.filter((p) => p.bold).map((p) => p.text),
+    ['المطلب الأول: الدين', 'الدليل:', 'أولاً:', '2-'],
+  );
+  assert.equal(got.map((p) => p.text).join(''), 'المطلب الأول: الدين\nالدليل: ﴿أ﴾\nأولاً: نقطة\n2- ثانية\nكلام عادي');
 });

@@ -10,6 +10,7 @@ import { PageView } from '@/components/page-view';
 import { Quiz, type QuizOutcome } from '@/components/quiz';
 import { ExplainCard } from '@/components/explain-card';
 import { RepeatSteps } from '@/components/repeat-steps';
+import { PointsText } from '@/components/points-text';
 import { useRewards } from '@/components/rewards';
 import {
   Button,
@@ -39,7 +40,6 @@ import {
 } from '@/lib/db';
 import { XP, makeRound, type SingleRound } from '@/lib/game';
 import { pickForDay, withName } from '@/lib/i18n';
-import { splitPoints } from '@/lib/points';
 import { playSound } from '@/lib/sound';
 import { findVoice, readAloud, stopReading } from '@/lib/speech';
 import { newPartsPerDay, todayStr } from '@/lib/srs';
@@ -297,9 +297,7 @@ function TextCard({
                 </Txt>
               </Row>
             ) : null}
-            <Txt variant="reading" dir={dir}>
-              {splitPoints(answer)}
-            </Txt>
+            <PointsText variant="reading" dir={dir} text={answer} />
           </Card>
           {phase === 'look' && page.explain ? <ExplainCard text={page.explain} /> : null}
           {phase === 'look' && isLongPassage(answer) ? <RepeatSteps /> : null}

@@ -52,6 +52,7 @@ const KINDS = [
   ['fix', 'تصحيح القراءة', 0.001],
   ['fixqa', 'تصحيح الأسئلة من الصفحات', 0.01],
   ['matn', 'متن المؤلف من الصفحات', 0.01],
+  ['points', 'النقاط المهمة من الصور', 0.004],
 ] as const;
 
 /** Compares two strings in time that does not depend on where they differ. */

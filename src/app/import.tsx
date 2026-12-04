@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
+import { KeyPointsImport } from '@/components/key-points-import';
 import { useRewards } from '@/components/rewards';
 import { Button, Card, Icon, Input, Pill, ProgressBar, Row, Screen, Txt } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
@@ -29,7 +30,7 @@ export default function ImportScreen() {
   const { subject, mode } = useLocalSearchParams<{ subject: string; mode?: string }>();
   const subjectId = Number(subject);
   const db = useSQLiteContext();
-  const { s } = useApp();
+  const { s, settings } = useApp();
   const { toast } = useRewards();
   const c = useTheme();
   const [uris] = useState(() => (mode === 'text' ? [] : getPendingImages(subjectId)));
@@ -54,13 +55,16 @@ export default function ImportScreen() {
   const [added, setAdded] = useState(0);
 
   const textMode = mode === 'text';
+  // Book photos give only their important points, unless the student picked the whole text.
+  const [full, setFull] = useState(false);
+  const pointsMode = !textMode && !full && uris.length > 0 && aiAvailable() && settings.importStyle === 'points';
   const uri = uris[index];
   const total = uris.length;
 
   // Read the current photo's text once the engine is ready.
   const { status: engineStatus, recognize } = engine;
   useEffect(() => {
-    if (textMode || !uri || engineStatus !== 'ready') return;
+    if (textMode || pointsMode || !uri || engineStatus !== 'ready') return;
     let alive = true;
     recognize(uri, (p) => {
       if (alive) setOcr((o) => ({ ...o, progress: p }));
@@ -77,7 +81,7 @@ export default function ImportScreen() {
     return () => {
       alive = false;
     };
-  }, [uri, textMode, engineStatus, recognize]);
+  }, [uri, textMode, pointsMode, engineStatus, recognize]);
 
   // The engine itself could not start (e.g. no internet on the phone).
   const failed = ocr.status === 'failed' || (!textMode && engineStatus === 'failed');
@@ -152,6 +156,19 @@ export default function ImportScreen() {
         <Txt muted center>
           {s.noPages}
         </Txt>
+      </Screen>
+    );
+  }
+
+  if (pointsMode) {
+    return (
+      <Screen title={s.importTitle} right={total > 1 ? <Pill text={`${total}`} icon="images-outline" /> : null}>
+        <Image
+          source={{ uri: uris[0] }}
+          style={{ width: '100%', height: 220, borderRadius: Radius.large, backgroundColor: c.card }}
+          contentFit="contain"
+        />
+        <KeyPointsImport subjectId={subjectId} uris={uris} onFull={() => setFull(true)} />
       </Screen>
     );
   }
