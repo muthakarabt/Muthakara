@@ -26,7 +26,7 @@
     Cross-Origin-Opener-Policy = "same-origin"
     # No other site may show the app inside a frame (clickjacking), guess file types,
     # or learn which page someone came from; only the app itself may use camera and mic.
-    X-Frame-Options = "DENY"
+    X-Frame-Options = "SAMEORIGIN"
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "strict-origin-when-cross-origin"
     Permissions-Policy = "camera=(self), microphone=(self), geolocation=(), payment=()"
