@@ -99,7 +99,7 @@ export async function admit(req: Request, kind: string, spendsFree = true): Prom
     return { ok: false, status: 429, error: 'limit' };
   }
   // Owner alert for heavy use (only AI that spends a use; never blocks).
-  if (spendsFree) await countAiUse(userId, kind);
+  if (spendsFree) await countAiUse(userId);
   return { ok: true, userId, email, token, unlimited };
 }
 
