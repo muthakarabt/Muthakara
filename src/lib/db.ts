@@ -1,5 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import type { ArabicVoice } from '@/lib/cloud-voice';
 import type { ClaudeModel } from '@/lib/claude';
 import { DEFAULT_PASS, type RecallMode } from '@/lib/recall';
 import { addDays, afterReview, afterStudy, capForExam, todayStr, type Grade } from '@/lib/srs';
@@ -76,6 +77,8 @@ export type Settings = {
   onboarded: boolean;
   dailyMinutes: number;
   answerSeconds: number;
+  /** The natural Arabic voice that reads passages aloud on the web. */
+  arVoice: ArabicVoice;
   /** How many times the passage is read aloud before the last look. */
   listenRepeats: number;
   reminderEnabled: boolean;
@@ -106,6 +109,7 @@ export const DEFAULT_SETTINGS: Settings = {
   onboarded: false,
   dailyMinutes: 15,
   answerSeconds: 60,
+  arVoice: 'hamdan',
   listenRepeats: 2,
   reminderEnabled: true,
   reminderHour: 19,

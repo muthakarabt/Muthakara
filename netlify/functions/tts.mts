@@ -3,7 +3,8 @@
  * neural voices. Browsers' own voices are robotic or missing (Chrome on a computer has no
  * Arabic voice at all), so the web app asks here first and falls back to the device voice.
  *
- * POST { "text": "...", "lang": "ar" | "en" } → audio/mpeg
+ * POST { "text": "...", "lang": "ar" | "en", "voice"?: "hamdan" | "fatima" | "hamed" | "zariyah" } → audio/mpeg
+ * The Arabic voice is the student's pick in Settings (../lib/voices.ts); TTS_VOICE_AR sets the default.
  * Header: Authorization: Bearer <Supabase access token> (signed-in accounts only)
  *
  * Cost stays at zero on Azure's free tier (F0: 500,000 characters a month, and a free
@@ -23,13 +24,11 @@ import { getStore } from '@netlify/blobs';
 
 import { bearer, signedIn } from '../lib/auth.ts';
 import { burst, clientIp } from '../lib/rate-limit.ts';
+import { arabicVoice } from '../lib/voices.ts';
 import { note, seen } from '../lib/watch.ts';
 
 const MAX_CHARS = 1500;
-const VOICES = {
-  ar: { lang: 'ar-SA', name: process.env.TTS_VOICE_AR || 'ar-SA-HamedNeural', rate: '-8%' },
-  en: { lang: 'en-US', name: process.env.TTS_VOICE_EN || 'en-US-JennyNeural', rate: '-4%' },
-} as const;
+const ENGLISH = { lang: 'en-US', name: process.env.TTS_VOICE_EN || 'en-US-JennyNeural', rate: '-4%' };
 
 const num = (name: string, fallback: number) => Number(process.env[name]) || fallback;
 
@@ -76,7 +75,7 @@ export default async (req: Request): Promise<Response> => {
     return fail(429, 'limit');
   }
 
-  let body: { text?: unknown; lang?: unknown };
+  let body: { text?: unknown; lang?: unknown; voice?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -85,7 +84,8 @@ export default async (req: Request): Promise<Response> => {
   const text = typeof body.text === 'string' ? body.text.replace(/\s+/g, ' ').trim() : '';
   if (!text) return fail(400, 'bad');
   if (text.length > MAX_CHARS) return fail(413, 'too_long');
-  const voice = VOICES[body.lang === 'en' ? 'en' : 'ar'];
+  const voice =
+    body.lang === 'en' ? ENGLISH : { ...arabicVoice(body.voice, process.env.TTS_VOICE_AR || undefined), rate: '-8%' };
 
   // Already made once: play it again for free.
   const clips = getStore('tts-audio');

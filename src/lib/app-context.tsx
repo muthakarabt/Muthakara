@@ -2,6 +2,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AppState, I18nManager } from 'react-native';
 
+import { setArabicVoice } from '@/lib/cloud-voice';
 import { newDeviceId } from '@/lib/cloud-ai';
 import { DEFAULT_SETTINGS, getSettings, reminderState, saveSettings, type Settings } from '@/lib/db';
 import { getStrings, type Strings } from '@/lib/i18n';
@@ -42,6 +43,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     setSoundEnabled(settings.sound);
   }, [settings.sound]);
+
+  useEffect(() => {
+    setArabicVoice(settings.arVoice);
+  }, [settings.arVoice]);
 
   // Keep the reminders in step with the settings (time, language, name) and with what is left to do:
   // only days with something to study or review get one, worked out again whenever the app is left.

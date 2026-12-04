@@ -9,6 +9,17 @@ import { Platform } from 'react-native';
 import { accessToken } from '@/lib/supabase';
 
 const ENDPOINT = '/.netlify/functions/tts';
+
+/** Arabic voices a student can pick in Settings (the server maps each to an Azure voice). */
+export type ArabicVoice = 'hamdan' | 'fatima' | 'hamed' | 'zariyah';
+export const ARABIC_VOICES: ArabicVoice[] = ['hamdan', 'fatima', 'hamed', 'zariyah'];
+let arabicVoice: ArabicVoice = 'hamdan';
+
+/** Called when the setting loads or changes. */
+export function setArabicVoice(v: ArabicVoice): void {
+  arabicVoice = v;
+}
+
 /** A valid, very short silent WAV, played once on the first tap to unlock audio on iPhones. */
 function silence(): string {
   const samples = 800; // 0.1 s at 8 kHz, 8-bit mono
@@ -59,7 +70,8 @@ export function cloudVoiceAvailable(): boolean {
 
 /** An object URL for the passage's audio, or null when the cloud voice can't read it now. */
 async function clip(text: string, lang: 'ar' | 'en'): Promise<string | null> {
-  const key = `${lang}|${text}`;
+  const voice = lang === 'ar' ? arabicVoice : undefined;
+  const key = `${lang}|${voice ?? ''}|${text}`;
   const known = clips.get(key);
   if (known) return known;
   // Only for signed-in accounts; without one the device voice reads instead.
@@ -70,7 +82,7 @@ async function clip(text: string, lang: 'ar' | 'en'): Promise<string | null> {
     res = await fetch(ENDPOINT, {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
-      body: JSON.stringify({ text, lang }),
+      body: JSON.stringify({ text, lang, voice }),
     });
   } catch {
     return null;
