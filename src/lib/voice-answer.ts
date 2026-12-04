@@ -16,7 +16,7 @@ const ENDPOINT = '/.netlify/functions/stt';
 /** Azure's limit for short audio is 60 s; stop a little before so the file always fits. */
 export const MAX_RECORD_SECONDS = 55;
 
-export type VoiceErrorCode = 'mic_denied' | 'no_mic' | 'sign_in' | 'limit' | 'too_long' | 'off' | 'network' | 'busy';
+export type VoiceErrorCode = 'mic_denied' | 'no_mic' | 'sign_in' | 'limit' | 'free_voice' | 'too_long' | 'off' | 'network' | 'busy';
 
 export class VoiceError extends Error {
   constructor(public code: VoiceErrorCode) {
@@ -134,6 +134,7 @@ export async function transcribe(wav: Uint8Array, lang: 'ar' | 'en'): Promise<st
   const data = (await res.json().catch(() => null)) as { text?: string; error?: string } | null;
   if (!res.ok || !data) {
     if (res.status === 401) throw new VoiceError('sign_in');
+    if (data?.error === 'voice_free_used') throw new VoiceError('free_voice');
     if (res.status === 402 || res.status === 429) throw new VoiceError('limit');
     if (res.status === 413) throw new VoiceError('too_long');
     if (res.status === 503 || res.status === 404 || data?.error === 'off') throw new VoiceError('off');
