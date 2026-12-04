@@ -11,6 +11,7 @@ import { pickRandom } from '@/lib/i18n';
 import { playSound } from '@/lib/sound';
 import { PASS, scoreRecall } from '@/lib/recall';
 import { detectLanguage, judge, type Verdict } from '@/lib/text';
+import { LOOK_MORE_SECONDS, lookSeconds } from '@/lib/look-time';
 
 export type QuizOutcome = {
   /** Best result reached. */
@@ -346,9 +347,6 @@ function HintLadder({
   );
 }
 
-/** Seconds the hint ladder shows the whole text before it is hidden. */
-export const LOOK_SECONDS = 15;
-
 /** Shows the whole text with a countdown, then hides it; the student may start early. */
 function LookFirst({
   question,
@@ -365,13 +363,19 @@ function LookFirst({
 }) {
   const { s } = useApp();
   const c = useTheme();
-  const [left, setLeft] = useState(LOOK_SECONDS);
+  // Time to read it calmly, longer for a longer text; "more time" adds to it.
+  const [total, setTotal] = useState(() => lookSeconds(text));
+  const [deadline, setDeadline] = useState(() => Date.now() + total * 1000);
+  const [left, setLeft] = useState(total);
   const finish = useEffectEvent(onDone);
+  const more = () => {
+    setTotal((t) => t + LOOK_MORE_SECONDS);
+    setDeadline((d) => d + LOOK_MORE_SECONDS * 1000);
+  };
 
   useEffect(() => {
-    const started = Date.now();
     const id = setInterval(() => {
-      const remaining = LOOK_SECONDS - Math.floor((Date.now() - started) / 1000);
+      const remaining = Math.ceil((deadline - Date.now()) / 1000);
       setLeft(remaining);
       if (remaining <= 0) {
         clearInterval(id);
@@ -379,7 +383,7 @@ function LookFirst({
       }
     }, 250);
     return () => clearInterval(id);
-  }, []);
+  }, [deadline]);
 
   return (
     <View style={{ gap: Spacing.four }}>
@@ -393,10 +397,11 @@ function LookFirst({
             {Math.max(0, left)}
           </Txt>
         </Row>
-        <ProgressBar value={Math.max(0, left) / LOOK_SECONDS} height={6} color={c.accent} />
+        <ProgressBar value={Math.max(0, left) / total} height={6} color={c.accent} />
         <Txt variant="caption" muted>
-          {s.lookFirstHint}
+          {s.lookFirstHint(total)}
         </Txt>
+        <Button small variant="ghost" icon="time-outline" title={s.lookMore(LOOK_MORE_SECONDS)} onPress={more} />
       </Card>
       {question ? (
         <Card>
