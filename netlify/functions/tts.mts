@@ -4,18 +4,26 @@
  * Arabic voice at all), so the web app asks here first and falls back to the device voice.
  *
  * POST { "text": "...", "lang": "ar" | "en" } → audio/mpeg
+ * Header: Authorization: Bearer <Supabase access token> (signed-in accounts only)
  *
  * Cost stays at zero on Azure's free tier (F0: 500,000 characters a month, and a free
  * resource simply stops at its limit instead of charging). On top of that:
  * - every passage is synthesised once and kept, so playing it again costs nothing;
  * - TTS_MONTHLY_CHARS (default 450,000) stops new audio before the free allowance runs out;
- * - TTS_IP_DAILY (default 200) new passages per internet address per day.
+ * - only signed-in accounts can use it, so the allowance can't be used up from outside the app;
+ * - TTS_USER_DAILY (default 200) new passages per account per day;
+ * - TTS_IP_DAILY (default 200) new passages per internet address per day;
+ * - per-minute limits per account and address (../lib/rate-limit.ts).
  *
  * Settings (Netlify environment variables):
  *   AZURE_SPEECH_KEY     key 1 of the Speech resource in the Azure portal
  *   AZURE_SPEECH_REGION  its region, e.g. uaenorth or westeurope
  */
 import { getStore } from '@netlify/blobs';
+
+import { bearer, signedIn } from '../lib/auth.ts';
+import { burst, clientIp } from '../lib/rate-limit.ts';
+import { note, seen } from '../lib/watch.ts';
 
 const MAX_CHARS = 1500;
 const VOICES = {
@@ -53,6 +61,20 @@ export default async (req: Request): Promise<Response> => {
   const key = process.env.AZURE_SPEECH_KEY;
   const region = process.env.AZURE_SPEECH_REGION;
   if (!key || !region) return fail(503, 'off');
+  // Only signed-in accounts: the voice is paid for by the site.
+  const caller = await signedIn(req);
+  if (!caller) {
+    if (bearer(req)) await note('bad_token', clientIp(req), 'tts');
+    return fail(401, 'sign_in');
+  }
+  const { userId } = caller;
+  await seen(clientIp(req), userId);
+  // Even passages already made count here, so a script cannot hammer the function.
+  const quick = await burst(req, userId, 'tts');
+  if (!quick.ok) {
+    await note('rate_limited', quick.scope === 'user' ? userId : clientIp(req), `tts (${quick.scope})`);
+    return fail(429, 'limit');
+  }
 
   let body: { text?: unknown; lang?: unknown };
   try {
@@ -75,12 +97,18 @@ export default async (req: Request): Promise<Response> => {
   const usage = getStore('tts-usage');
   const month = new Date().toISOString().slice(0, 7);
   const day = new Date().toISOString().slice(0, 10);
-  const ip = (req.headers.get('x-nf-client-connection-ip') ?? 'unknown').replace(/[^\w.:-]/g, '');
-  const [used, byIp] = await Promise.all([
+  const ip = clientIp(req);
+  const [used, byIp, byUser] = await Promise.all([
     usage.get(`${month}/chars`).then((v) => Number(v) || 0),
     usage.get(`${day}/ip/${ip}`).then((v) => Number(v) || 0),
+    usage.get(`${day}/user/${userId}`).then((v) => Number(v) || 0),
   ]);
-  if (used + text.length > num('TTS_MONTHLY_CHARS', 450_000) || byIp >= num('TTS_IP_DAILY', 200)) return fail(429, 'limit');
+  if (
+    used + text.length > num('TTS_MONTHLY_CHARS', 450_000) ||
+    byIp >= num('TTS_IP_DAILY', 200) ||
+    byUser >= num('TTS_USER_DAILY', 200)
+  )
+    return fail(429, 'limit');
 
   const ssml =
     `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${voice.lang}">` +
@@ -110,6 +138,7 @@ export default async (req: Request): Promise<Response> => {
     clips.set(id, clip),
     usage.set(`${month}/chars`, String(used + text.length)),
     usage.set(`${day}/ip/${ip}`, String(byIp + 1)),
+    usage.set(`${day}/user/${userId}`, String(byUser + 1)),
   ]);
   return audio(clip);
 };

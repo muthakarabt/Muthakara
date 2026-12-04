@@ -273,7 +273,7 @@ async function fixQa(req: Request, rawItems: unknown, rawImages: unknown, apiKey
     const data = JSON.parse(response.content.map((b) => (b.type === 'text' ? b.text : '')).join(''));
     // Keeps the original wherever the reply is missing or empty, so a pair is never lost.
     const fixed = readFixQaReply(items, Array.isArray(data.items) ? data.items : []);
-    return json(200, { items: fixed, left: await spendFreeUse(gate.token) });
+    return json(200, { items: fixed, left: await spendFreeUse(gate) });
   } catch (error) {
     return apiError(error);
   }
@@ -316,7 +316,7 @@ async function matn(req: Request, rawImages: unknown, rawContext: unknown, apiKe
     if (response.stop_reason === 'refusal') return json(422, { error: 'refused' });
     if (response.stop_reason === 'max_tokens') return json(413, { error: 'too_long' });
     const data = JSON.parse(response.content.map((b) => (b.type === 'text' ? b.text : '')).join(''));
-    return json(200, { passages: readMatnReply(data), left: await spendFreeUse(gate.token) });
+    return json(200, { passages: readMatnReply(data), left: await spendFreeUse(gate) });
   } catch (error) {
     return apiError(error);
   }
@@ -432,7 +432,7 @@ export default async (req: Request): Promise<Response> => {
       const parts = (data.parts as { text: string; keywords: string; question: string }[])
         .map((p) => ({ text: p.text.trim(), keywords: p.keywords.trim(), question: p.question.trim() }))
         .filter((p) => p.text);
-      return json(200, { parts, left: await spendFreeUse(gate.token) });
+      return json(200, { parts, left: await spendFreeUse(gate) });
     }
     if (mode === 'exam') {
       const points = (data.points as { term: string; definition: string; parts: number[] }[])
@@ -443,20 +443,20 @@ export default async (req: Request): Promise<Response> => {
         }))
         .filter((p) => p.term && p.definition)
         .slice(0, 12);
-      return json(200, { points, left: await spendFreeUse(gate.token) });
+      return json(200, { points, left: await spendFreeUse(gate) });
     }
     if (mode === 'fix') {
       const fixed = String(data.text ?? '').trim();
       if (!fixed) return json(502, { error: 'failed' });
       const q = question ? String(data.question ?? '').trim() || question : '';
-      return json(200, { text: fixed, question: q, left: await spendFreeUse(gate.token) });
+      return json(200, { text: fixed, question: q, left: await spendFreeUse(gate) });
     }
     if (mode === 'judge') {
       const percent = Math.max(0, Math.min(100, Math.round(Number(data.percent) || 0)));
       return json(200, { correct: Boolean(data.correct), percent, note: String(data.note ?? '').trim() });
     }
     const notes = { keywords: String(data.keywords).trim(), question: String(data.question).trim() };
-    return json(200, { ...notes, left: await spendFreeUse(gate.token) });
+    return json(200, { ...notes, left: await spendFreeUse(gate) });
   } catch (error) {
     return apiError(error);
   }

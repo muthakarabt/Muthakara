@@ -50,6 +50,44 @@ alter table public.sync_records add constraint sync_records_sizes check (
   and (data is null or pg_column_size(data) <= 1048576)
 ) not valid;
 
+-- Rate limit for saving: at most 500 records in one call and 120 calls a minute per
+-- account. The app sends 200 at a time every few minutes, so only a script runs into it.
+create table if not exists public.sync_rate (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  window_start timestamptz not null default now(),
+  calls integer not null default 0
+);
+alter table public.sync_rate enable row level security;
+revoke all on public.sync_rate from anon, authenticated;
+
+create or replace function public.sync_rate_take(n integer) returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  c integer;
+begin
+  if auth.uid() is null then
+    raise exception 'not signed in';
+  end if;
+  if n > 500 then
+    raise exception 'too many records in one call' using errcode = '54000';
+  end if;
+  insert into public.sync_rate as r (user_id, window_start, calls) values (auth.uid(), now(), 1)
+  on conflict (user_id) do update
+    set calls = case when r.window_start < now() - interval '1 minute' then 1 else r.calls + 1 end,
+        window_start = case when r.window_start < now() - interval '1 minute' then now() else r.window_start end
+  returning calls into c;
+  if c > 120 then
+    raise exception 'rate limited' using errcode = '53400';
+  end if;
+end;
+$$;
+
+revoke all on function public.sync_rate_take(integer) from public, anon;
+grant execute on function public.sync_rate_take(integer) to authenticated;
+
 -- Saves a batch of changes. A record is only replaced by a newer change, so an
 -- old device coming back online cannot overwrite newer work.
 create or replace function public.sync_push(records jsonb) returns void
@@ -57,6 +95,7 @@ language sql
 security invoker
 set search_path = ''
 as $$
+  select public.sync_rate_take(jsonb_array_length(records));
   insert into public.sync_records (user_id, kind, uid, data, updated_at, deleted)
   select (select auth.uid()), r.kind, r.uid, r.data, r.updated_at, coalesce(r.deleted, false)
   from jsonb_to_recordset(records) as r(kind text, uid text, data jsonb, updated_at bigint, deleted boolean)

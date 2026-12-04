@@ -2,11 +2,10 @@ import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useRef, useState } from 'react';
 
-import { GamePicker } from '@/components/game-picker';
 import { RecallModePicker } from '@/components/recall-mode-picker';
-import { Button, Input, Screen, Section, Txt } from '@/components/ui';
+import { Button, Input, Screen, Section } from '@/components/ui';
 import { useApp } from '@/lib/app-context';
-import { createSubject, setRecallPrefs, type GameType } from '@/lib/db';
+import { createSubject, setRecallPrefs } from '@/lib/db';
 import { DEFAULT_PASS, type RecallMode } from '@/lib/recall';
 import { getWriteStrings } from '@/lib/write-strings';
 
@@ -16,7 +15,6 @@ export default function NewSubject() {
   const w = getWriteStrings(settings.language, settings.gender);
   const [recall, setRecall] = useState<{ mode: RecallMode; pass: number }>({ mode: 'verbatim', pass: DEFAULT_PASS.verbatim });
   const [title, setTitle] = useState('');
-  const [game, setGame] = useState<GameType>('mix');
 
   // Set on the first tap and kept until the screen closes, so a double tap creates one subject.
   const creating = useRef(false);
@@ -25,7 +23,7 @@ export default function NewSubject() {
     if (!title.trim() || creating.current) return;
     creating.current = true;
     try {
-      const id = await createSubject(db, title.trim(), game);
+      const id = await createSubject(db, title.trim());
       await setRecallPrefs(db, id, recall);
       router.replace(`/subject/${id}`);
     } catch (e) {
@@ -47,12 +45,6 @@ export default function NewSubject() {
         returnKeyType="done"
         onSubmitEditing={create}
       />
-      <Section title={s.testStyle}>
-        <Txt variant="caption" muted>
-          {s.testStyleHint}
-        </Txt>
-        <GamePicker value={game} onChange={setGame} />
-      </Section>
       <Section title={w.modeTitle}>
         <RecallModePicker mode={recall.mode} pass={recall.pass} onChange={setRecall} />
       </Section>

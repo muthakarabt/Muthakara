@@ -11,6 +11,8 @@
  */
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import { dropUnusedMedia, resolveMedia, storeInline } from './media-store.ts';
+
 export type SyncDb = Pick<SQLiteDatabase, 'execAsync' | 'runAsync' | 'getAllAsync' | 'getFirstAsync' | 'withTransactionAsync'>;
 
 export type Kind = 'setting' | 'subject' | 'page' | 'recall' | 'xp' | 'study';
@@ -507,7 +509,7 @@ export async function runSync(db: SyncDb, remote: Remote, user: string, device: 
         "SELECT media_path FROM pages WHERE uri = ? AND media_path != '' LIMIT 1",
         p.uri,
       );
-      const path = same?.media_path || (await remote.uploadMedia(p.uid, p.uri, p.kind));
+      const path = same?.media_path || (await remote.uploadMedia(p.uid, await resolveMedia(db, p.uri), p.kind));
       await db.runAsync('UPDATE pages SET media_path = ? WHERE id = ?', path, p.id);
     } catch {
       report.mediaErrors++;
@@ -568,18 +570,21 @@ export async function runSync(db: SyncDb, remote: Remote, user: string, device: 
   );
   for (const p of toDownload) {
     try {
+      // On the web the file comes back inline and is kept once, out of the page row.
       // A file shared by several pages (one PDF) is downloaded once.
       const have = await db.getFirstAsync<{ uri: string }>(
         "SELECT uri FROM pages WHERE media_path = ? AND uri != '' LIMIT 1",
         p.media_path,
       );
-      const uri = have?.uri || (await remote.downloadMedia(p.media_path, p.kind));
+      const uri = have?.uri || (await storeInline(db, await remote.downloadMedia(p.media_path, p.kind)));
       // The file path is local to this device, so this is not an edit to send back.
       await db.runAsync('UPDATE pages SET uri = ? WHERE id = ?', uri, p.id);
     } catch {
       report.mediaErrors++;
     }
   }
+  // Files of pages that another device deleted.
+  if (report.removedUris.length) await dropUnusedMedia(db);
   return report;
 }
 
@@ -589,6 +594,7 @@ export async function wipeLocalData(db: SyncDb): Promise<void> {
     for (const table of ['recall_log', 'recall_subjects', 'pages', 'subjects', 'xp_log', 'study_log', 'study_remote', 'sync_deleted', 'sync_state']) {
       await db.runAsync(`DELETE FROM ${table}`);
     }
+    await db.execAsync('DELETE FROM media_blobs').catch(() => {});
     await db.runAsync("DELETE FROM settings WHERE key != 'deviceId'");
   });
 }

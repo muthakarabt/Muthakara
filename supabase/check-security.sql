@@ -24,6 +24,7 @@ definer_paths as (
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'public' and p.prosecdef
 )
+select item, problem from (
 select 'table ' || name as item,
        case when rls then 'ok' else 'ROW LEVEL SECURITY IS OFF: anyone signed in can read every row' end as problem
 from tables
@@ -45,4 +46,5 @@ union all
 select 'policy on ' || tablename || ': ' || policyname,
        case when 'anon' = any(roles) or 'public' = any(roles) then 'POLICY ALSO APPLIES TO SIGNED-OUT VISITORS' else 'ok' end
 from pg_policies where schemaname in ('public', 'storage')
+) as checks
 order by problem = 'ok', item;
