@@ -76,6 +76,8 @@ export type Settings = {
   onboarded: boolean;
   dailyMinutes: number;
   answerSeconds: number;
+  /** Page photos: keep only the important points (headings, evidence, points) or the whole text. */
+  importStyle: 'points' | 'full';
   /** How many times the passage is read aloud before the last look. */
   listenRepeats: number;
   reminderEnabled: boolean;
@@ -106,6 +108,7 @@ export const DEFAULT_SETTINGS: Settings = {
   onboarded: false,
   dailyMinutes: 15,
   answerSeconds: 60,
+  importStyle: 'points',
   listenRepeats: 2,
   reminderEnabled: true,
   reminderHour: 19,
