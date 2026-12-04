@@ -21,8 +21,9 @@
  */
 import { getStore } from '@netlify/blobs';
 
-import { signedIn } from '../lib/auth.ts';
+import { bearer, signedIn } from '../lib/auth.ts';
 import { burst, clientIp } from '../lib/rate-limit.ts';
+import { note, seen } from '../lib/watch.ts';
 
 const MAX_CHARS = 1500;
 const VOICES = {
@@ -62,10 +63,18 @@ export default async (req: Request): Promise<Response> => {
   if (!key || !region) return fail(503, 'off');
   // Only signed-in accounts: the voice is paid for by the site.
   const caller = await signedIn(req);
-  if (!caller) return fail(401, 'sign_in');
+  if (!caller) {
+    if (bearer(req)) await note('bad_token', clientIp(req), 'tts');
+    return fail(401, 'sign_in');
+  }
   const { userId } = caller;
+  await seen(clientIp(req), userId);
   // Even passages already made count here, so a script cannot hammer the function.
-  if (!(await burst(req, userId, 'tts')).ok) return fail(429, 'limit');
+  const quick = await burst(req, userId, 'tts');
+  if (!quick.ok) {
+    await note('rate_limited', quick.scope === 'user' ? userId : clientIp(req), `tts (${quick.scope})`);
+    return fail(429, 'limit');
+  }
 
   let body: { text?: unknown; lang?: unknown };
   try {
