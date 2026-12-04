@@ -5,7 +5,7 @@
 
 export type AiQuestion = { question: string; answer: string };
 
-export type AiErrorKind = 'key' | 'limit' | 'credit' | 'network' | 'sign_in' | 'free_used' | 'other';
+export type AiErrorKind = 'key' | 'limit' | 'credit' | 'network' | 'sign_in' | 'free_used' | 'daily_limit' | 'other';
 
 export class AiError extends Error {
   kind: AiErrorKind;

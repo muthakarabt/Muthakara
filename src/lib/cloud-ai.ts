@@ -36,7 +36,10 @@ async function post<T>(body: Record<string, unknown>): Promise<T> {
   }
   if (res.status === 401) throw new AiError('sign_in');
   if (res.status === 402) throw new AiError('free_used');
-  if (res.status === 429) throw new AiError('limit');
+  if (res.status === 429) {
+    const data = (await res.json().catch(() => null)) as { error?: string } | null;
+    throw new AiError(data?.error === 'daily_limit' ? 'daily_limit' : 'limit');
+  }
   if (!res.ok) throw new AiError('other');
   try {
     return (await res.json()) as T;

@@ -25,6 +25,7 @@ export type HelperErrorCode =
   | 'sign_in'
   | 'free_used'
   | 'limit'
+  | 'daily_limit'
   | 'not_configured'
   | 'bad_key'
   | 'too_long'
@@ -62,7 +63,7 @@ async function call<T>(
   }
   const data = await res.json().catch(() => null);
   if (!res.ok) {
-    const known: HelperErrorCode[] = ['sign_in', 'free_used', 'limit', 'not_configured', 'bad_key', 'too_long', 'busy', 'refused'];
+    const known: HelperErrorCode[] = ['sign_in', 'free_used', 'limit', 'daily_limit', 'not_configured', 'bad_key', 'too_long', 'busy', 'refused'];
     const code = data?.error;
     throw new HelperError(known.includes(code) ? code : res.status === 404 ? 'not_configured' : 'failed');
   }

@@ -10,6 +10,8 @@
  *   to both functions together and have safe defaults, so they work without any setup:
  *     AI_TOTAL_DAILY  AI requests for the whole site per day, default 1000
  *     AI_USER_DAILY   per account per day, default 50
+ *     AI_USER_DAILY_EXAM  per account per day in the week before one of its exams, default 80
+ *                     (exam dates come from the account's synced subjects)
  *     AI_IP_DAILY     per internet address per day, default 300
  * - AI_UNLIMITED_EMAILS (optional): comma-separated sign-in emails that never run out of free
  *   uses and skip the per-account daily ceiling, e.g. the owner while testing. The site-wide
@@ -27,7 +29,7 @@ const num = (name: string, fallback: number) => Number(process.env[name]) || fal
 
 export type Gate =
   | { ok: true; userId: string; email: string; token: string; unlimited: boolean; subscribed: boolean }
-  | { ok: false; status: number; error: 'sign_in' | 'free_used' | 'limit' };
+  | { ok: false; status: number; error: 'sign_in' | 'free_used' | 'limit' | 'daily_limit' };
 
 async function rpc(name: string, token: string): Promise<number | null> {
   try {
@@ -80,6 +82,31 @@ function isUnlimited(email: string): boolean {
   return email !== '' && list.includes(email);
 }
 
+/** Whether any of these exam dates (YYYY-MM-DD) falls from today to `days` days ahead. */
+export function examWithin(dates: unknown[], today: string, days = 7): boolean {
+  const start = Date.parse(`${today}T00:00:00Z`);
+  return dates.some((d) => {
+    if (typeof d !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
+    const diff = (Date.parse(`${d}T00:00:00Z`) - start) / 86_400_000;
+    return diff >= 0 && diff <= days;
+  });
+}
+
+/** Whether the person has an exam in the coming week, from their synced subjects (their own sign-in). */
+async function examSoon(token: string, today: string): Promise<boolean> {
+  try {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/sync_records?select=exam_date:data->>exam_date&kind=eq.subject&deleted=eq.false`,
+      { headers: { apikey: SUPABASE_KEY, authorization: `Bearer ${token}` } },
+    );
+    if (!res.ok) return false;
+    const rows = (await res.json()) as { exam_date?: unknown }[];
+    return examWithin(rows.map((r) => r.exam_date), today);
+  } catch {
+    return false;
+  }
+}
+
 /** Adds one use to each counter, or returns false if any is already full. */
 async function take(keys: [string, number][]): Promise<boolean> {
   const store = getStore('ai-usage');
@@ -117,15 +144,21 @@ export async function admit(req: Request, kind: string, spendsFree = true): Prom
     return { ok: false, status: 429, error: 'limit' };
   }
   const day = new Date().toISOString().slice(0, 10);
+  let userCap = unlimited ? 0 : num('AI_USER_DAILY', 50);
+  // The week before an exam allows more; looked up only once the usual cap is reached.
+  if (userCap > 0) {
+    const used = Number(await getStore('ai-usage').get(`${day}/user/${userId}`)) || 0;
+    if (used >= userCap && (await examSoon(token, day))) userCap = num('AI_USER_DAILY_EXAM', 80);
+  }
   const allowed = await take([
     [`${day}/total`, num('AI_TOTAL_DAILY', 1000)],
     [`${day}/${kind}`, 0],
     [`${day}/ip/${ip}`, num('AI_IP_DAILY', 300)],
-    [`${day}/user/${userId}`, unlimited ? 0 : num('AI_USER_DAILY', 50)],
+    [`${day}/user/${userId}`, userCap],
   ]);
   if (!allowed) {
     await note('daily_limit', userId, `${kind} from ${ip}`);
-    return { ok: false, status: 429, error: 'limit' };
+    return { ok: false, status: 429, error: 'daily_limit' };
   }
   // Owner alert for heavy use (only AI that spends a use; never blocks).
   if (spendsFree) await countAiUse(userId);
