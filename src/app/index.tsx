@@ -396,15 +396,17 @@ export default function Home() {
 }
 
 /**
- * Muthakara Pro on the home screen, for signed-in people who are not subscribed. While free
+ * Muthakara Pro on the home screen, for everyone not subscribed. While free
  * uses are left it is one small line (no counter); the full card only once they run out.
  */
 function SubscribeCard() {
   const { s } = useApp();
   const account = useAccount();
   const access = useAiAccess(account.signedIn);
-  if (!aiAvailable() || !access || access.subscribed) return null;
-  if (access.left > 0) {
+  if (!aiAvailable()) return null;
+  // Signed out: the line too (the Pro page offers sign-in). Signed in: wait for the account's state.
+  if (account.signedIn && (!access || access.subscribed)) return null;
+  if (!access || access.left > 0) {
     return (
       <Pressable accessibilityRole="link" onPress={() => router.push('/pro')} style={{ alignSelf: 'center', padding: Spacing.one }}>
         <Txt variant="caption" muted>
@@ -421,7 +423,7 @@ function SubscribeCard() {
           <View style={{ flex: 1 }}>
             <Txt variant="heading">{s.proTitle}</Txt>
             <Txt variant="caption" muted>
-              {s.aiFreeLeft(0)}
+              {s.proFreeUsedHome}
             </Txt>
           </View>
         </Row>
