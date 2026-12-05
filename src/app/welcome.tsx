@@ -43,7 +43,7 @@ export default function Welcome() {
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Screen footer={<Button title={s.start} icon="arrow-forward-circle-outline" onPress={start} />}>
         <Animated.View entering={ZoomIn.springify()} style={{ alignItems: 'center', gap: Spacing.three, paddingTop: Spacing.four }}>
-          <IconBadge icon="book-outline" tone="primary" />
+          <img src="/splash-logo.svg" alt="Muthakara" width={96} height={96} />
           <Txt variant="hero" center>
             {s.welcomeTitle}
           </Txt>

@@ -26,7 +26,7 @@ export default function Root({ children }: PropsWithChildren) {
       </head>
       <body>
         <div id="muthakara-splash">
-          <img className="logo" src="/splash-logo.png" alt="مذاكرة" width="96" height="96" />
+          <img className="logo" src="/splash-logo.svg" alt="Muthakara" width="96" height="96" />
         </div>
         {children}
         <script
