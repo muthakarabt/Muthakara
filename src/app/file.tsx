@@ -1,5 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
+import { useSaveNudge } from '@/components/save-nudge';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
@@ -73,6 +74,7 @@ export default function FileScreen() {
   const { subject } = useLocalSearchParams<{ subject: string }>();
   const subjectId = Number(subject);
   const db = useSQLiteContext();
+  const { guard: guardSave, card: saveNudgeCard } = useSaveNudge();
   const { s, settings } = useApp();
   const { signedIn } = useAccount();
   const { toast } = useRewards();
@@ -233,7 +235,8 @@ export default function FileScreen() {
       ? { step: 'failed', reason: 'unreadable' }
       : progress;
 
-  const saveOrganized = async () => {
+  const saveOrganized = () => guardSave(saveOrganizedNow);
+  const saveOrganizedNow = async () => {
     if (state.step !== 'done') return;
     setSaving(true);
     try {
@@ -295,7 +298,8 @@ export default function FileScreen() {
   };
 
   /** The old way: each page becomes a card to look at, with no text. */
-  const saveAsPages = async () => {
+  const saveAsPages = () => guardSave(saveAsPagesNow);
+  const saveAsPagesNow = async () => {
     if (!file) return;
     setSaving(true);
     try {
@@ -873,6 +877,7 @@ export default function FileScreen() {
           <Button variant="ghost" icon="document-outline" title={s.saveAsPages} onPress={saveAsPages} disabled={saving} />
         </Animated.View>
       ) : null}
+      {saveNudgeCard}
     </Screen>
   );
 }
