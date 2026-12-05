@@ -178,7 +178,7 @@ export default function SubjectScreen() {
             icon="repeat"
             title={s.review}
             disabled={due === 0}
-            onPress={() => router.push(`/review?subject=${subjectId}`)}
+            onPress={() => router.push(`/timer?subject=${subjectId}`)}
           />
         </Row>
         {fresh === 0 ? (

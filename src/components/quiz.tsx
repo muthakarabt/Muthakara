@@ -115,7 +115,8 @@ export function Quiz({
   const onTimeUp = useEffectEvent(() => grade('wrong', true));
 
   useEffect(() => {
-    if (done || looking) return;
+    // seconds <= 0: no timer (the student chose it before the test).
+    if (done || looking || seconds <= 0) return;
     const started = Date.now();
     const id = setInterval(() => {
       const remaining = seconds - Math.floor((Date.now() - started) / 1000);
@@ -175,17 +176,21 @@ export function Quiz({
     <View style={{ gap: Spacing.four }}>
       <Card>
         <Row style={{ justifyContent: 'space-between' }}>
-          <Row gap={Spacing.two}>
-            <Icon name="timer-outline" size={18} color={left <= 10 && !done ? c.danger : c.textSecondary} />
-            <Txt variant="heading" color={left <= 10 && !done ? c.danger : undefined}>
-              {formatClock(left)}
-            </Txt>
-          </Row>
+          {seconds > 0 ? (
+            <Row gap={Spacing.two}>
+              <Icon name="timer-outline" size={18} color={left <= 10 && !done ? c.danger : c.textSecondary} />
+              <Txt variant="heading" color={left <= 10 && !done ? c.danger : undefined}>
+                {formatClock(left)}
+              </Txt>
+            </Row>
+          ) : null}
           <Txt variant="caption" muted>
             {prompt}
           </Txt>
         </Row>
-        <ProgressBar value={left / seconds} height={6} color={left <= 10 ? c.danger : c.primary} />
+        {seconds > 0 ? (
+          <ProgressBar value={left / seconds} height={6} color={left <= 10 ? c.danger : c.primary} />
+        ) : null}
       </Card>
 
       {question ? (
@@ -292,11 +297,6 @@ function FeedbackBanner({ feedback }: { feedback: Feedback }) {
         {feedback.detail ? (
           <Txt variant="caption" color={l.fg}>
             {feedback.detail}
-          </Txt>
-        ) : null}
-        {feedback.points !== undefined ? (
-          <Txt variant="caption" color={l.fg}>
-            {s.ladderEarned(feedback.points)}
           </Txt>
         ) : null}
       </View>

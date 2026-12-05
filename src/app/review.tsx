@@ -36,7 +36,7 @@ import { afterReview, reviewsPerDay, todayStr, type Grade } from '@/lib/srs';
 import { goHome } from '@/lib/go-home';
 
 export default function Review() {
-  const { subject, exam, ids } = useLocalSearchParams<{ subject?: string; exam?: string; ids?: string }>();
+  const { subject, exam, ids, timer } = useLocalSearchParams<{ subject?: string; exam?: string; ids?: string; timer?: string }>();
   const subjectId = subject ? Number(subject) : undefined;
   // Exam cram: the whole subject, whatever is due, with breaks.
   const cram = exam === '1' && !!subjectId;
@@ -44,6 +44,10 @@ export default function Review() {
   const [round, setRound] = useState(1);
   const db = useSQLiteContext();
   const { s, settings } = useApp();
+  // Seconds per question from the timer choice page; 0 means no timer. Without it, the setting applies.
+  const timerSeconds = timer === undefined ? settings.answerSeconds : Math.max(0, Number(timer) || 0);
+  // With a timer choice, the student starts the test from this page.
+  const [started, setStarted] = useState(timer === undefined);
   const { award, toast } = useRewards();
   const c = useTheme();
   const seconds = useStudyClock(db);
@@ -111,6 +115,16 @@ export default function Review() {
   const title = cram ? s.examSession : s.reviewSession;
   if (!queue) return <Screen title={title}>{null}</Screen>;
   if (breaks.onBreak) return <BreakScreen onDone={breaks.resume} />;
+  if (!started && queue.length > 0) {
+    return (
+      <StartCard
+        title={title}
+        count={queue.length}
+        timed={timerSeconds > 0}
+        onStart={() => setStarted(true)}
+      />
+    );
+  }
 
   if (!page) {
     const total = tally.good + tally.hard + tally.again;
@@ -173,7 +187,7 @@ export default function Review() {
         <Pill tone="accent" text={page.label} />
       </Row>
       {page.text.trim() ? (
-        <TextReview key={`${page.id}-${index}`} page={page} cram={cram} onGrade={grade} />
+        <TextReview key={`${page.id}-${index}`} page={page} cram={cram} seconds={timerSeconds} onGrade={grade} />
       ) : (
         <FlipReview key={`${page.id}-${index}`} page={page} onGrade={grade} />
       )}
@@ -187,16 +201,45 @@ export default function Review() {
  * In the exam cram, word-for-word texts are written out: the opening words are shown
  * and the student types the rest, with less shown as the page gets stronger.
  */
+/** The page before a timed or untimed test: the student reads it, then starts. */
+function StartCard({
+  title,
+  count,
+  timed,
+  onStart,
+}: {
+  title: string;
+  count: number;
+  timed: boolean;
+  onStart: () => void;
+}) {
+  const { s } = useApp();
+  return (
+    <Screen title={title} contentStyle={{ flexGrow: 1, justifyContent: 'center' }}>
+      <Card style={{ alignItems: 'center', gap: Spacing.three }}>
+        <Txt variant="heading" center>
+          {s.cardsInSession(count)}
+        </Txt>
+        <Txt variant="caption" muted center>
+          {timed ? s.timerOnNote : s.timerOffNote}
+        </Txt>
+        <Button title={s.startTest} variant="accent" onPress={onStart} />
+      </Card>
+    </Screen>
+  );
+}
+
 function TextReview({
   page,
   cram,
+  seconds,
   onGrade,
 }: {
   page: PageWithSubject;
   cram: boolean;
+  seconds: number;
   onGrade: (g: Grade) => void;
 }) {
-  const { settings } = useApp();
   const [round] = useState<SingleRound | null>(() =>
     cram && page.subject_mode === 'verbatim' && !page.qa ? makeFinishRound(page, page.stage) : null,
   );
@@ -204,7 +247,7 @@ function TextReview({
   return (
     <Quiz
       round={round}
-      seconds={settings.answerSeconds}
+      seconds={seconds}
       onFinish={(o: QuizOutcome) => onGrade(gradeFor(o))}
     />
   );
