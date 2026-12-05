@@ -2,7 +2,7 @@ import { ScrollViewStyleReset } from 'expo-router/html';
 import type { PropsWithChildren } from 'react';
 
 /**
- * Web page shell. The splash (logo and loading mark) shows from the first paint,
+ * Web page shell. The splash (the logo alone) shows from the first paint,
  * before the JavaScript loads, and is removed once the app has loaded.
  */
 export default function Root({ children }: PropsWithChildren) {
@@ -22,18 +22,11 @@ export default function Root({ children }: PropsWithChildren) {
             background: inherit;
           }
           #muthakara-splash .logo { font-size: 40px; font-weight: 700; }
-          #muthakara-splash .spin {
-            width: 28px; height: 28px; border-radius: 50%;
-            border: 3px solid currentColor; border-right-color: transparent;
-            animation: muthakara-spin 0.8s linear infinite;
-          }
-          @keyframes muthakara-spin { to { transform: rotate(360deg); } }
         `}</style>
       </head>
       <body>
         <div id="muthakara-splash">
           <div className="logo">مذاكرة</div>
-          <div className="spin" />
         </div>
         {children}
         <script
