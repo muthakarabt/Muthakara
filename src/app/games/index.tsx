@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
 import Animated, { ZoomIn } from 'react-native-reanimated';
@@ -14,6 +14,7 @@ import { XP, ladderPoints, makeRound, shuffle, type SingleRound } from '@/lib/ga
 import { pickForDay, withName } from '@/lib/i18n';
 import { playSound } from '@/lib/sound';
 import { todayStr } from '@/lib/srs';
+import { goHome } from '@/lib/go-home';
 
 const ROUND_SIZE = 8;
 
@@ -85,7 +86,7 @@ export default function Games() {
     return (
       <Screen title={title}>
         <Empty icon="game-controller-outline" tone="sky" text={s.nothingToPlay} />
-        <Button title={s.backHome} icon="home-outline" onPress={() => router.back()} />
+        <Button title={s.backHome} icon="home-outline" onPress={goHome} />
       </Screen>
     );
   }
@@ -113,7 +114,7 @@ export default function Games() {
           </GradientCard>
         </Animated.View>
         <Button icon="refresh" title={s.playAgain} onPress={() => setRun((r) => r + 1)} />
-        <Button variant="ghost" icon="home-outline" title={s.backHome} onPress={() => router.back()} />
+        <Button variant="ghost" icon="home-outline" title={s.backHome} onPress={goHome} />
       </Screen>
     );
   }

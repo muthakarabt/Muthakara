@@ -203,8 +203,8 @@ function arabic(f: boolean, profile: Profile) {
     aiSettingsTitle: 'الذكاء الاصطناعي',
     aiCloudLabel: 'قراءة ذكية وأسئلة بالذكاء الاصطناعي',
     aiCloudBody: g(
-      'مدمج في التطبيق وما يحتاج حساب ولا مفتاح. يقرأ صورك بدقة ويطلع أسئلة متنوعة. الصورة أو النص يُرسل للذكاء الاصطناعي لما تستخدمه بس. لو طفيته أو ما فيه نت، يقرأ التطبيق الصور على جهازك.',
-      'مدمج في التطبيق وما يحتاج حساب ولا مفتاح. يقرأ صورك بدقة ويطلع أسئلة متنوعة. الصورة أو النص يُرسل للذكاء الاصطناعي لما تستخدمينه بس. لو طفيتيه أو ما فيه نت، يقرأ التطبيق الصور على جهازك.',
+      'مدمج في التطبيق وما يحتاج مفتاح، يكفي تسجّل دخول. يقرأ صورك بدقة ويطلع أسئلة متنوعة. الصورة أو النص يُرسل للذكاء الاصطناعي لما تستخدمه بس. لو طفيته أو ما فيه نت، يقرأ التطبيق الصور على جهازك.',
+      'مدمج في التطبيق وما يحتاج مفتاح، يكفي تسجّلين دخول. يقرأ صورك بدقة ويطلع أسئلة متنوعة. الصورة أو النص يُرسل للذكاء الاصطناعي لما تستخدمينه بس. لو طفيتيه أو ما فيه نت، يقرأ التطبيق الصور على جهازك.',
     ),
     aiOwnKeyTitle: 'مفتاحك الخاص (اختياري)',
     aiSettingsBody: 'لو عندك مفتاح Claude أو Google تقدر تستخدمه بدال الذكاء المدمج. المفتاح يبقى على جهازك.',
@@ -566,8 +566,8 @@ function arabic(f: boolean, profile: Profile) {
     sound: 'أصوات الطبيعة',
     howItWorks: 'كيف يشتغل التطبيق؟',
     howItWorksBody: g(
-      'كل مقطع تذاكره يرجع لك بعد يومين ثم 3 ثم 7 ثم 14 ثم 30 ثم 60 يوم. لو جاوبت صح يتقدم خطوة، لو قربت يبقى مكانه بمدة أقصر، ولو غلطت يرجع لك بكرة ويبدأ من جديد. كل بياناتك محفوظة في جهازك بس.',
-      'كل مقطع تذاكرينه يرجع لك بعد يومين ثم 3 ثم 7 ثم 14 ثم 30 ثم 60 يوم. لو جاوبتي صح يتقدم خطوة، لو قربتي يبقى مكانه بمدة أقصر، ولو غلطتي يرجع لك بكرة ويبدأ من جديد. كل بياناتك محفوظة في جهازك بس.',
+      'كل مقطع تذاكره يرجع لك بعد يومين ثم 3 ثم 7 ثم 14 ثم 30 ثم 60 يوم. لو جاوبت صح يتقدم خطوة، لو قربت يبقى مكانه بمدة أقصر، ولو غلطت يرجع لك بكرة ويبدأ من جديد. إذا سجّلت دخول تنحفظ بياناتك في حسابك وتفتحها من أي جهاز، وبدون حساب تبقى في هذا الجهاز بس.',
+      'كل مقطع تذاكرينه يرجع لك بعد يومين ثم 3 ثم 7 ثم 14 ثم 30 ثم 60 يوم. لو جاوبتي صح يتقدم خطوة، لو قربتي يبقى مكانه بمدة أقصر، ولو غلطتي يرجع لك بكرة ويبدأ من جديد. إذا سجّلتي دخول تنحفظ بياناتك في حسابك وتفتحينها من أي جهاز، وبدون حساب تبقى في هذا الجهاز بس.',
     ),
     minutesShort: (n: number) => `${n} د`,
 
@@ -783,7 +783,7 @@ function english(profile: Profile): Dict {
     aiSettingsTitle: 'AI',
     aiCloudLabel: 'Smart reading and AI questions',
     aiCloudBody:
-      "Built into the app: no account or key needed. It reads your photos accurately and writes varied questions. A photo or text is sent to the AI only when you use it. If you turn it off or you're offline, photos are read on your device.",
+      "Built into the app: no key needed, just sign in. It reads your photos accurately and writes varied questions. A photo or text is sent to the AI only when you use it. If you turn it off or you're offline, photos are read on your device.",
     aiOwnKeyTitle: 'Your own key (optional)',
     aiSettingsBody: 'If you have a Claude or Google key you can use it instead of the built-in AI. The key stays on your device.',
     aiKeyLabel: 'Claude or Google key',
@@ -1098,7 +1098,7 @@ function english(profile: Profile): Dict {
     sound: 'Nature sounds',
     howItWorks: 'How does it work?',
     howItWorksBody:
-      'Every part you study comes back after 2, 3, 7, 14, 30 and 60 days. Right moves it up a step, close keeps it with a shorter wait, wrong brings it back tomorrow and starts over. All your data stays on your device.',
+      'Every part you study comes back after 2, 3, 7, 14, 30 and 60 days. Right moves it up a step, close keeps it with a shorter wait, wrong brings it back tomorrow and starts over. When you sign in, your data is saved to your account and opens on any device; without an account it stays on this device only.',
     minutesShort: (n) => `${n} min`,
 
     today: 'today',
@@ -1205,3 +1205,20 @@ export function formatDate(date: string, lang: Language): string {
     return date;
   }
 }
+
+/**
+ * Shown when a newer version went live while the app was open (see app-update.ts).
+ * It can appear before the student's language is known, so it carries both.
+ */
+export const UPDATE_READY = {
+  ar: {
+    title: 'فيه تحديث جديد',
+    body: 'نزلت نسخة أحدث من مذاكرة. اضغط "حدّث" عشان تفتح عليها، ودروسك وتقدّمك محفوظة.',
+    button: 'حدّث',
+  },
+  en: {
+    title: 'A new version is ready',
+    body: 'A newer version of Muthakara is out. Tap Update to open it. Your lessons and progress are saved.',
+    button: 'Update',
+  },
+} as const;

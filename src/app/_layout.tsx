@@ -21,6 +21,8 @@ import { markActive } from '@/lib/activity';
 import { AppProvider, useApp } from '@/lib/app-context';
 import { DATABASE_NAME, migrate } from '@/lib/db';
 import { tabMoving, useSingleTab } from '@/lib/single-tab';
+import { isUpdateError } from '@/lib/app-update';
+import { UPDATE_READY } from '@/lib/i18n';
 
 /** Shown when the app cannot start, instead of a blank page, so the person knows what to do. */
 function StartupHelp({ detail, onRetry }: { detail?: string; onRetry: () => void }) {
@@ -45,12 +47,39 @@ function StartupHelp({ detail, onRetry }: { detail?: string; onRetry: () => void
   );
 }
 
+/** A newer version went live while the app was open: say so kindly and offer a reload, not an error. */
+function UpdateReady({ onUpdate }: { onUpdate: () => void }) {
+  const scheme = useColorScheme();
+  const c = Colors[scheme === 'dark' ? 'dark' : 'light'];
+  return (
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 14, backgroundColor: c.background }}>
+      <Ionicons name="sparkles" size={44} color={c.primary} />
+      <Text style={{ fontSize: 20, fontWeight: '700', color: c.text, textAlign: 'center' }}>{UPDATE_READY.ar.title}</Text>
+      <Text style={{ fontSize: 15, color: c.text, textAlign: 'center', lineHeight: 24, maxWidth: 360 }}>
+        {UPDATE_READY.ar.body}
+      </Text>
+      <Text style={{ fontSize: 13, color: c.text, opacity: 0.6, textAlign: 'center', maxWidth: 360 }}>
+        {UPDATE_READY.en.body}
+      </Text>
+      <Pressable
+        accessibilityRole="button"
+        onPress={onUpdate}
+        style={{ backgroundColor: c.primary, paddingVertical: 12, paddingHorizontal: 36, borderRadius: 14 }}>
+        <Text style={{ color: c.primaryText, fontSize: 16, fontWeight: '700' }}>
+          {`${UPDATE_READY.ar.button} · ${UPDATE_READY.en.button}`}
+        </Text>
+      </Pressable>
+    </View>
+  );
+}
+
 function reloadPage() {
   if (Platform.OS === 'web') window.location.reload();
 }
 
 /** Any error while starting (for example the browser refusing the database) shows help instead of a blank page. */
 export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  if (Platform.OS === 'web' && isUpdateError(error)) return <UpdateReady onUpdate={reloadPage} />;
   return (
     <StartupHelp
       detail={error?.message?.slice(0, 200)}

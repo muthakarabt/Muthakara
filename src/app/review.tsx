@@ -33,6 +33,7 @@ import { XP, makeFinishRound, type SingleRound } from '@/lib/game';
 import { pickForDay, relativeDay, withName } from '@/lib/i18n';
 import { playSound } from '@/lib/sound';
 import { afterReview, reviewsPerDay, todayStr, type Grade } from '@/lib/srs';
+import { goHome } from '@/lib/go-home';
 
 export default function Review() {
   const { subject, exam, ids } = useLocalSearchParams<{ subject?: string; exam?: string; ids?: string }>();
@@ -143,8 +144,16 @@ export default function Review() {
         {cram && total > 0 ? (
           <Button icon="refresh" title={s.examAgain} onPress={() => setRound((r) => r + 1)} />
         ) : null}
-        <Button variant="secondary" icon="game-controller-outline" title={s.play} onPress={() => router.replace('/games')} />
-        <Button title={s.backHome} icon="home-outline" onPress={() => router.back()} />
+        {/* Games are played inside a subject the student chose, never on a random mix. */}
+        {subjectId ? (
+          <Button
+            variant="secondary"
+            icon="game-controller-outline"
+            title={s.play}
+            onPress={() => router.replace(`/games?subject=${subjectId}`)}
+          />
+        ) : null}
+        <Button title={s.backHome} icon="home-outline" onPress={goHome} />
       </Screen>
     );
   }

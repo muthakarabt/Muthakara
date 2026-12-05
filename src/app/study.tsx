@@ -44,6 +44,7 @@ import { playSound } from '@/lib/sound';
 import { findVoice, readAloud, stopReading } from '@/lib/speech';
 import { newPartsPerDay, todayStr } from '@/lib/srs';
 import { detectLanguage, isLongPassage } from '@/lib/text';
+import { goHome } from '@/lib/go-home';
 
 /** Parts added each time the student asks to study past today's limit. */
 const EXTRA_BATCH = 3;
@@ -141,7 +142,7 @@ export default function Study() {
         {stopped && queue.length > index ? (
           <Button variant="secondary" icon="play" title={s.study} onPress={() => setStopped(false)} />
         ) : null}
-        <Button title={s.backHome} icon="home-outline" onPress={() => router.back()} />
+        <Button title={s.backHome} icon="home-outline" onPress={goHome} />
       </Screen>
     );
   }

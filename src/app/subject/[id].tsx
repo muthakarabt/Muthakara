@@ -164,7 +164,8 @@ export default function SubjectScreen() {
         </Txt>
         <Row gap={Spacing.two}>
           <Button
-            style={{ flex: 1, backgroundColor: '#FFFFFF' }}
+            // White only when there is something to study, so an empty subject's button looks switched off.
+            style={[{ flex: 1 }, fresh > 0 && { backgroundColor: '#FFFFFF' }]}
             variant="secondary"
             icon="book-outline"
             title={s.study}
