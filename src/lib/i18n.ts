@@ -110,12 +110,6 @@ function arabic(f: boolean, profile: Profile) {
 
     // games
     gamesTitle: 'سلّم التلميحات',
-    gamesHint: g(
-      'اختر مادة، شوف النص، واكتبه من ذاكرتك. كل تلميح ينقّص نقاطك.',
-      'اختاري مادة، شوفي النص، واكتبيه من ذاكرتك. كل تلميح ينقّص نقاطك.',
-    ),
-    pickSubjectToPlay: g('اختر المادة اللي تبي تثبّتها', 'اختاري المادة اللي تبين تثبّتينها'),
-    playableParts: (n: number) => `${n} مقطع`,
     ladderPrompt: g('اكتب النص من ذاكرتك', 'اكتبي النص من ذاكرتك'),
     ladderPlaceholder: g('اكتب اللي تتذكره…', 'اكتبي اللي تتذكرينه…'),
     answerPrompt: g('اكتب الجواب', 'اكتبي الجواب'),
@@ -717,9 +711,6 @@ function english(profile: Profile): Dict {
     rename: 'Rename',
 
     gamesTitle: 'Hint ladder',
-    gamesHint: 'Pick a subject, look at the text, then write it from memory. Each hint costs points.',
-    pickSubjectToPlay: 'Pick the subject you want to practise',
-    playableParts: (n) => (n === 1 ? '1 part' : `${n} parts`),
     ladderPrompt: 'Write the text from memory',
     ladderPlaceholder: 'Type what you remember…',
     answerPrompt: 'Type the answer',

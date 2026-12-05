@@ -143,7 +143,14 @@ export default function Review() {
         {cram && total > 0 ? (
           <Button icon="refresh" title={s.examAgain} onPress={() => setRound((r) => r + 1)} />
         ) : null}
-        <Button variant="secondary" icon="game-controller-outline" title={s.play} onPress={() => router.replace('/games')} />
+        {subjectId ? (
+          <Button
+            variant="secondary"
+            icon="game-controller-outline"
+            title={`${s.play} · ${s.gamesTitle}`}
+            onPress={() => router.replace(`/games?subject=${subjectId}`)}
+          />
+        ) : null}
         <Button title={s.backHome} icon="home-outline" onPress={() => router.back()} />
       </Screen>
     );
