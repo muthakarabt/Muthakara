@@ -22,3 +22,9 @@ export function isUpdateError(error: unknown): boolean {
     error instanceof Error ? `${error.name} ${error.message}` : typeof error === 'string' ? error : '';
   return UPDATE_ERRORS.some((re) => re.test(text));
 }
+
+/** The build's own script name in a page, e.g. "entry-ae94eef1….js"; each new version gets a new one. */
+export function buildIdFrom(html: string): string | null {
+  const m = html.match(/\/_expo\/static\/js\/web\/(entry-[A-Za-z0-9]+\.js)/);
+  return m ? m[1] : null;
+}

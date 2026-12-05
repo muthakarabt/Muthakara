@@ -14,6 +14,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, Text, View, useColorScheme } from 'react-native';
 
 import { RewardsProvider } from '@/components/rewards';
+import { UpdateBanner } from '@/components/update-banner';
 import { Backdrop } from '@/components/ui';
 import { Colors } from '@/constants/theme';
 import { AccountProvider } from '@/lib/account';
@@ -116,15 +117,19 @@ function AppStack({ fontsReady }: { fontsReady: boolean }) {
     );
   }
   return (
-    <Stack
-      screenOptions={{
-        // Each screen draws its own header on top of the coloured backdrop.
-        headerShown: false,
-        contentStyle: { backgroundColor: c.background },
-        animation: 'slide_from_right',
-      }}>
-      <Stack.Screen name="welcome" options={{ gestureEnabled: false }} />
-    </Stack>
+    <>
+      <Stack
+        screenOptions={{
+          // Each screen draws its own header on top of the coloured backdrop.
+          headerShown: false,
+          contentStyle: { backgroundColor: c.background },
+          animation: 'slide_from_right',
+        }}>
+        <Stack.Screen name="welcome" options={{ gestureEnabled: false }} />
+      </Stack>
+      {/* A newer version is live: a notice only, never a forced reload. */}
+      <UpdateBanner />
+    </>
   );
 }
 

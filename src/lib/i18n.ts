@@ -53,6 +53,12 @@ function arabic(f: boolean, profile: Profile) {
     goodMorning: 'صباح الخير',
     goodEvening: 'مساء الخير',
 
+    // a newer version went live while the app is open (never forced: the student reloads when ready)
+    updateBanner: 'فيه تحديث جديد',
+    updateBannerHint: g('كمّل شغلك، ولما تخلص اضغط "حدّث".', 'كمّلي شغلك، ولما تخلصين اضغطي "حدّث".'),
+    updateNow: 'حدّث',
+    updateLater: 'بعدين',
+
     // home
     todayGoal: 'هدف اليوم',
     minutesOf: (done: number, goal: number) => `${done} من ${goal} دقيقة`,
@@ -661,6 +667,11 @@ function english(profile: Profile): Dict {
 
     goodMorning: 'Good morning',
     goodEvening: 'Good evening',
+
+    updateBanner: 'A new version is ready',
+    updateBannerHint: 'Keep going, and tap Update when you are done.',
+    updateNow: 'Update',
+    updateLater: 'Later',
 
     todayGoal: "Today's goal",
     minutesOf: (done, goal) => `${done} of ${goal} min`,

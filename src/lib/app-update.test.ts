@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { isUpdateError } from './app-update.ts';
+import { buildIdFrom, isUpdateError } from './app-update.ts';
 
 test('a missing script after a new deploy counts as an update', () => {
   assert.equal(
@@ -25,4 +25,11 @@ test('other errors are not mistaken for an update', () => {
   assert.equal(isUpdateError(new Error("Cannot read properties of undefined (reading 'id')")), false);
   assert.equal(isUpdateError(undefined), false);
   assert.equal(isUpdateError({ message: 'Loading module x failed' }), false);
+});
+
+test('the build id is read from the page so a new version can be noticed', () => {
+  const page =
+    '<script src="/_expo/static/js/web/__common-0536c2.js" defer></script><script src="/_expo/static/js/web/entry-5f0b5c70d44bf784.js" defer></script>';
+  assert.equal(buildIdFrom(page), 'entry-5f0b5c70d44bf784.js');
+  assert.equal(buildIdFrom('<html><body>no scripts</body></html>'), null);
 });
