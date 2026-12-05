@@ -4,7 +4,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
-import { Platform, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 
 import { DatePicker } from '@/components/date-picker';
 import { RecallModePicker } from '@/components/recall-mode-picker';
@@ -181,6 +181,16 @@ export default function SubjectScreen() {
             onPress={() => router.push(`/review?subject=${subjectId}`)}
           />
         </Row>
+        {fresh === 0 ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push(`/import?subject=${subjectId}`)}
+            style={{ alignSelf: 'center', paddingVertical: 4 }}>
+            <Txt variant="caption" color="#FFFFFFDD" style={{ textDecorationLine: 'underline' }}>
+              {s.addContentFirst}
+            </Txt>
+          </Pressable>
+        ) : null}
         <Button
           variant="light"
           icon="create-outline"
