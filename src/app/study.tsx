@@ -274,7 +274,7 @@ function TextCard({
       </Row>
 
       {phase === 'test' && round ? (
-        <Quiz round={round} seconds={settings.answerSeconds} onFinish={onDone} successText={s.memorized} />
+        <Quiz round={round} seconds={settings.answerSeconds} onFinish={onDone} successText={s.memorized} skipLook />
       ) : (
         <>
           <Card style={{ paddingVertical: Spacing.five }}>

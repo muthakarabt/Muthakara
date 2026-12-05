@@ -45,12 +45,15 @@ export function Quiz({
   seconds,
   onFinish,
   successText,
+  skipLook,
 }: {
   round: SingleRound;
   seconds: number;
   onFinish: (o: QuizOutcome) => void;
   /** Shown on the "next" button after a right answer. */
   successText?: string;
+  /** The study session already showed the text ("آخر نظرة"): do not show it again first. */
+  skipLook?: boolean;
 }) {
   const { s } = useApp();
   const c = useTheme();
@@ -64,7 +67,7 @@ export function Quiz({
   const [hints, setHints] = useState(0);
   const ladder = !!round.ladder;
   // The ladder first shows the whole text for a short look; the clock starts once it is hidden.
-  const [looking, setLooking] = useState(ladder);
+  const [looking, setLooking] = useState(ladder && !skipLook);
 
   const done = outcome !== null;
 
