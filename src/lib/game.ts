@@ -119,42 +119,12 @@ export type TypeRound = {
   cardId: number;
   subject: string;
   prompt?: string;
-  before: string;
-  after: string;
   answer: string;
-  /** "Finish it": only the opening words are shown and the rest is typed word for word. */
-  finish?: boolean;
   /** Hint ladder: the student may ask for hints, and each one lowers the points. */
   ladder?: boolean;
   /** How a long answer is checked: word for word, or by meaning. */
   mode?: RecallMode;
 };
-
-/**
- * How much of a passage "Finish it" shows, by the page's review stage: a little less each
- * time it is remembered, down to a tenth (at least the first word).
- */
-export function finishShare(stage: number): number {
-  return [0.4, 0.3, 0.2][Math.max(0, stage)] ?? 0.1;
-}
-
-/** Shows the opening words of a passage; the student types the rest from memory. */
-export function makeFinishRound(card: PlayCard, stage: number): TypeRound | null {
-  const words = passageOf(card).split(' ').filter(Boolean);
-  if (words.length < 4) return null;
-  const shown = Math.min(words.length - 2, Math.max(1, Math.round(words.length * finishShare(stage))));
-  return {
-    type: 'type',
-    finish: true,
-    cardId: card.id,
-    subject: card.subject_title,
-    before: `${words.slice(0, shown).join(' ')} `,
-    after: '',
-    answer: words.slice(shown).join(' '),
-  };
-}
-
-// Question cards
 
 // Hint ladder
 
@@ -212,8 +182,6 @@ export function makeLadderRound(card: PlayCard, rng: Rng = Math.random): TypeRou
     cardId: card.id,
     subject: card.subject_title,
     prompt: qa ? card.question.trim() : undefined,
-    before: '',
-    after: '',
     answer,
     mode: card.subject_mode === 'meaning' ? 'meaning' : 'verbatim',
   };
@@ -241,7 +209,7 @@ export function answerSecondsFor(answer: string, base: number): number {
 
 // Choosing a round
 
-/** The only kind of round left: typed from memory, with the hint ladder or (exam cram) "finish it". */
+/** The only kind of round left: the hint ladder, written from memory. */
 export type SingleRound = TypeRound;
 
 /** Builds the hint-ladder round for a card, or null when the passage is too short to test. */

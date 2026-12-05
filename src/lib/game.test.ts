@@ -34,18 +34,6 @@ const qa = (id: number, question: string, answer: string) => ({ ...card(id, answ
 const Q1 = qa(11, 'وش وظيفة الميتوكوندريا؟', 'إنتاج الطاقة');
 const Q3 = qa(13, 'وش يسوي البلاستيد الأخضر؟', 'البناء الضوئي في الخلايا النباتية وتخزين النشا');
 
-test('finish it: shows the opening words and asks for the rest, less each stage', async () => {
-  const { makeFinishRound, finishShare } = await import('./game.ts');
-  const card = { id: 1, text: 'اللهم إني أسألك علمًا نافعًا ورزقًا طيبًا وعملًا متقبلًا يا رب العالمين', keywords: '', question: '', label: '', subject_title: 'أدعية', kind: 'text' as const, uri: '' };
-  const first = makeFinishRound(card, 0)!;
-  assert.equal(first.finish, true);
-  assert.equal(`${first.before}${first.answer}`, card.text);
-  assert.equal(first.before.trim().split(' ').length, 5); // 40% of 12 words
-  const later = makeFinishRound(card, 5)!;
-  assert.equal(later.before.trim().split(' ').length, 1);
-  assert.ok(finishShare(0) > finishShare(1) && finishShare(1) > finishShare(2) && finishShare(2) > finishShare(3));
-  assert.equal(makeFinishRound({ ...card, text: 'قصير جدا' }, 0), null);
-});
 
 test('hint ladder: first letter, then first word, then the answer; points drop each step', async () => {
   const { ladderHint, ladderPoints, LADDER_STEPS } = await import('./game.ts');
@@ -65,8 +53,6 @@ test('hint ladder: the whole text is written from memory, never a fill-the-gap',
   const { makeLadderRound } = await import('./game.ts');
   const r = makeLadderRound(card(1, P1), seeded(4));
   assert.ok(r && r.ladder && r.type === 'type');
-  assert.equal(r.before, '');
-  assert.equal(r.after, '');
   assert.equal(r.answer, P1);
   assert.equal(r.prompt, undefined);
   assert.equal(r.mode, 'verbatim');

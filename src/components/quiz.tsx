@@ -1,15 +1,15 @@
 import { useEffect, useEffectEvent, useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, ZoomIn } from 'react-native-reanimated';
 
 import { Button, Card, Icon, Input, ProgressBar, Row, Txt, haptic, type IconName } from '@/components/ui';
-import { Font, Radius, Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useApp, useDirection } from '@/lib/app-context';
 import { LADDER_STEPS, answerSecondsFor, ladderHint, ladderPoints, type SingleRound } from '@/lib/game';
 import { pickRandom } from '@/lib/i18n';
 import { playSound } from '@/lib/sound';
-import { DEFAULT_PASS, PASS, scoreRecall } from '@/lib/recall';
+import { DEFAULT_PASS, scoreRecall } from '@/lib/recall';
 import { detectLanguage, judge, type Verdict } from '@/lib/text';
 
 export type QuizOutcome = {
@@ -121,25 +121,16 @@ export function Quiz({
     return () => clearInterval(id);
   }, [attempt, done, seconds, looking]);
 
-  const lang = detectLanguage(`${round.before} ${round.answer} ${round.after}`);
+  const lang = detectLanguage(round.answer);
   const dir = lang === 'ar' ? 'rtl' : 'ltr';
   const question = round.prompt;
   const qDir = question && detectLanguage(question) === 'en' ? 'ltr' : 'rtl';
-  const wholeAnswer = !round.before && !round.after;
-  // A long answer (a passage, or a long answer to a question) is written in a big box and scored word by word.
+  // A long answer (a passage, or a long answer to a question) is written in a long box and scored word by word.
   const long = round.answer.split(/\s+/).filter(Boolean).length > 4;
-  const finish = !!round.finish;
-  const big = finish || long;
 
   // ---------- checking ----------
   const checkTyped = () => {
     if (done || !typed.trim()) return;
-    if (round.finish) {
-      // Word for word, like the writing practice: the same scoring and the same bar.
-      const { percent } = scoreRecall(typed, round.answer, 'verbatim');
-      grade(percent >= PASS ? 'correct' : percent >= 60 ? 'close' : 'wrong');
-      return;
-    }
     if (long) {
       const mode = round.mode ?? 'verbatim';
       const { percent } = scoreRecall(typed, round.answer, mode);
@@ -149,24 +140,14 @@ export function Quiz({
     grade(judge(typed, round.answer));
   };
 
-  const prompt = round.finish ? s.finishPrompt : question ? s.answerPrompt : s.ladderPrompt;
-  const blank = (filled?: string, ok?: boolean) => (
-    <Text
-      style={{
-        color: ok ? c.primary : c.accent,
-        fontFamily: Font.bold,
-        backgroundColor: ok ? c.primarySoft : c.accentSoft,
-      }}>
-      {filled ? ` ${filled} ` : ' ________ '}
-    </Text>
-  );
+  const prompt = question ? s.answerPrompt : s.ladderPrompt;
 
   if (looking) {
     return (
       <LookFirst
         question={question}
         qDir={qDir}
-        text={`${round.before}${round.answer}${round.after}`.trim()}
+        text={round.answer}
         dir={dir}
         onDone={() => setLooking(false)}
       />
@@ -201,15 +182,6 @@ export function Quiz({
         </Card>
       ) : null}
 
-      {wholeAnswer ? null : (
-        <Card>
-          <Txt variant="reading" dir={dir}>
-            {round.before}
-            {done ? blank(round.answer, feedback?.verdict === 'correct') : blank()}
-            {round.after}
-          </Txt>
-        </Card>
-      )}
 
       {ladder && !done ? (
         <HintLadder answer={round.answer} hints={hints} onHint={takeHint} dir={dir} />
@@ -220,16 +192,16 @@ export function Quiz({
           <Input
             value={typed}
             onChangeText={setTyped}
-            placeholder={finish ? s.finishPlaceholder : s.ladderPlaceholder}
+            placeholder={s.ladderPlaceholder}
             dir={dir}
             autoFocus
-            multiline={big}
+            multiline={long}
             // Suggestions and autocorrect would type the answer for you.
-            autoCorrect={!big}
-            spellCheck={!big}
-            style={big ? { minHeight: 120 } : undefined}
-            onSubmitEditing={big ? undefined : checkTyped}
-            returnKeyType={big ? 'default' : 'done'}
+            autoCorrect={!long}
+            spellCheck={!long}
+            style={long ? { minHeight: 120 } : undefined}
+            onSubmitEditing={long ? undefined : checkTyped}
+            returnKeyType={long ? 'default' : 'done'}
           />
           <Button title={s.check} icon="checkmark" onPress={checkTyped} disabled={!typed.trim()} />
         </View>
