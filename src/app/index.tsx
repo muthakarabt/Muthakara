@@ -28,7 +28,6 @@ import {
   reviewedTodayCount,
   studiedTodayCount,
   duePages,
-  gamePool,
   getStats,
   listSubjects,
   recentStudyDays,
@@ -47,7 +46,6 @@ type HomeData = {
   subjects: SubjectSummary[];
   due: number;
   fresh: number;
-  playable: number;
   minutesToday: number;
   stats: Stats;
   /** Last 7 days, oldest first: studied that day or not. */
@@ -68,13 +66,12 @@ export default function Home() {
       let alive = true;
       (async () => {
         const today = todayStr();
-        const [subjects, dueAll, freshAll, doneToday, reviewedToday, pool, seconds, stats, upcoming, exams, week] = await Promise.all([
+        const [subjects, dueAll, freshAll, doneToday, reviewedToday, seconds, stats, upcoming, exams, week] = await Promise.all([
           listSubjects(db, today),
           duePages(db, today),
           countNewPages(db),
           studiedTodayCount(db, today),
           reviewedTodayCount(db, today),
-          gamePool(db),
           studySecondsToday(db, today),
           getStats(db, today),
           upcomingReviews(db, today, 7),
@@ -89,7 +86,6 @@ export default function Home() {
           subjects,
           due: due.length,
           fresh,
-          playable: pool.length,
           minutesToday: Math.floor(seconds / 60),
           stats,
           week,
@@ -286,20 +282,6 @@ export default function Home() {
         </Row>
       </Animated.View>
 
-      <Animated.View entering={FadeInDown.delay(200).duration(400)}>
-        <Card tone="sky" onPress={() => router.push('/games')}>
-          <Row>
-            <IconBadge icon="game-controller-outline" tone="sky" size={48} />
-            <View style={{ flex: 1 }}>
-              <Txt variant="heading">{s.gamesTitle}</Txt>
-              <Txt variant="caption" muted>
-                {data && data.playable === 0 ? s.nothingToPlay : s.gamesHint}
-              </Txt>
-            </View>
-            <Icon name={d.rtl ? 'chevron-back' : 'chevron-forward'} color={c.sky} />
-          </Row>
-        </Card>
-      </Animated.View>
 
       <Section
         title={s.mySubjects}

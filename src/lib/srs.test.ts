@@ -80,3 +80,13 @@ test('reviews per day follow the daily minutes, at least 10', () => {
   assert.equal(reviewsPerDay(15), 30);
   assert.equal(reviewsPerDay(3), 10);
 });
+
+test('a miss in the hint ladder brings the review to tomorrow at the latest', async () => {
+  const { dueAfterGameMiss } = await import('./srs.ts');
+  assert.equal(dueAfterGameMiss('2026-12-20', '2026-12-05'), '2026-12-06');
+  assert.equal(dueAfterGameMiss('2026-12-06', '2026-12-05'), '2026-12-06');
+  // Already due (or overdue): left as it is.
+  assert.equal(dueAfterGameMiss('2026-12-03', '2026-12-05'), '2026-12-03');
+  // Never studied: no review to move.
+  assert.equal(dueAfterGameMiss(null, '2026-12-05'), null);
+});

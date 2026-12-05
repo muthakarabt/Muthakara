@@ -11,7 +11,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useApp } from '@/lib/app-context';
 import { useAccount } from '@/lib/account';
 import { AiError } from '@/lib/ai';
-import { FIX_QA_PAGES, HelperError, aiAuthorText, aiAvailable, aiFixQuestions, aiFixReading } from '@/lib/claude-helper';
+import { FIX_QA_PAGES, HelperError, aiAuthorText, aiAvailable, aiFixQuestions } from '@/lib/claude-helper';
 import { cloudRead } from '@/lib/cloud-ai';
 import { addPages, type NewPage } from '@/lib/db';
 import { applyFix, guessKind, memorizeText, type FoundKind } from '@/lib/found-kind';
@@ -98,8 +98,7 @@ export default function FileScreen() {
   const [authorTexts, setAuthorTexts] = useState<AuthorBatch[] | null>(null);
   const [readingAuthor, setReadingAuthor] = useState<{ done: number; of: number } | null>(null);
   const [aiReading, setAiReading] = useState<{ done: number; of: number } | null>(null);
-  /** The question being fixed by the AI, and each fixed question as it was before, for going back. */
-  const [fixingQ, setFixingQ] = useState<number | null>(null);
+  /** Each question fixed by "fix all", as it was before, for going back. */
   const [beforeFixQ, setBeforeFixQ] = useState<Record<number, FoundItem>>({});
   /** Progress of "fix all": requests done of all. */
   const [fixingAll, setFixingAll] = useState<{ done: number; of: number } | null>(null);
@@ -321,27 +320,6 @@ export default function FileScreen() {
     );
   }
 
-  /** The AI fixes one found question and its answer; the result shows in the list to check before saving. One free use. */
-  const fixQuestion = async (i: number) => {
-    if (state.step !== 'done' || fixingQ !== null) return;
-    const q = state.questions[i];
-    setFixingQ(i);
-    try {
-      const fixed = await aiFixReading(q.answer, q.question);
-      if (!alive.current) return;
-      setBeforeFixQ((b) => ({ ...b, [i]: b[i] ?? q }));
-      setState((st) =>
-        st.step === 'done'
-          ? { ...st, questions: st.questions.map((x, j) => (j === i ? { ...x, question: fixed.question || x.question, answer: fixed.text } : x)) }
-          : st,
-      );
-    } catch (e) {
-      notify(s.aiErrors[e instanceof HelperError ? e.code : 'failed']);
-    } finally {
-      if (alive.current) setFixingQ(null);
-    }
-  };
-
   /**
    * The questions chosen, grouped by the PDF pages they came from, a few pages per request:
    * each request sends the photos of its pages with their questions, so the AI copies them
@@ -365,7 +343,7 @@ export default function FileScreen() {
   };
 
   const fixAllQuestions = async () => {
-    if (!file || state.step !== 'done' || fixingAll || fixingQ !== null) return;
+    if (!file || state.step !== 'done' || fixingAll) return;
     const batches = fixAllBatches();
     if (batches.length === 0) return;
     const original = state.questions;
@@ -435,7 +413,7 @@ export default function FileScreen() {
 
   /** Organises the same pages again, with or without the questions taken out of the explanation. */
   const changeQuestionMode = (mode: QuestionMode) => {
-    if (state.step !== 'done' || mode === questionMode || fixingAll || fixingQ !== null || readingAuthor) return;
+    if (state.step !== 'done' || mode === questionMode || fixingAll || readingAuthor) return;
     haptic();
     if (mode === 'matn') {
       readAuthorText();
@@ -558,7 +536,6 @@ export default function FileScreen() {
     if (!pick) return null;
     const fixed = which === 'question' && !!beforeFixQ[i];
     const item = which === 'question' && state.step === 'done' ? state.questions[i] : undefined;
-    const canFix = which === 'question' && pick.include && aiAvailable();
     const dir = detectLanguage(title + ' ' + sub) === 'ar' ? 'rtl' : 'ltr';
     return (
       <Card key={`${which}${i}`} style={{ padding: Spacing.three, opacity: pick.include ? 1 : 0.55 }}>
@@ -586,18 +563,6 @@ export default function FileScreen() {
                 </Txt>
                 <Button small variant="ghost" icon="arrow-undo-outline" title={s.aiFixUndoShort} onPress={() => undoFixQuestion(i)} />
               </Row>
-            ) : canFix ? (
-              <View style={{ alignSelf: 'flex-start', marginTop: Spacing.one }}>
-                <Button
-                  small
-                  variant="secondary"
-                  icon="sparkles-outline"
-                  title={s.aiFixQuestion}
-                  onPress={() => fixQuestion(i)}
-                  loading={fixingQ === i}
-                  disabled={!!fixingAll || (fixingQ !== null && fixingQ !== i)}
-                />
-              </View>
             ) : null}
           </View>
           <Pressable
@@ -821,7 +786,6 @@ export default function FileScreen() {
                     title={s.aiFixAll(fixAllBatches().length)}
                     onPress={fixAllQuestions}
                     loading={!!fixingAll}
-                    disabled={fixingQ !== null}
                   />
                 ) : null
               }>

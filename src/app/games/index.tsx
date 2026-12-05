@@ -9,7 +9,7 @@ import { Button, Empty, GradientCard, Icon, Pill, ProgressBar, Screen, Txt } fro
 import { useSingleFlight } from '@/hooks/use-single-flight';
 import { useTheme } from '@/hooks/use-theme';
 import { useApp } from '@/lib/app-context';
-import { gamePool, type PageWithSubject } from '@/lib/db';
+import { gamePool, recordGameMiss, type PageWithSubject } from '@/lib/db';
 import { XP, ladderPoints, makeRound, shuffle, type SingleRound } from '@/lib/game';
 import { pickForDay, withName } from '@/lib/i18n';
 import { playSound } from '@/lib/sound';
@@ -17,20 +17,33 @@ import { todayStr } from '@/lib/srs';
 
 const ROUND_SIZE = 8;
 
-/** Builds a short hint-ladder session from the user's own text. */
+/** Builds a short hint-ladder session: the weakest parts (the pool comes weakest first), in a mixed order. */
 function buildSession(pool: PageWithSubject[]): SingleRound[] {
   const steps: SingleRound[] = [];
-  for (const card of shuffle(pool)) {
+  for (const card of pool) {
     if (steps.length >= ROUND_SIZE) break;
     const r = makeRound(card);
     if (r) steps.push(r);
   }
-  return steps;
+  return shuffle(steps);
 }
 
+/** The hint ladder for one subject; it is opened from the subject's own page. */
 export default function Games() {
   const params = useLocalSearchParams<{ subject?: string }>();
-  const subjectId = params.subject ? Number(params.subject) : undefined;
+  const subjectId = Number(params.subject);
+  const { s } = useApp();
+  if (!Number.isFinite(subjectId) || subjectId <= 0) {
+    return (
+      <Screen title={s.gamesTitle}>
+        <Button title={s.backHome} icon="home-outline" onPress={() => router.back()} />
+      </Screen>
+    );
+  }
+  return <Ladder subjectId={subjectId} />;
+}
+
+function Ladder({ subjectId }: { subjectId: number }) {
   const db = useSQLiteContext();
   const { s, settings } = useApp();
   const { award } = useRewards();
@@ -127,6 +140,8 @@ export default function Games() {
         seconds={settings.answerSeconds}
         onFinish={(o: QuizOutcome) => {
           const right = o.verdict === 'correct' ? 1 : 0;
+          // A miss brings the part back in the review sooner.
+          if (o.verdict === 'wrong') void recordGameMiss(db, step.cardId);
           const ladder = step.type === 'type' && step.ladder;
           void finishStep(right, 1, ladder ? right * ladderPoints(o.hints) : undefined);
         }}

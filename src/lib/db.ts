@@ -2,7 +2,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 import type { ClaudeModel } from '@/lib/claude';
 import { DEFAULT_PASS, type RecallMode } from '@/lib/recall';
-import { addDays, afterReview, afterStudy, capForExam, todayStr, type Grade } from '@/lib/srs';
+import { addDays, afterReview, afterStudy, capForExam, dueAfterGameMiss, todayStr, type Grade } from '@/lib/srs';
 import { dropUnusedMedia, migrateMedia, storeInline } from '@/lib/media-store';
 import { migrateSync } from '@/lib/sync';
 import { takeTurns } from '@/lib/turns';
@@ -707,13 +707,22 @@ export async function getStats(db: SQLiteDatabase, today = todayStr()): Promise<
  * Cards that have words to play with (their passage or the user's notes).
  * Studied cards come first, but any card can be played: there is no minimum.
  */
-export async function gamePool(db: SQLiteDatabase, subjectId?: number): Promise<PageWithSubject[]> {
-  const where = subjectId ? 'AND p.subject_id = ?' : '';
-  const params: number[] = subjectId ? [subjectId] : [];
+/**
+ * Parts of one subject to play in the hint ladder: only parts already studied, weakest first
+ * (missed most, then the lowest stage, then the soonest review).
+ */
+export async function gamePool(db: SQLiteDatabase, subjectId: number): Promise<PageWithSubject[]> {
   return db.getAllAsync<PageWithSubject>(
     `SELECT p.*, s.title AS subject_title, s.game AS subject_game, COALESCE((SELECT r.mode FROM recall_subjects r WHERE r.subject_id = s.id), 'verbatim') AS subject_mode FROM pages p JOIN subjects s ON s.id = p.subject_id
-     WHERE (TRIM(p.text) <> '' OR TRIM(p.keywords) <> '') AND ${STUDIED} ${where}
-     ORDER BY (p.studied_on IS NULL), RANDOM() LIMIT 60`,
-    ...params,
+     WHERE (TRIM(p.text) <> '' OR TRIM(p.keywords) <> '') AND ${STUDIED} AND p.studied_on IS NOT NULL AND p.subject_id = ?
+     ORDER BY p.lapses DESC, p.stage ASC, p.due ASC, RANDOM() LIMIT 60`,
+    subjectId,
   );
+}
+
+/** A part missed in the hint ladder: counted as a slip and brought back in the review by tomorrow. */
+export async function recordGameMiss(db: SQLiteDatabase, id: number, today = todayStr()): Promise<void> {
+  const page = await db.getFirstAsync<{ due: string | null }>('SELECT due FROM pages WHERE id = ? AND studied_on IS NOT NULL', id);
+  if (!page) return;
+  await db.runAsync('UPDATE pages SET due = ?, lapses = lapses + 1 WHERE id = ?', dueAfterGameMiss(page.due, today), id);
 }

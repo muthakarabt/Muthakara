@@ -29,7 +29,7 @@ import { useSingleFlight } from '@/hooks/use-single-flight';
 import { useTheme } from '@/hooks/use-theme';
 import { useApp } from '@/lib/app-context';
 import { duePages, examPages, recordReview, reviewedTodayCount, type PageWithSubject } from '@/lib/db';
-import { XP, makeFinishRound, type SingleRound } from '@/lib/game';
+import { XP, makeLadderRound, type SingleRound } from '@/lib/game';
 import { pickForDay, relativeDay, withName } from '@/lib/i18n';
 import { playSound } from '@/lib/sound';
 import { afterReview, reviewsPerDay, todayStr, type Grade } from '@/lib/srs';
@@ -143,7 +143,14 @@ export default function Review() {
         {cram && total > 0 ? (
           <Button icon="refresh" title={s.examAgain} onPress={() => setRound((r) => r + 1)} />
         ) : null}
-        <Button variant="secondary" icon="game-controller-outline" title={s.play} onPress={() => router.replace('/games')} />
+        {subjectId ? (
+          <Button
+            variant="secondary"
+            icon="game-controller-outline"
+            title={`${s.play} · ${s.gamesTitle}`}
+            onPress={() => router.replace(`/games?subject=${subjectId}`)}
+          />
+        ) : null}
         <Button title={s.backHome} icon="home-outline" onPress={() => router.back()} />
       </Screen>
     );
@@ -175,8 +182,7 @@ export default function Review() {
 /**
  * Passages are reviewed by reciting the whole part from memory, then revealing it and
  * saying how it went: one blank right does not mean the part is remembered.
- * In the exam cram, word-for-word texts are written out: the opening words are shown
- * and the student types the rest, with less shown as the page gets stronger.
+ * In the exam cram, texts are written out from memory with the hint ladder.
  */
 function TextReview({
   page,
@@ -189,7 +195,7 @@ function TextReview({
 }) {
   const { settings } = useApp();
   const [round] = useState<SingleRound | null>(() =>
-    cram && page.subject_mode === 'verbatim' && !page.qa ? makeFinishRound(page, page.stage) : null,
+    cram ? makeLadderRound(page) : null,
   );
   if (!round) return <FlipReview page={page} onGrade={onGrade} />;
   return (
