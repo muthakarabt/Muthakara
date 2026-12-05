@@ -14,13 +14,26 @@ import { useNewVersion } from '@/lib/use-new-version';
  * taps Update, or closes the card for now.
  */
 export function UpdateBanner() {
-  const ready = useNewVersion();
+  const step = useNewVersion();
   const [closed, setClosed] = useState(false);
   const { s } = useApp();
   const c = useTheme();
   const insets = useSafeAreaInsets();
   const lift = useElevation(2);
-  if (!ready || closed || Platform.OS !== 'web') return null;
+  if (Platform.OS !== 'web') return null;
+  if (step === 'holding') {
+    // Past the grace time: say what is happening and wait; the app refreshes once the student is quiet.
+    return (
+      <View
+        pointerEvents="auto"
+        style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12, backgroundColor: c.background }}>
+        <Icon name="sparkles" size={40} color={c.primary} />
+        <Txt bold center>{s.updateWaitTitle}</Txt>
+        <Txt variant="caption" muted center>{s.updateWaitBody}</Txt>
+      </View>
+    );
+  }
+  if (step !== 'banner' || closed) return null;
   return (
     <View
       pointerEvents="box-none"

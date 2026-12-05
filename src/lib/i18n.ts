@@ -58,6 +58,8 @@ function arabic(f: boolean, profile: Profile) {
     updateBannerHint: g('كمّل شغلك، ولما تخلص اضغط "حدّث".', 'كمّلي شغلك، ولما تخلصين اضغطي "حدّث".'),
     updateNow: 'حدّث',
     updateLater: 'بعدين',
+    updateWaitTitle: 'التطبيق بيتحدّث الحين',
+    updateWaitBody: 'انتظر لحظة، بيرجع يفتح على النسخة الجديدة بعد ما تقف عن الكتابة. ما راح يضيع شي.',
 
     // home
     todayGoal: 'هدف اليوم',
@@ -672,6 +674,8 @@ function english(profile: Profile): Dict {
     updateBannerHint: 'Keep going, and tap Update when you are done.',
     updateNow: 'Update',
     updateLater: 'Later',
+    updateWaitTitle: 'The app is updating now',
+    updateWaitBody: 'Please wait a moment. It reopens on the new version once you stop typing. Nothing is lost.',
 
     todayGoal: "Today's goal",
     minutesOf: (done, goal) => `${done} of ${goal} min`,
