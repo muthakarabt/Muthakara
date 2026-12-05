@@ -21,12 +21,12 @@ export default function Root({ children }: PropsWithChildren) {
             font-family: system-ui, sans-serif; color: #2f6fed; z-index: 9999;
             background: inherit;
           }
-          #muthakara-splash .logo { font-size: 40px; font-weight: 700; }
+          #muthakara-splash .logo { width: 96px; height: 96px; border-radius: 22px; }
         `}</style>
       </head>
       <body>
         <div id="muthakara-splash">
-          <div className="logo">مذاكرة</div>
+          <img className="logo" src="/splash-logo.png" alt="مذاكرة" width="96" height="96" />
         </div>
         {children}
         <script
