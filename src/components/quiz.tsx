@@ -215,7 +215,7 @@ export function Quiz({
       )}
 
       {ladder && !done ? (
-        <HintLadder answer={round.answer} hints={hints} onHint={takeHint} dir={dir} />
+        <HintLadder answer={round.answer} passage={round.type === 'type' ? round.passage : undefined} hints={hints} onHint={takeHint} dir={dir} />
       ) : null}
 
       {!done ? (
@@ -307,11 +307,13 @@ function FeedbackBanner({ feedback }: { feedback: Feedback }) {
 /** The hint ladder: each step shows a little more of the answer and lowers the points for it. */
 function HintLadder({
   answer,
+  passage,
   hints,
   onHint,
   dir,
 }: {
   answer: string;
+  passage?: string;
   hints: number;
   onHint: () => void;
   dir: 'rtl' | 'ltr';
@@ -345,7 +347,7 @@ function HintLadder({
       {hints > 0 ? (
         <Animated.View entering={FadeIn}>
           <Txt variant="reading" dir={dir}>
-            {ladderHint(answer, hints)}
+            {ladderHint(answer, hints, passage)}
           </Txt>
         </Animated.View>
       ) : null}

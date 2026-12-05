@@ -83,6 +83,14 @@ test('finish it: shows the opening words and asks for the rest, less each stage'
   assert.equal(makeFinishRound({ ...card, text: 'قصير جدا' }, 0), null);
 });
 
+test('first-letter hint shows one placeholder per word of the passage', async () => {
+  const { ladderHint } = await import('./game.ts');
+  const passage = Array.from({ length: 26 }, (_, i) => `كلمة${i}`).join(' ');
+  const hint = ladderHint('كلمة5 كلمة6', 1, passage);
+  assert.equal(hint.split(' ').length, 26);
+  assert.ok(hint.endsWith('___'));
+});
+
 test('hint ladder: first letter, then first word, then the answer; points drop each step', async () => {
   const { ladderHint, ladderPoints, makeLadderRound, LADDER_STEPS } = await import('./game.ts');
   assert.equal(LADDER_STEPS, 3);
