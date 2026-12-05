@@ -3,7 +3,7 @@
  * Everything here is pure so it can be unit tested.
  */
 
-import { firstLetters } from './recall.ts';
+import { firstLetters, splitIntoLines, type RecallMode } from './recall.ts';
 
 export const XP = {
   study: 10,
@@ -100,6 +100,8 @@ export type PlayCard = {
   uri: string;
   /** 1 = question card: `question` is asked, `text` is the answer. */
   qa?: number;
+  /** The subject's checking mode ("verbatim" or "meaning"); word for word when missing. */
+  subject_mode?: string;
 };
 
 export function isQa(card: Pick<PlayCard, 'qa' | 'question' | 'text'>): boolean {
@@ -108,29 +110,6 @@ export function isQa(card: Pick<PlayCard, 'qa' | 'question' | 'text'>): boolean 
 
 export function passageOf(card: Pick<PlayCard, 'text' | 'keywords'>): string {
   return (card.text.trim() || card.keywords.trim()).replace(/\s+/g, ' ');
-}
-
-const WORD = /[\p{L}\p{N}][\p{L}\p{N}\p{M}'’-]*/gu;
-// Very common words make poor blanks.
-const STOP = new Set([
-  'في', 'من', 'على', 'إلى', 'الى', 'عن', 'مع', 'هو', 'هي', 'ثم', 'أو', 'او', 'التي', 'الذي', 'هذا', 'هذه', 'كان', 'أن', 'ان', 'لا', 'ما', 'كل', 'قد', 'لقد', 'وهو', 'وهي', 'ذلك', 'تلك', 'بين', 'عند', 'حتى', 'إذا', 'اذا',
-  'the', 'and', 'for', 'with', 'that', 'this', 'from', 'are', 'was', 'into', 'its', 'has', 'have', 'not', 'but', 'you', 'your', 'they', 'their', 'which', 'were', 'been', 'will', 'can',
-]);
-
-export function candidateWords(text: string): { word: string; index: number }[] {
-  const out: { word: string; index: number }[] = [];
-  for (const m of text.matchAll(WORD)) {
-    const w = m[0];
-    if ([...w].length < 3 || STOP.has(w.toLowerCase()) || /^\d+$/.test(w)) continue;
-    out.push({ word: w, index: m.index ?? 0 });
-  }
-  return out;
-}
-
-function pickKeyWord(candidates: { word: string; index: number }[], rng: Rng) {
-  // Longer words tend to be the key terms; pick among the top three.
-  const ranked = shuffle(candidates, rng).sort((a, b) => [...b.word].length - [...a.word].length);
-  return ranked[Math.floor(rng() * Math.min(3, ranked.length))];
 }
 
 // Write it from memory (typed answer)
@@ -147,6 +126,8 @@ export type TypeRound = {
   finish?: boolean;
   /** Hint ladder: the student may ask for hints, and each one lowers the points. */
   ladder?: boolean;
+  /** How a long answer is checked: word for word, or by meaning. */
+  mode?: RecallMode;
 };
 
 /**
@@ -173,49 +154,15 @@ export function makeFinishRound(card: PlayCard, stage: number): TypeRound | null
   };
 }
 
-/** Hides a short phrase (1–3 words starting at a key word) for the user to type. */
-export function makeTypeRound(card: PlayCard, rng: Rng = Math.random): TypeRound | null {
-  const text = passageOf(card);
-  const candidates = candidateWords(text);
-  if (candidates.length < 2) return null;
-  const pick = pickKeyWord(candidates, rng);
-  // Extend the blank to the following word(s) when the passage is long enough to keep context.
-  const all = [...text.matchAll(/\S+/g)].map((m) => ({ word: m[0], index: m.index ?? 0 }));
-  // The token that holds the key word. It can start earlier than the word itself
-  // when punctuation is attached, e.g. «word» or (word.
-  let start = 0;
-  while (start + 1 < all.length && all[start + 1].index <= pick.index) start++;
-  const extra = all.length >= 12 ? Math.floor(rng() * 3) : 0; // 0–2 extra words
-  const end = Math.min(all.length - 1, start + extra);
-  const from = pick.index;
-  const to =
-    end === start
-      ? pick.index + pick.word.length
-      : all[end].index + all[end].word.replace(/[^\p{L}\p{N}\p{M}]+$/u, '').length;
-  return {
-    type: 'type',
-    cardId: card.id,
-    subject: card.subject_title,
-    before: text.slice(0, from),
-    after: text.slice(to),
-    answer: text.slice(from, to),
-  };
-}
-
 // Question cards
-
-/** Type the whole answer: only for short answers, long ones are tested in parts. */
-export function makeAnswerRound(card: PlayCard): TypeRound | null {
-  if (!isQa(card)) return null;
-  const answer = card.text.trim().replace(/\s+/g, ' ');
-  if (answer.split(' ').length > 4) return null;
-  return { type: 'type', cardId: card.id, subject: card.subject_title, prompt: card.question.trim(), before: '', after: '', answer };
-}
 
 // Hint ladder
 
 /** Hints in the ladder: the first letter, then the first word, then the whole answer. */
 export const LADDER_STEPS = 3;
+
+/** Blanks shown for hidden words in a hint before "…" takes over. */
+const MAX_BLANKS = 5;
 
 /** Points for a right answer after `hints` hints (the last step shows the answer: no points). */
 export function ladderPoints(hints: number): number {
@@ -232,7 +179,9 @@ export function ladderHint(answer: string, level: number): string {
   if (!words.length || level <= 0) return '';
   if (level >= LADDER_STEPS) return words.join(' ');
   // Every hidden word stays a blank, so the student also sees how many words are missing.
-  const blanks = words.slice(1).map(() => '___');
+  // A long passage shows a few blanks and then "…", not one blank per word.
+  const hidden = words.length - 1;
+  const blanks = hidden > MAX_BLANKS ? [...Array(MAX_BLANKS).fill('___'), '…'] : Array(hidden).fill('___');
   if (level === 1) return [firstLetters(words[0]), ...blanks].join(' ');
   if (words.length > 1) return [words[0], ...blanks].join(' ');
   // A single word: show its first half, never the whole word.
@@ -241,16 +190,53 @@ export function ladderHint(answer: string, level: number): string {
   return `${letters.slice(0, keep).join('')}…`;
 }
 
-/** A typed round with the hint ladder: the whole answer on a question card, a missing phrase otherwise. */
+/** Longest passage typed in one round; a longer page is tested a few sentences at a time. */
+export const LADDER_MAX_WORDS = 40;
+
+/**
+ * The hint-ladder round: the student looks at the text, it is hidden, and the whole of it is
+ * written from memory. A question card asks its question and the whole answer is written.
+ * A long page is cut into lines and a run of them (up to LADDER_MAX_WORDS) is picked.
+ */
 export function makeLadderRound(card: PlayCard, rng: Rng = Math.random): TypeRound | null {
-  if (isQa(card)) {
-    const whole = makeAnswerRound(card);
-    if (whole) return { ...whole, ladder: true };
-    const part = makeTypeRound({ ...card, keywords: '' }, rng);
-    return part ? { ...part, prompt: card.question.trim(), ladder: true } : null;
+  const qa = isQa(card);
+  const source = qa ? card.text.trim().replace(/\s+/g, ' ') : passageOf(card);
+  if (!source) return null;
+  const words = source.split(' ').filter(Boolean);
+  // A question card can have a one-word answer; a passage needs a few words to be worth recalling.
+  if (!qa && words.length < 4) return null;
+  const answer = words.length <= LADDER_MAX_WORDS ? source : pickSpan(qa ? card.text : card.text.trim() || card.keywords, rng);
+  return {
+    type: 'type',
+    ladder: true,
+    cardId: card.id,
+    subject: card.subject_title,
+    prompt: qa ? card.question.trim() : undefined,
+    before: '',
+    after: '',
+    answer,
+    mode: card.subject_mode === 'meaning' ? 'meaning' : 'verbatim',
+  };
+}
+
+/** A run of whole lines from a long text, together at most LADDER_MAX_WORDS words. */
+function pickSpan(text: string, rng: Rng): string {
+  const lines = splitIntoLines(text, 15);
+  const count = (x: string) => x.split(/\s+/).filter(Boolean).length;
+  const start = Math.floor(rng() * lines.length);
+  const picked = [lines[start]];
+  let total = count(lines[start]);
+  for (let k = start + 1; k < lines.length && total + count(lines[k]) <= LADDER_MAX_WORDS; k++) {
+    picked.push(lines[k]);
+    total += count(lines[k]);
   }
-  const r = makeTypeRound(card, rng);
-  return r ? { ...r, ladder: true } : null;
+  return picked.join(' ').replace(/\s+/g, ' ').trim();
+}
+
+/** Seconds to write the answer: the usual time, more for a long text (about 4 seconds a word, up to 8 minutes). */
+export function answerSecondsFor(answer: string, base: number): number {
+  const words = answer.split(/\s+/).filter(Boolean).length;
+  return Math.max(base, Math.min(words * 4, 480));
 }
 
 // Choosing a round

@@ -1,15 +1,16 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { View } from 'react-native';
 import Animated, { ZoomIn } from 'react-native-reanimated';
 
 import { Quiz, type QuizOutcome } from '@/components/quiz';
 import { useRewards } from '@/components/rewards';
-import { Button, Empty, GradientCard, Icon, Pill, ProgressBar, Screen, Txt } from '@/components/ui';
+import { Button, Card, Empty, GradientCard, Icon, IconBadge, Pill, ProgressBar, Row, Screen, Txt } from '@/components/ui';
 import { useSingleFlight } from '@/hooks/use-single-flight';
 import { useTheme } from '@/hooks/use-theme';
-import { useApp } from '@/lib/app-context';
-import { gamePool, type PageWithSubject } from '@/lib/db';
+import { useApp, useDirection } from '@/lib/app-context';
+import { gamePool, playableSubjects, type PageWithSubject } from '@/lib/db';
 import { XP, ladderPoints, makeRound, shuffle, type SingleRound } from '@/lib/game';
 import { pickForDay, withName } from '@/lib/i18n';
 import { playSound } from '@/lib/sound';
@@ -28,9 +29,74 @@ function buildSession(pool: PageWithSubject[]): SingleRound[] {
   return steps;
 }
 
+/**
+ * The hint ladder. Opened from a subject it plays that subject; opened from the home screen
+ * it first asks which subject, so the student always picks what to practise (never a random mix).
+ */
 export default function Games() {
   const params = useLocalSearchParams<{ subject?: string }>();
-  const subjectId = params.subject ? Number(params.subject) : undefined;
+  const subjectId = params.subject ? Number(params.subject) : NaN;
+  return Number.isFinite(subjectId) && subjectId > 0 ? <Ladder subjectId={subjectId} /> : <PickSubject />;
+}
+
+/** The list of subjects with something to play; tapping one starts the ladder on it. */
+function PickSubject() {
+  const db = useSQLiteContext();
+  const { s } = useApp();
+  const d = useDirection();
+  const c = useTheme();
+  const [subjects, setSubjects] = useState<{ id: number; title: string; playable: number }[] | null>(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      let alive = true;
+      playableSubjects(db).then((rows) => {
+        if (alive) setSubjects(rows);
+      });
+      return () => {
+        alive = false;
+      };
+    }, [db]),
+  );
+
+  if (!subjects) return <Screen title={s.gamesTitle}>{null}</Screen>;
+
+  if (subjects.length === 0) {
+    return (
+      <Screen title={s.gamesTitle}>
+        <Empty icon="game-controller-outline" tone="sky" text={s.nothingToPlay} />
+        <Button title={s.backHome} icon="home-outline" onPress={() => router.back()} />
+      </Screen>
+    );
+  }
+
+  return (
+    <Screen title={s.gamesTitle}>
+      <Txt variant="heading">{s.pickSubjectToPlay}</Txt>
+      <Txt variant="caption" muted>
+        {s.gamesHint}
+      </Txt>
+      {subjects.map((sub) => (
+        <Card key={sub.id} onPress={() => router.push(`/games?subject=${sub.id}`)}>
+          <Row>
+            <IconBadge icon="book-outline" tone="sky" size={40} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <Txt variant="heading" numberOfLines={1}>
+                {sub.title}
+              </Txt>
+              <Txt variant="caption" muted>
+                {s.playableParts(sub.playable)}
+              </Txt>
+            </View>
+            <Icon name={d.rtl ? 'chevron-back' : 'chevron-forward'} color={c.sky} />
+          </Row>
+        </Card>
+      ))}
+    </Screen>
+  );
+}
+
+function Ladder({ subjectId }: { subjectId: number }) {
   const db = useSQLiteContext();
   const { s, settings } = useApp();
   const { award } = useRewards();

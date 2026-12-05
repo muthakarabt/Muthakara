@@ -6,10 +6,10 @@ import { Button, Card, Icon, Input, ProgressBar, Row, Txt, haptic, type IconName
 import { Font, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useApp, useDirection } from '@/lib/app-context';
-import { LADDER_STEPS, ladderHint, ladderPoints, type SingleRound } from '@/lib/game';
+import { LADDER_STEPS, answerSecondsFor, ladderHint, ladderPoints, type SingleRound } from '@/lib/game';
 import { pickRandom } from '@/lib/i18n';
 import { playSound } from '@/lib/sound';
-import { PASS, scoreRecall } from '@/lib/recall';
+import { DEFAULT_PASS, PASS, scoreRecall } from '@/lib/recall';
 import { detectLanguage, judge, type Verdict } from '@/lib/text';
 
 export type QuizOutcome = {
@@ -42,7 +42,7 @@ function formatClock(sec: number): string {
  */
 export function Quiz({
   round,
-  seconds,
+  seconds: baseSeconds,
   onFinish,
   successText,
 }: {
@@ -54,6 +54,8 @@ export function Quiz({
 }) {
   const { s } = useApp();
   const c = useTheme();
+  // Writing a whole passage from memory takes longer than one word.
+  const seconds = round.ladder ? answerSecondsFor(round.answer, baseSeconds) : baseSeconds;
   const [attempt, setAttempt] = useState(1);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [left, setLeft] = useState(seconds);
@@ -124,7 +126,10 @@ export function Quiz({
   const question = round.prompt;
   const qDir = question && detectLanguage(question) === 'en' ? 'ltr' : 'rtl';
   const wholeAnswer = !round.before && !round.after;
+  // A long answer (a passage, or a long answer to a question) is written in a big box and scored word by word.
+  const long = round.answer.split(/\s+/).filter(Boolean).length > 4;
   const finish = !!round.finish;
+  const big = finish || long;
 
   // ---------- checking ----------
   const checkTyped = () => {
@@ -135,10 +140,16 @@ export function Quiz({
       grade(percent >= PASS ? 'correct' : percent >= 60 ? 'close' : 'wrong');
       return;
     }
+    if (long) {
+      const mode = round.mode ?? 'verbatim';
+      const { percent } = scoreRecall(typed, round.answer, mode);
+      grade(percent >= DEFAULT_PASS[mode] ? 'correct' : percent >= 60 ? 'close' : 'wrong');
+      return;
+    }
     grade(judge(typed, round.answer));
   };
 
-  const prompt = round.finish ? s.finishPrompt : wholeAnswer ? s.answerPrompt : s.typePrompt;
+  const prompt = round.finish ? s.finishPrompt : question ? s.answerPrompt : s.ladderPrompt;
   const blank = (filled?: string, ok?: boolean) => (
     <Text
       style={{
@@ -209,16 +220,16 @@ export function Quiz({
           <Input
             value={typed}
             onChangeText={setTyped}
-            placeholder={finish ? s.finishPlaceholder : s.typePlaceholder}
+            placeholder={finish ? s.finishPlaceholder : s.ladderPlaceholder}
             dir={dir}
             autoFocus
-            multiline={finish}
+            multiline={big}
             // Suggestions and autocorrect would type the answer for you.
-            autoCorrect={!finish}
-            spellCheck={!finish}
-            style={finish ? { minHeight: 120 } : undefined}
-            onSubmitEditing={finish ? undefined : checkTyped}
-            returnKeyType={finish ? 'default' : 'done'}
+            autoCorrect={!big}
+            spellCheck={!big}
+            style={big ? { minHeight: 120 } : undefined}
+            onSubmitEditing={big ? undefined : checkTyped}
+            returnKeyType={big ? 'default' : 'done'}
           />
           <Button title={s.check} icon="checkmark" onPress={checkTyped} disabled={!typed.trim()} />
         </View>

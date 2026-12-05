@@ -707,6 +707,15 @@ export async function getStats(db: SQLiteDatabase, today = todayStr()): Promise<
  * Cards that have words to play with (their passage or the user's notes).
  * Studied cards come first, but any card can be played: there is no minimum.
  */
+/** Subjects that have something to play, with how many parts each one has; the student picks one. */
+export async function playableSubjects(db: SQLiteDatabase): Promise<{ id: number; title: string; playable: number }[]> {
+  return db.getAllAsync<{ id: number; title: string; playable: number }>(
+    `SELECT s.id, s.title, COUNT(p.id) AS playable FROM subjects s JOIN pages p ON p.subject_id = s.id
+     WHERE (TRIM(p.text) <> '' OR TRIM(p.keywords) <> '') AND ${STUDIED}
+     GROUP BY s.id ORDER BY s.created_at DESC`,
+  );
+}
+
 export async function gamePool(db: SQLiteDatabase, subjectId?: number): Promise<PageWithSubject[]> {
   const where = subjectId ? 'AND p.subject_id = ?' : '';
   const params: number[] = subjectId ? [subjectId] : [];
