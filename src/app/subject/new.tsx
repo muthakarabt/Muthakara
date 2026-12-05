@@ -13,7 +13,7 @@ export default function NewSubject() {
   const db = useSQLiteContext();
   const { s, settings } = useApp();
   const w = getWriteStrings(settings.language, settings.gender);
-  const [recall, setRecall] = useState<{ mode: RecallMode; pass: number }>({ mode: 'verbatim', pass: DEFAULT_PASS.verbatim });
+  const [recall, setRecall] = useState<{ mode: RecallMode; pass: number }>({ mode: 'meaning', pass: DEFAULT_PASS.meaning });
   const [title, setTitle] = useState('');
 
   // Set on the first tap and kept until the screen closes, so a double tap creates one subject.
