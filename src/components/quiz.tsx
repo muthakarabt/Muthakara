@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useState } from 'react';
 import { View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, ZoomIn } from 'react-native-reanimated';
 
+import { TokenChip } from '@/components/token-chip';
 import { Button, Card, Icon, Input, ProgressBar, Row, Txt, haptic, type IconName } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -9,7 +10,8 @@ import { useApp, useDirection } from '@/lib/app-context';
 import { LADDER_STEPS, answerSecondsFor, ladderHint, ladderPoints, type SingleRound } from '@/lib/game';
 import { pickRandom } from '@/lib/i18n';
 import { playSound } from '@/lib/sound';
-import { DEFAULT_PASS, scoreRecall } from '@/lib/recall';
+import { DEFAULT_PASS, scoreRecall, type RecallResult } from '@/lib/recall';
+import { getWriteStrings } from '@/lib/write-strings';
 import { detectLanguage, judge, type Verdict } from '@/lib/text';
 
 export type QuizOutcome = {
@@ -52,7 +54,9 @@ export function Quiz({
   /** Shown on the "next" button after a right answer. */
   successText?: string;
 }) {
-  const { s } = useApp();
+  const { s, settings } = useApp();
+  const w = getWriteStrings(settings.language, settings.gender);
+  const d = useDirection();
   const c = useTheme();
   // Writing a whole passage from memory takes longer than one word.
   const seconds = round.ladder ? answerSecondsFor(round.answer, baseSeconds) : baseSeconds;
@@ -64,6 +68,8 @@ export function Quiz({
   // answers
   const [typed, setTyped] = useState('');
   const [hints, setHints] = useState(0);
+  // The word-by-word check of a long answer, shown once the round is over.
+  const [result, setResult] = useState<RecallResult | null>(null);
   const ladder = !!round.ladder;
   // The ladder first shows the whole text for a short look; the clock starts once it is hidden.
   const [looking, setLooking] = useState(ladder);
@@ -133,7 +139,9 @@ export function Quiz({
     if (done || !typed.trim()) return;
     if (long) {
       const mode = round.mode ?? 'verbatim';
-      const { percent } = scoreRecall(typed, round.answer, mode);
+      const result = scoreRecall(typed, round.answer, mode);
+      const { percent } = result;
+      setResult(result);
       grade(percent >= DEFAULT_PASS[mode] ? 'correct' : percent >= 60 ? 'close' : 'wrong');
       return;
     }
@@ -211,6 +219,21 @@ export function Quiz({
 
       {done && feedback ? (
         <Animated.View entering={FadeInDown.delay(150)} style={{ gap: Spacing.three }}>
+          {result && feedback.verdict !== 'correct' ? (
+            <Card>
+              <Txt variant="caption" muted>
+                {w.gotWords(Math.floor(result.matched), result.total)}
+              </Txt>
+              <View style={{ flexDirection: (dir === 'rtl') !== d.rtl ? 'row-reverse' : d.row, flexWrap: 'wrap', gap: Spacing.two }}>
+                {result.tokens.map((t, i) => (
+                  <TokenChip key={i} token={t} />
+                ))}
+              </View>
+              <Txt variant="caption" muted>
+                {w.legend}
+              </Txt>
+            </Card>
+          ) : null}
           {feedback.verdict !== 'correct' ? (
             <Card tone="primary">
               <Txt variant="caption" muted>

@@ -140,3 +140,14 @@ function plainReview(stage: number, grade: Grade, today: string): Schedule {
   const next = Math.min(current + 1, LAST_STAGE);
   return { stage: next, due: addDays(today, INTERVALS[next]) };
 }
+
+/**
+ * A part missed in the hint ladder comes back in the review sooner: by tomorrow at the latest.
+ * Its stage stays, so one slip in a game does not undo the review history.
+ * A part never studied has no review yet and stays that way (null).
+ */
+export function dueAfterGameMiss(due: string | null, today: string): string | null {
+  if (!due) return null;
+  const tomorrow = addDays(today, 1);
+  return due < tomorrow ? due : tomorrow;
+}
