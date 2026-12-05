@@ -28,7 +28,7 @@ export function gradeFor(o: QuizOutcome): 'good' | 'hard' | 'again' {
   return 'hard';
 }
 
-type Feedback = { verdict: Verdict; final: boolean; timeUp?: boolean; text: string; points?: number };
+type Feedback = { verdict: Verdict; final: boolean; timeUp?: boolean; text: string; points?: number; detail?: string };
 
 function formatClock(sec: number): string {
   const s = Math.max(0, sec);
@@ -68,6 +68,15 @@ export function Quiz({
 
   const done = outcome !== null;
 
+  /** For a 'close' answer: how close, and the words still missing, so the student knows what to add. */
+  const closeDetail = (): string | undefined => {
+    if (!typed.trim()) return undefined;
+    const { percent, tokens } = scoreRecall(typed, round.answer, 'verbatim');
+    const missing = tokens.filter((t) => t.status === 'missing').map((t) => t.text).slice(0, 6);
+    if (missing.length === 0) return s.closeCountOnly(percent);
+    return s.closeMissing(percent, missing.join('، '));
+  };
+
   const grade = (verdict: Verdict, timeUp = false) => {
     if (done) return;
     if (verdict === 'correct') {
@@ -80,14 +89,14 @@ export function Quiz({
     if (attempt === 1) {
       haptic('error');
       playSound(verdict === 'close' ? 'close' : 'wrong');
-      setFeedback({ verdict, final: false, timeUp, text: verdict === 'close' ? s.close : s.wrong });
+      setFeedback({ verdict, final: false, timeUp, text: verdict === 'close' ? s.close : s.wrong, detail: verdict === 'close' ? closeDetail() : undefined });
       setAttempt(2);
       setLeft(seconds);
       return;
     }
     haptic('error');
     playSound(verdict === 'close' ? 'close' : 'wrong');
-    setFeedback({ verdict, final: true, timeUp, text: verdict === 'close' ? s.close : s.wrongFinal });
+    setFeedback({ verdict, final: true, timeUp, text: verdict === 'close' ? s.close : s.wrongFinal, detail: verdict === 'close' ? closeDetail() : undefined });
     setOutcome({ verdict, firstTry: false, hints });
   };
 
@@ -280,6 +289,11 @@ function FeedbackBanner({ feedback }: { feedback: Feedback }) {
         <Txt variant="heading" color={l.fg}>
           {feedback.text}
         </Txt>
+        {feedback.detail ? (
+          <Txt variant="caption" color={l.fg}>
+            {feedback.detail}
+          </Txt>
+        ) : null}
         {feedback.points !== undefined ? (
           <Txt variant="caption" color={l.fg}>
             {s.ladderEarned(feedback.points)}

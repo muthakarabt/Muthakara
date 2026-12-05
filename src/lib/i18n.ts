@@ -253,6 +253,8 @@ function arabic(f: boolean, profile: Profile) {
     // feedback
     correct: [g('صح عليك', 'صح عليكِ'), 'بالضبط', 'إجابة صحيحة', g('ثابتة معك', 'ثابتة معكِ')],
     close: g('قربت، باقي شوي', 'قربتِ، باقي شوي'),
+    closeMissing: (pct: number, words: string) => `تقريباً ${pct}%. الناقص: ${words}`,
+    closeCountOnly: (pct: number) => `تقريباً ${pct}%. راجع الكلمات وحاول مرة ثانية`,
     wrong: g('مو هذي، حاول مرة ثانية. عندك فرصة تصحّحها', 'مو هذي، حاولي مرة ثانية. عندك فرصة تصحّحينها'),
     wrongFinal: 'ولا يهمك، هذي الإجابة الصحيحة. بترجع لك بالمراجعة.',
     timeUp: 'خلص الوقت',
@@ -842,6 +844,8 @@ function english(profile: Profile): Dict {
 
     correct: ['Spot on', 'Exactly', 'Correct', 'You know this one'],
     close: 'Close, almost there',
+    closeMissing: (pct: number, words: string) => `About ${pct}%. Missing: ${words}`,
+    closeCountOnly: (pct: number) => `About ${pct}%. Check your words and try again`,
     wrong: "Not quite. Try again, you've got one more chance",
     wrongFinal: "No worries, here's the answer. It'll come back in your review.",
     timeUp: "Time's up",
