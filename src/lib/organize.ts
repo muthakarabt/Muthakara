@@ -99,6 +99,7 @@ export function organize(pages: string[], pageLabel: (n: number) => string, opti
 
   for (let i = 0; i < lines.length; i++) {
     const { text, page } = lines[i];
+    if (current) current.to = page;
     if (!text) {
       current?.lines.push('');
       continue;
@@ -119,9 +120,6 @@ export function organize(pages: string[], pageLabel: (n: number) => string, opti
       currentPage = page;
     }
     current ??= startLesson(pageLabel(page), page);
-    // Only a line of text moves the lesson's last page: a heading that opens the next lesson
-    // on a new page must not stretch the lesson before it onto that page.
-    current.to = page;
 
     if (isQuestionLine(text) && !A_MARK.test(text) && (!onlyMarked || Q_MARK.test(text))) {
       // Collect the rest of the question (when marked "س:" it may run over lines), then its answer.

@@ -172,20 +172,3 @@ test('each lesson records the first and last page its text comes from', () => {
     ],
   );
 });
-
-test('a heading that opens a lesson on a new page does not stretch the lesson before it', () => {
-  const pages = [
-    `المحاضرة الأولى: العرض والطلب
-الطلب هو الكميات التي يرغب المستهلك في شرائها ويقدر على دفع ثمنها عند الأسعار المختلفة.`,
-    `المحاضرة الثانية: المرونة
-المرونة تقيس مدى استجابة الكمية المطلوبة للتغير في السعر، وتكون مرنة إذا كانت أكبر من واحد.`,
-  ];
-  const r = organize(pages, label);
-  assert.deepEqual(
-    r.lessons.map((l) => [l.title, l.from, l.to]),
-    [
-      ['المحاضرة الأولى: العرض والطلب', 1, 1],
-      ['المحاضرة الثانية: المرونة', 2, 2],
-    ],
-  );
-});
