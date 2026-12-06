@@ -28,7 +28,7 @@ export function gradeFor(o: QuizOutcome): 'good' | 'hard' | 'again' {
   return 'hard';
 }
 
-type Feedback = { verdict: Verdict; final: boolean; timeUp?: boolean; text: string; points?: number; detail?: string };
+type Feedback = { verdict: Verdict; final: boolean; timeUp?: boolean; text: string; points?: number; detail?: string; missing?: string[] };
 
 function formatClock(sec: number): string {
   const s = Math.max(0, sec);
@@ -72,6 +72,12 @@ export function Quiz({
   const done = outcome !== null;
 
   /** For a 'close' answer: how close, and the words still missing, so the student knows what to add. */
+  // The words the typed answer is missing, shown as highlighted chips under a 'close' answer.
+  const closeWords = (): string[] => {
+    if (!typed.trim()) return [];
+    const { tokens } = scoreRecall(typed, round.answer, 'verbatim');
+    return tokens.filter((t) => t.status === 'missing').map((t) => t.text).slice(0, 6);
+  };
   const closeDetail = (): string | undefined => {
     if (!typed.trim()) return undefined;
     const { percent, tokens } = scoreRecall(typed, round.answer, 'verbatim');
@@ -92,14 +98,14 @@ export function Quiz({
     if (attempt === 1) {
       haptic('error');
       playSound(verdict === 'close' ? 'close' : 'wrong');
-      setFeedback({ verdict, final: false, timeUp, text: verdict === 'close' ? s.close : s.wrong, detail: verdict === 'close' ? closeDetail() : undefined });
+      setFeedback({ verdict, final: false, timeUp, text: verdict === 'close' ? s.close : s.wrong, detail: verdict === 'close' ? closeDetail() : undefined, missing: verdict === 'close' ? closeWords() : undefined });
       setAttempt(2);
       setLeft(seconds);
       return;
     }
     haptic('error');
     playSound(verdict === 'close' ? 'close' : 'wrong');
-    setFeedback({ verdict, final: true, timeUp, text: verdict === 'close' ? s.close : s.wrongFinal, detail: verdict === 'close' ? closeDetail() : undefined });
+    setFeedback({ verdict, final: true, timeUp, text: verdict === 'close' ? s.close : s.wrongFinal, detail: verdict === 'close' ? closeDetail() : undefined, missing: verdict === 'close' ? closeWords() : undefined });
     setOutcome({ verdict, firstTry: false, hints });
   };
 
@@ -301,6 +307,19 @@ function FeedbackBanner({ feedback }: { feedback: Feedback }) {
           <Txt variant="caption" color={l.fg}>
             {feedback.detail}
           </Txt>
+        ) : null}
+        {feedback.missing?.length ? (
+          <Row gap={Spacing.two} style={{ flexWrap: 'wrap' }}>
+            {feedback.missing.map((w) => (
+              <View
+                key={w}
+                style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 99, backgroundColor: c.accentSoft ?? c.card }}>
+                <Txt variant="caption" color={c.accent}>
+                  {w}
+                </Txt>
+              </View>
+            ))}
+          </Row>
         ) : null}
       </View>
     </Animated.View>
