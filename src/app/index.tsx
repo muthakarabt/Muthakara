@@ -110,7 +110,9 @@ export default function Home() {
   const hour = new Date().getHours();
   const greeting = hour < 12 ? s.goodMorning : s.goodEvening;
   const name = settings.name.trim();
-  const cheer = withName(pickForDay(s.encouragements, today), name);
+  // Someone who has not studied yet gets the start line, not a line about past reviews.
+  const notStarted = (data?.stats.xp ?? 0) === 0 && (data?.minutesToday ?? 0) === 0;
+  const cheer = withName(notStarted ? s.newUserCheer : pickForDay(s.encouragements, today), name);
   const xp = data?.stats.xp ?? 0;
   const lv = levelFor(xp);
   const minutes = data?.minutesToday ?? 0;

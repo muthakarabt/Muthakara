@@ -626,6 +626,7 @@ function arabic(f: boolean, profile: Profile) {
     } as Record<string, string>,
     combo: (n: number) => `${n} صح ورا بعض`,
 
+    newUserCheer: g('ابدأ بجزء واحد بس يا {name}، والباقي يجي.', 'ابدئي بجزء واحد بس يا {name}، والباقي يجي.'),
     encouragements: [
       '{name}، ربع ساعة اليوم أحسن من ساعتين ليلة الاختبار.',
       `${g('استمر', 'استمري')} يا {name}، كل مراجعة تثبّت المعلومة أكثر.`,
@@ -1178,6 +1179,7 @@ function english(profile: Profile): Dict {
     },
     combo: (n) => `${n} right in a row`,
 
+    newUserCheer: 'Start with one part, {name}. The rest follows.',
     encouragements: [
       '{name}, fifteen minutes today beats two hours the night before the exam.',
       'Keep going, {name}. Every review makes it stick.',
