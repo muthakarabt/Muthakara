@@ -153,3 +153,22 @@ test('without headings, a page that stops mid-sentence runs on into the next pag
   );
   assert.ok(r.lessons[0].text.includes('غير الله؟ فلابد أن يقر') || r.lessons[0].text.includes('غير الله؟\nفلابد أن يقر'));
 });
+
+test('each lesson records the first and last page its text comes from', () => {
+  const pages = [
+    `المحاضرة الأولى: العرض والطلب
+الطلب هو الكميات التي يرغب المستهلك في شرائها ويقدر على دفع ثمنها عند الأسعار المختلفة.`,
+    `وينص قانون الطلب على وجود علاقة عكسية بين السعر والكمية المطلوبة في السوق كله.
+المحاضرة الثانية: المرونة
+المرونة تقيس مدى استجابة الكمية المطلوبة للتغير في السعر، وتكون مرنة إذا كانت أكبر من واحد.`,
+    `المرونة تقيس مدى استجابة الكمية المطلوبة للتغير في السعر في الأسواق المختلفة كلها.`,
+  ];
+  const r = organize(pages, label);
+  assert.deepEqual(
+    r.lessons.map((l) => [l.from, l.to]),
+    [
+      [1, 2],
+      [2, 3],
+    ],
+  );
+});

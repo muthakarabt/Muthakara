@@ -6,7 +6,8 @@
  */
 import { cleanOcrText, splitIntoParts } from './text.ts';
 
-export type Lesson = { title: string; text: string; parts: string[] };
+/** `from` and `to`: the first and last of the given pages (from 1) the lesson's text comes from. */
+export type Lesson = { title: string; text: string; parts: string[]; from?: number; to?: number };
 /** `page`: which of the given pages (from 1) the question starts on. */
 export type FoundQuestion = { question: string; answer: string; lesson: string; page: number };
 export type Organized = { lessons: Lesson[]; questions: FoundQuestion[] };
@@ -77,7 +78,7 @@ const MAX_LEAD_LINES = 3;
 
 export function organize(pages: string[], pageLabel: (n: number) => string, options: OrganizeOptions = {}): Organized {
   const onlyMarked = options.questions === 'marked';
-  const lessons: { title: string; lines: string[] }[] = [];
+  const lessons: { title: string; lines: string[]; from: number; to: number }[] = [];
   const questions: FoundQuestion[] = [];
   let foundHeading = false;
 
@@ -87,17 +88,18 @@ export function organize(pages: string[], pageLabel: (n: number) => string, opti
     for (const raw of p.split('\n')) lines.push({ text: normalizeLine(raw), page: i + 1 });
   });
 
-  type Draft = { title: string; lines: string[] };
+  type Draft = { title: string; lines: string[]; from: number; to: number };
   let current: Draft | null = null;
   let currentPage = 0;
-  const startLesson = (title: string): Draft => {
-    const l = { title, lines: [] };
+  const startLesson = (title: string, page: number): Draft => {
+    const l: Draft = { title, lines: [], from: page, to: page };
     lessons.push(l);
     return l;
   };
 
   for (let i = 0; i < lines.length; i++) {
     const { text, page } = lines[i];
+    if (current) current.to = page;
     if (!text) {
       current?.lines.push('');
       continue;
@@ -106,7 +108,7 @@ export function organize(pages: string[], pageLabel: (n: number) => string, opti
 
     if (isHeading(text) || (foundHeading && isSoftHeading(text, next))) {
       foundHeading = true;
-      current = startLesson(text.replace(/[:：]\s*$/, ''));
+      current = startLesson(text.replace(/[:：]\s*$/, ''), page);
       currentPage = page;
       continue;
     }
@@ -114,10 +116,10 @@ export function organize(pages: string[], pageLabel: (n: number) => string, opti
     // the sheikh's words run on over the page, so they stay in one lesson.
     if (!foundHeading && page !== currentPage && current && runsOn(current.lines)) currentPage = page;
     if (!foundHeading && page !== currentPage) {
-      current = startLesson(pageLabel(page));
+      current = startLesson(pageLabel(page), page);
       currentPage = page;
     }
-    current ??= startLesson(pageLabel(page));
+    current ??= startLesson(pageLabel(page), page);
 
     if (isQuestionLine(text) && !A_MARK.test(text) && (!onlyMarked || Q_MARK.test(text))) {
       // Collect the rest of the question (when marked "س:" it may run over lines), then its answer.
@@ -180,7 +182,7 @@ export function organize(pages: string[], pageLabel: (n: number) => string, opti
     // Keep paragraph breaks (blank lines), join wrapped lines.
     const text = cleanOcrText(l.lines.join('\n').replace(/\n{3,}/g, '\n\n'));
     if (text.replace(/\s/g, '').length < 20) continue;
-    out.push({ title: l.title, text, parts: splitIntoParts(text) });
+    out.push({ title: l.title, text, parts: splitIntoParts(text), from: l.from, to: l.to });
   }
   return { lessons: out, questions };
 }
