@@ -218,7 +218,7 @@ export function Quiz({
       )}
 
       {ladder && !done ? (
-        <HintLadder answer={round.answer} passage={round.type === 'type' ? round.passage : undefined} hints={hints} onHint={takeHint} dir={dir} />
+        <HintLadder answer={round.answer} passage={round.passage} hints={hints} onHint={takeHint} dir={dir} />
       ) : null}
 
       {!done ? (
