@@ -90,40 +90,87 @@ async function clip(text: string, lang: 'ar' | 'en'): Promise<string | null> {
  * cloud voice could not start (the caller then uses the device voice). The returned
  * `stop` ends playback at any point.
  */
+/** Short sentences, so the first one can start while the rest are still loading. */
+function splitParts(text: string): string[] {
+  const parts = text
+    .split(/(?<=[.!?؟؛;:،,])\s+|\n+/u)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return parts.length ? parts : [text];
+}
+
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
 export function playCloud(
   text: string,
   lang: 'ar' | 'en',
   opts: { repeats: number; onRepeat?: (i: number) => void; onDone?: () => void },
 ): { started: Promise<boolean>; stop: () => void } {
   let stopped = false;
-  let pause: ReturnType<typeof setTimeout> | undefined;
+  let finishClip: (() => void) | null = null;
   const audio = shared();
   const stop = () => {
     stopped = true;
-    if (pause) clearTimeout(pause);
     audio.onended = null;
     audio.pause();
+    finishClip?.();
   };
-  const started = clip(text, lang).then(async (url) => {
-    if (stopped || !url) return !!url;
-    const play = async (round: number): Promise<boolean> => {
-      if (stopped) return true;
-      opts.onRepeat?.(round);
-      audio.onended = () => {
-        if (stopped) return;
-        if (round < opts.repeats) pause = setTimeout(() => void play(round + 1), 1200);
-        else opts.onDone?.();
-      };
-      audio.src = url;
-      try {
-        await audio.play();
-        return true;
-      } catch {
-        return false;
-      }
-    };
-    return play(1);
+  const parts = splitParts(text);
+  let resolveStarted: (ok: boolean) => void = () => {};
+  const started = new Promise<boolean>((resolve) => {
+    resolveStarted = resolve;
   });
+
+  // Starts one clip: `ok` says whether it began; `ended` resolves when it finishes (or on stop).
+  const startClip = async (url: string): Promise<{ ok: boolean; ended: Promise<void> }> => {
+    const ended = new Promise<void>((resolve) => {
+      finishClip = resolve;
+      audio.onended = () => resolve();
+    });
+    audio.src = url;
+    try {
+      await audio.play();
+      return { ok: true, ended };
+    } catch {
+      return { ok: false, ended };
+    }
+  };
+
+  const run = async () => {
+    let pending = clip(parts[0], lang);
+    for (let round = 1; round <= opts.repeats; round++) {
+      for (let k = 0; k < parts.length; k++) {
+        const first = round === 1 && k === 0;
+        const url = await pending;
+        if (stopped) return;
+        if (!url) {
+          // Nothing could be fetched: the first sentence tells the caller to use the device voice.
+          if (first) resolveStarted(false);
+          else opts.onDone?.();
+          return;
+        }
+        // Fetch the next sentence while this one plays.
+        if (k + 1 < parts.length) pending = clip(parts[k + 1], lang);
+        if (k === 0) opts.onRepeat?.(round);
+        const { ok, ended } = await startClip(url);
+        if (first) resolveStarted(ok);
+        if (!ok) {
+          if (!first) opts.onDone?.();
+          return;
+        }
+        await ended;
+        if (stopped) return;
+      }
+      if (round < opts.repeats) {
+        await wait(1200);
+        if (stopped) return;
+        pending = clip(parts[0], lang);
+      }
+    }
+    opts.onDone?.();
+  };
+  run().catch(() => resolveStarted(false));
+
   return { started, stop };
 }
 
