@@ -115,7 +115,7 @@ export default function Welcome() {
           <GradientCard>
             <Txt color="#FFFFFF">{s.welcomeBody}</Txt>
             <Row gap={Spacing.two} style={{ justifyContent: 'center' }}>
-              {['1', '3', '7', '14', '30'].map((n) => (
+              {['2', '3', '7', '14', '30'].map((n) => (
                 <View
                   key={n}
                   style={{
