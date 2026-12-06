@@ -195,6 +195,7 @@ function TextCard({
   const [repeat, setRepeat] = useState(0);
   const [listenRun, setListenRun] = useState(0);
   const [noVoice, setNoVoice] = useState(false);
+  const [voiceReady, setVoiceReady] = useState(false);
   const [round, setRound] = useState<SingleRound | null>(null);
   const answer = page.text.trim();
   const question = page.qa ? page.question.trim() : '';
@@ -214,6 +215,7 @@ function TextCard({
         setPhase('look');
         return;
       }
+      setVoiceReady(true);
       stop = readAloud(text, {
         repeats: settings.listenRepeats,
         voice,
@@ -282,7 +284,9 @@ function TextCard({
               <Animated.View entering={FadeIn} style={{ alignItems: 'center', gap: Spacing.two }}>
                 <Icon name="volume-high" size={30} color={c.primary} />
                 <Txt variant="caption" muted center>
-                  {`${s.listenHint}${repeat ? ` · ${repeat}/${settings.listenRepeats}` : ''}`}
+                  {!voiceReady
+                    ? s.preparingVoice
+                    : `${s.listenHint}${repeat ? ` · ${repeat}/${settings.listenRepeats}` : ''}`}
                 </Txt>
               </Animated.View>
             ) : (
