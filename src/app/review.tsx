@@ -248,6 +248,8 @@ function TextReview({
     <Quiz
       round={round}
       seconds={seconds}
+      // Behind a flag while it is tried: a review goes straight to the test, without the look step.
+      skipLook={process.env.EXPO_PUBLIC_REVIEW_NO_LOOK === '1'}
       onFinish={(o: QuizOutcome) => onGrade(gradeFor(o))}
     />
   );
