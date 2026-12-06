@@ -570,6 +570,9 @@ function arabic(f: boolean, profile: Profile) {
     resetProgress: g('ابدأ من جديد', 'ابدئي من جديد'),
     deletePage: 'حذف الجزء',
     deletePageConfirm: 'نحذف هذا الجزء؟',
+    pageDeleted: 'انحذف الجزء',
+    undo: 'تراجع',
+    pageRestored: 'رجع الجزء',
     saved: 'انحفظ',
     listen: 'استماع',
 
@@ -1132,6 +1135,9 @@ function english(profile: Profile): Dict {
     resetProgress: 'Start over',
     deletePage: 'Delete part',
     deletePageConfirm: 'Delete this part?',
+    pageDeleted: 'Part deleted',
+    undo: 'Undo',
+    pageRestored: 'Part restored',
     saved: 'Saved',
     listen: 'Listen',
 

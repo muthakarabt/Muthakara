@@ -456,6 +456,21 @@ export async function updatePageNotes(
   }
 }
 
+/** The full row of a page, so a delete can be undone right after. */
+export async function getPageRow(db: SQLiteDatabase, id: number): Promise<Record<string, unknown> | null> {
+  return (await db.getFirstAsync<Record<string, unknown>>('SELECT * FROM pages WHERE id = ?', id)) ?? null;
+}
+
+/** Puts back a page row saved by getPageRow, with its old id. */
+export async function restorePageRow(db: SQLiteDatabase, row: Record<string, unknown>): Promise<void> {
+  const cols = Object.keys(row);
+  const marks = cols.map(() => '?').join(', ');
+  await db.runAsync(
+    `INSERT OR REPLACE INTO pages (${cols.join(', ')}) VALUES (${marks})`,
+    ...(cols.map((k) => row[k]) as (string | number | null)[]),
+  );
+}
+
 /** Deletes the page; returns its file uri if no other page still uses that file. */
 export async function deletePage(db: SQLiteDatabase, id: number): Promise<string | null> {
   const page = await db.getFirstAsync<{ uri: string }>('SELECT uri FROM pages WHERE id = ?', id);

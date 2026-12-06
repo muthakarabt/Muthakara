@@ -12,7 +12,8 @@ import { useTheme } from '@/hooks/use-theme';
 import { HelperError, aiAvailable, aiFixReading, aiNotes } from '@/lib/claude-helper';
 import { useApp } from '@/lib/app-context';
 import { splitPoints } from '@/lib/points';
-import { deletePage, getPage, resetPage, setPageImportant, updatePageNotes, type PageWithSubject } from '@/lib/db';
+import { deletePage, getPage, getPageRow, resetPage, restorePageRow, setPageImportant, updatePageNotes, type PageWithSubject } from '@/lib/db';
+import { useRewards } from '@/components/rewards';
 import { relativeDay } from '@/lib/i18n';
 import { deleteFiles } from '@/lib/media';
 import { findVoice, readAloud } from '@/lib/speech';
@@ -25,6 +26,7 @@ export default function PageScreen() {
   const pageId = Number(id);
   const db = useSQLiteContext();
   const { s, settings } = useApp();
+  const { toast } = useRewards();
   const c = useTheme();
   const [page, setPage] = useState<PageWithSubject | null>(null);
   const [text, setText] = useState('');
@@ -125,7 +127,22 @@ export default function PageScreen() {
   const remove = async () => {
     const ok = await confirmAction({ title: s.deletePage, message: s.deletePageConfirm, ok: s.delete, cancel: s.cancel });
     if (!ok) return;
-    deleteFiles([await deletePage(db, pageId)]);
+    // Keep a copy of the row and the file for a few seconds, so the student can undo.
+    const row = await getPageRow(db, pageId);
+    const uri = await deletePage(db, pageId);
+    const timer = setTimeout(() => deleteFiles([uri]), 5500);
+    toast({
+      icon: 'trash-outline',
+      title: s.pageDeleted,
+      action: {
+        label: s.undo,
+        onPress: () => {
+          clearTimeout(timer);
+          if (!row) return;
+          void restorePageRow(db, row).then(() => toast({ icon: 'checkmark-circle-outline', title: s.pageRestored }));
+        },
+      },
+    });
     router.back();
   };
 
