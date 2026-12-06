@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, ZoomIn } from 'react-native-reanimated';
 
@@ -11,6 +11,8 @@ import { pickRandom } from '@/lib/i18n';
 import { playSound } from '@/lib/sound';
 import { PASS, scoreRecall } from '@/lib/recall';
 import { detectLanguage, judge, type Verdict } from '@/lib/text';
+import { getWriteStrings } from '@/lib/write-strings';
+import { MAX_RECORD_SECONDS, startRecording, transcribe, voiceAnswerEnabled, type Recording } from '@/lib/voice-answer';
 
 export type QuizOutcome = {
   /** Best result reached. */
@@ -64,6 +66,12 @@ export function Quiz({
 
   // answers
   const [typed, setTyped] = useState('');
+  // Answer by voice (behind EXPO_PUBLIC_VOICE_ANSWER): the speech becomes text in the box, which can still be edited.
+  const [voice, setVoice] = useState<'idle' | 'recording' | 'transcribing'>('idle');
+  const recRef = useRef<Recording | null>(null);
+  const { settings } = useApp();
+  const w = getWriteStrings(settings.language, settings.gender);
+  const canSpeak = voiceAnswerEnabled();
   const [hints, setHints] = useState(0);
   const ladder = !!round.ladder;
   // The ladder first shows the whole text for a short look; the clock starts once it is hidden.
@@ -72,6 +80,44 @@ export function Quiz({
   const done = outcome !== null;
 
   /** For a 'close' answer: how close, and the words still missing, so the student knows what to add. */
+  const [recSecs, setRecSecs] = useState(0);
+  useEffect(() => {
+    if (voice !== 'recording') return;
+    const started = Date.now();
+    const id = setInterval(() => setRecSecs(Math.floor((Date.now() - started) / 1000)), 500);
+    return () => clearInterval(id);
+  }, [voice]);
+
+  const stopVoice = async () => {
+    const rec = recRef.current;
+    recRef.current = null;
+    if (!rec) return;
+    setVoice('transcribing');
+    try {
+      const clip = await rec.stop();
+      const text = clip && clip.seconds >= 0.4 ? await transcribe(clip.wav, detectLanguage(round.answer)) : '';
+      if (text) setTyped(text);
+      else haptic('error');
+    } catch {
+      haptic('error');
+    } finally {
+      setVoice('idle');
+    }
+  };
+
+  const startVoice = async () => {
+    if (voice !== 'idle') return;
+    setRecSecs(0);
+    setVoice('recording');
+    try {
+      recRef.current = await startRecording(() => void stopVoice());
+      haptic('light');
+    } catch {
+      setVoice('idle');
+      haptic('error');
+    }
+  };
+
   // The words the typed answer is missing, shown as highlighted chips under a 'close' answer.
   const closeWords = (): string[] => {
     if (!typed.trim()) return [];
@@ -243,6 +289,24 @@ export function Quiz({
             onSubmitEditing={finish ? undefined : checkTyped}
             returnKeyType={finish ? 'default' : 'done'}
           />
+          {canSpeak ? (
+            voice === 'recording' ? (
+              <Button
+                variant="secondary"
+                icon="stop-circle-outline"
+                title={`${w.stopSpeak} · ${w.listening(Math.min(recSecs, MAX_RECORD_SECONDS))}`}
+                onPress={() => void stopVoice()}
+              />
+            ) : (
+              <Button
+                variant="secondary"
+                icon="mic-outline"
+                title={voice === 'transcribing' ? w.transcribing : w.speak}
+                onPress={() => void startVoice()}
+                disabled={voice !== 'idle'}
+              />
+            )
+          ) : null}
           <Button title={s.check} icon="checkmark" onPress={checkTyped} disabled={!typed.trim()} />
         </View>
       ) : null}
