@@ -573,6 +573,8 @@ function arabic(f: boolean, profile: Profile) {
     pageDeleted: 'انحذف الجزء',
     undo: 'تراجع',
     pageRestored: 'رجع الجزء',
+    subjectDeleted: 'انحذفت المادة',
+    subjectRestored: 'رجعت المادة',
     saved: 'انحفظ',
     listen: 'استماع',
 
@@ -1138,6 +1140,8 @@ function english(profile: Profile): Dict {
     pageDeleted: 'Part deleted',
     undo: 'Undo',
     pageRestored: 'Part restored',
+    subjectDeleted: 'Subject deleted',
+    subjectRestored: 'Subject restored',
     saved: 'Saved',
     listen: 'Listen',
 

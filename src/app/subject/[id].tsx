@@ -32,6 +32,8 @@ import { useTheme } from '@/hooks/use-theme';
 import { useApp } from '@/lib/app-context';
 import {
   deleteSubject,
+  getSubjectSnapshot,
+  restoreSubjectSnapshot,
   getSubject,
   listPages,
   renameSubject,
@@ -46,6 +48,7 @@ import { getWriteStrings } from '@/lib/write-strings';
 import { relativeDay } from '@/lib/i18n';
 import { setPendingFile, setPendingImages } from '@/lib/import-queue';
 import { deleteFiles } from '@/lib/media';
+import { useRewards } from '@/components/rewards';
 import { daysToExam, examGap, todayStr } from '@/lib/srs';
 import { detectLanguage } from '@/lib/text';
 
@@ -54,6 +57,7 @@ export default function SubjectScreen() {
   const subjectId = Number(id);
   const db = useSQLiteContext();
   const { s, settings } = useApp();
+  const { toast } = useRewards();
   const c = useTheme();
   const [subject, setSubject] = useState<Subject | null>(null);
   const [pages, setPages] = useState<Page[]>([]);
@@ -121,7 +125,22 @@ export default function SubjectScreen() {
       cancel: s.cancel,
     });
     if (!ok) return;
-    deleteFiles(await deleteSubject(db, subjectId));
+    // Keep the rows and the files for a few seconds, so the student can undo.
+    const snap = await getSubjectSnapshot(db, subjectId);
+    const uris = await deleteSubject(db, subjectId);
+    const timer = setTimeout(() => deleteFiles(uris), 5500);
+    toast({
+      icon: 'trash-outline',
+      title: s.subjectDeleted,
+      action: {
+        label: s.undo,
+        onPress: () => {
+          clearTimeout(timer);
+          if (!snap) return;
+          void restoreSubjectSnapshot(db, snap).then(() => toast({ icon: 'checkmark-circle-outline', title: s.subjectRestored }));
+        },
+      },
+    });
     router.back();
   };
 

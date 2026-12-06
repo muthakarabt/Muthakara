@@ -355,6 +355,37 @@ export async function examPages(db: SQLiteDatabase, subjectId: number): Promise<
   );
 }
 
+/** The subject row and all its page rows, so a delete can be undone right after. */
+export async function getSubjectSnapshot(
+  db: SQLiteDatabase,
+  id: number,
+): Promise<{ subject: Record<string, unknown>; pages: Record<string, unknown>[] } | null> {
+  const subject = await db.getFirstAsync<Record<string, unknown>>('SELECT * FROM subjects WHERE id = ?', id);
+  if (!subject) return null;
+  const pages = await db.getAllAsync<Record<string, unknown>>('SELECT * FROM pages WHERE subject_id = ?', id);
+  return { subject, pages };
+}
+
+/** Puts back a subject and its pages, with their old ids. */
+export async function restoreSubjectSnapshot(
+  db: SQLiteDatabase,
+  snap: { subject: Record<string, unknown>; pages: Record<string, unknown>[] },
+): Promise<void> {
+  await db.withTransactionAsync(async () => {
+    await restoreRow(db, 'subjects', snap.subject);
+    for (const p of snap.pages) await restoreRow(db, 'pages', p);
+  });
+}
+
+async function restoreRow(db: SQLiteDatabase, table: 'subjects' | 'pages', row: Record<string, unknown>): Promise<void> {
+  const cols = Object.keys(row);
+  const marks = cols.map(() => '?').join(', ');
+  await db.runAsync(
+    `INSERT OR REPLACE INTO ${table} (${cols.join(', ')}) VALUES (${marks})`,
+    ...(cols.map((k) => row[k]) as (string | number | null)[]),
+  );
+}
+
 export async function deleteSubject(db: SQLiteDatabase, id: number): Promise<string[]> {
   const uris = await db.getAllAsync<{ uri: string }>(
     'SELECT DISTINCT uri FROM pages WHERE subject_id = ?',
