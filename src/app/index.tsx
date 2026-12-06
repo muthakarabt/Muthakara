@@ -153,6 +153,11 @@ export default function Home() {
         disabled={!opts.count}
         onPress={() => router.push(opts.href)}
       />
+      {!opts.count ? (
+        <Txt variant="caption" muted>
+          {s.nothingLeftToday}
+        </Txt>
+      ) : null}
     </Card>
   );
 
