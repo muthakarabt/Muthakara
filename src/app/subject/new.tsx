@@ -56,7 +56,7 @@ export default function NewSubject() {
           onPress={() => {
             const on = !religious;
             setReligious(on);
-            setRecall(on ? { mode: 'verbatim', pass: 95 } : { mode: 'meaning', pass: DEFAULT_PASS.meaning });
+            setRecall(on ? { mode: 'verbatim', pass: DEFAULT_PASS.verbatim } : { mode: 'meaning', pass: DEFAULT_PASS.meaning });
           }}
         />
         <RecallModePicker mode={recall.mode} pass={recall.pass} onChange={setRecall} />
