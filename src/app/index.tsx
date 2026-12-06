@@ -33,7 +33,7 @@ import {
   listSubjects,
   recentStudyDays,
   studySecondsToday,
-  studySecondsTotal,
+  studySecondsSince,
   upcomingExams,
   upcomingReviews,
   type Stats,
@@ -50,14 +50,23 @@ type HomeData = {
   fresh: number;
   playable: number;
   minutesToday: number;
-  /** All study time so far, in hours. */
-  hoursTotal: number;
+  /** Study time this week (since Sunday), in hours. Starts from zero each week. */
+  hoursWeek: number;
   stats: Stats;
   /** Last 7 days, oldest first: studied that day or not. */
   week: boolean[];
   upcoming: { due: string; n: number }[];
   exams: Subject[];
 };
+
+/** The Sunday that starts the current week, as YYYY-MM-DD (local time). */
+function weekStart(today: string): string {
+  const [y, m, d] = today.split('-').map(Number);
+  const date = new Date(y, m - 1, d);
+  date.setDate(date.getDate() - date.getDay());
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
 
 export default function Home() {
   const db = useSQLiteContext();
@@ -71,7 +80,7 @@ export default function Home() {
       let alive = true;
       (async () => {
         const today = todayStr();
-        const [subjects, dueAll, freshAll, doneToday, reviewedToday, pool, seconds, stats, upcoming, exams, week, totalSeconds] = await Promise.all([
+        const [subjects, dueAll, freshAll, doneToday, reviewedToday, pool, seconds, stats, upcoming, exams, week, weekSeconds] = await Promise.all([
           listSubjects(db, today),
           duePages(db, today),
           countNewPages(db),
@@ -83,7 +92,7 @@ export default function Home() {
           upcomingReviews(db, today, 7),
           upcomingExams(db, today),
           recentStudyDays(db, today, 7),
-          studySecondsTotal(db),
+          studySecondsSince(db, weekStart(today)),
         ]);
         if (!alive) return;
         // New parts left for today: the daily limit set by the minutes chosen, not everything unstudied.
@@ -95,7 +104,7 @@ export default function Home() {
           fresh,
           playable: pool.length,
           minutesToday: Math.floor(seconds / 60),
-          hoursTotal: Math.round((totalSeconds / 3600) * 10) / 10,
+          hoursWeek: Math.round((weekSeconds / 3600) * 10) / 10,
           stats,
           week,
           upcoming,
@@ -194,7 +203,7 @@ export default function Home() {
           </View>
           <Row style={{ justifyContent: 'space-between' }}>
             <Txt color="#FFFFFFDD" variant="caption">
-              {s.hoursStudied(data?.hoursTotal ?? 0)}
+              {s.hoursStudied(data?.hoursWeek ?? 0)}
             </Txt>
           </Row>
         </GradientCard>

@@ -626,11 +626,13 @@ export async function studySecondsToday(db: SQLiteDatabase, today = todayStr()):
   return row?.seconds ?? 0;
 }
 
-/** All the time studied so far, on this device and the person's other devices, in seconds. */
-export async function studySecondsTotal(db: SQLiteDatabase): Promise<number> {
+/** Time studied from `fromDay` (YYYY-MM-DD) up to today, in seconds, on this device and the person's other devices. */
+export async function studySecondsSince(db: SQLiteDatabase, fromDay: string): Promise<number> {
   const row = await db.getFirstAsync<{ seconds: number }>(
-    `SELECT (SELECT COALESCE(SUM(seconds), 0) FROM study_log)
-          + (SELECT COALESCE(SUM(seconds), 0) FROM study_remote) AS seconds`,
+    `SELECT (SELECT COALESCE(SUM(seconds), 0) FROM study_log WHERE day >= ?)
+          + (SELECT COALESCE(SUM(seconds), 0) FROM study_remote WHERE day >= ?) AS seconds`,
+    fromDay,
+    fromDay,
   );
   return row?.seconds ?? 0;
 }

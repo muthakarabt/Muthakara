@@ -68,7 +68,7 @@ function arabic(f: boolean, profile: Profile) {
     // home
     todayGoal: 'هدف اليوم',
     minutesOf: (done: number, goal: number) => `${done} من ${goal} دقيقة`,
-    hoursStudied: (h: number) => `ذاكرت ${h} ساعة لحد الحين`,
+    hoursStudied: (h: number) => `ذاكرت ${h} ساعة هذا الأسبوع`,
     streakDays: (n: number) =>
       n === 0 ? g('ابدأ سلسلتك اليوم', 'ابدئي سلسلتك اليوم') : n === 1 ? 'يوم واحد متتالي' : n === 2 ? 'يومين متتالية' : `${n} أيام متتالية`,
     streakTitle: 'سلسلة الأيام',
@@ -702,7 +702,7 @@ function english(profile: Profile): Dict {
 
     todayGoal: "Today's goal",
     minutesOf: (done, goal) => `${done} of ${goal} min`,
-    hoursStudied: (h) => `${h} hours studied so far`,
+    hoursStudied: (h) => `${h} hours studied this week`,
     streakDays: (n) => (n === 0 ? 'Start your streak today' : n === 1 ? '1 day in a row' : `${n} days in a row`),
     streakTitle: 'Day streak',
     streakLast7: 'Last 7 days',
