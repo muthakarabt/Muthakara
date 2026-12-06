@@ -33,13 +33,14 @@ import {
   listSubjects,
   recentStudyDays,
   studySecondsToday,
+  studySecondsTotal,
   upcomingExams,
   upcomingReviews,
   type Stats,
   type Subject,
   type SubjectSummary,
 } from '@/lib/db';
-import { ACHIEVEMENTS, levelFor } from '@/lib/game';
+import { ACHIEVEMENTS } from '@/lib/game';
 import { formatDate, pickForDay, withName } from '@/lib/i18n';
 import { daysToExam, newPartsPerDay, reviewsPerDay, todayStr } from '@/lib/srs';
 
@@ -49,6 +50,8 @@ type HomeData = {
   fresh: number;
   playable: number;
   minutesToday: number;
+  /** All study time so far, in hours. */
+  hoursTotal: number;
   stats: Stats;
   /** Last 7 days, oldest first: studied that day or not. */
   week: boolean[];
@@ -68,7 +71,7 @@ export default function Home() {
       let alive = true;
       (async () => {
         const today = todayStr();
-        const [subjects, dueAll, freshAll, doneToday, reviewedToday, pool, seconds, stats, upcoming, exams, week] = await Promise.all([
+        const [subjects, dueAll, freshAll, doneToday, reviewedToday, pool, seconds, stats, upcoming, exams, week, totalSeconds] = await Promise.all([
           listSubjects(db, today),
           duePages(db, today),
           countNewPages(db),
@@ -80,6 +83,7 @@ export default function Home() {
           upcomingReviews(db, today, 7),
           upcomingExams(db, today),
           recentStudyDays(db, today, 7),
+          studySecondsTotal(db),
         ]);
         if (!alive) return;
         // New parts left for today: the daily limit set by the minutes chosen, not everything unstudied.
@@ -91,6 +95,7 @@ export default function Home() {
           fresh,
           playable: pool.length,
           minutesToday: Math.floor(seconds / 60),
+          hoursTotal: Math.round((totalSeconds / 3600) * 10) / 10,
           stats,
           week,
           upcoming,
@@ -113,8 +118,6 @@ export default function Home() {
   // Someone who has not studied yet gets the start line, not a line about past reviews.
   const notStarted = (data?.stats.xp ?? 0) === 0 && (data?.minutesToday ?? 0) === 0;
   const cheer = withName(notStarted ? s.newUserCheer : pickForDay(s.encouragements, today), name);
-  const xp = data?.stats.xp ?? 0;
-  const lv = levelFor(xp);
   const minutes = data?.minutesToday ?? 0;
   const maxUpcoming = Math.max(1, ...(data?.upcoming.map((u) => u.n) ?? [1]));
 
@@ -178,9 +181,6 @@ export default function Home() {
           <Txt color="#FFFFFF" variant="heading">
             {cheer}
           </Txt>
-          <Row style={{ justifyContent: 'space-between' }}>
-            <Pill tone="light" icon="star" text={s.level(lv.level)} />
-          </Row>
           <View style={{ gap: 6 }}>
             <Row style={{ justifyContent: 'space-between' }}>
               <Txt color="#FFFFFFDD" variant="caption">
@@ -192,17 +192,11 @@ export default function Home() {
             </Row>
             <ProgressBar value={minutes / settings.dailyMinutes} color="#FFFFFF" track="#FFFFFF33" />
           </View>
-          <View style={{ gap: 6 }}>
-            <Row style={{ justifyContent: 'space-between' }}>
-              <Txt color="#FFFFFFDD" variant="caption">
-                {`${xp} ${s.xp}`}
-              </Txt>
-              <Txt color="#FFFFFFDD" variant="caption">
-                {s.toNextLevel(lv.next - xp)}
-              </Txt>
-            </Row>
-            <ProgressBar value={lv.progress} color="#FFD08A" track="#FFFFFF33" height={6} />
-          </View>
+          <Row style={{ justifyContent: 'space-between' }}>
+            <Txt color="#FFFFFFDD" variant="caption">
+              {s.hoursStudied(data?.hoursTotal ?? 0)}
+            </Txt>
+          </Row>
         </GradientCard>
       </Animated.View>
 

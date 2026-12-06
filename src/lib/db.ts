@@ -626,6 +626,15 @@ export async function studySecondsToday(db: SQLiteDatabase, today = todayStr()):
   return row?.seconds ?? 0;
 }
 
+/** All the time studied so far, on this device and the person's other devices, in seconds. */
+export async function studySecondsTotal(db: SQLiteDatabase): Promise<number> {
+  const row = await db.getFirstAsync<{ seconds: number }>(
+    `SELECT (SELECT COALESCE(SUM(seconds), 0) FROM study_log)
+          + (SELECT COALESCE(SUM(seconds), 0) FROM study_remote) AS seconds`,
+  );
+  return row?.seconds ?? 0;
+}
+
 /** Consecutive days (ending today or yesterday) with any study time. */
 export async function streak(db: SQLiteDatabase, today = todayStr()): Promise<number> {
   const rows = await db.getAllAsync<{ day: string }>(
