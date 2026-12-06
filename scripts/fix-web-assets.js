@@ -34,3 +34,36 @@ const walk = (dir) => {
 };
 walk(dist);
 console.log(`fix-web-assets: moved assets/node_modules to assets/vendor, updated ${changed} files`);
+
+/**
+ * Adds the loading screen to every page. Expo drops its own scripts when a custom HTML
+ * shell is used in static output, so the shell is added here instead, after the export.
+ * The logo shows at once, and it is removed when the app has drawn its first screen
+ * (or after 8 seconds, so it never stays forever).
+ */
+const SPLASH_HEAD = `<style>
+html, body { background: #f7f1e8; margin: 0; }
+@media (prefers-color-scheme: dark) { html, body { background: #111418; } }
+#muthakara-splash { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #fbf6e9; z-index: 9999; transition: opacity .25s; }
+#muthakara-splash img { width: 96px; height: 96px; }
+</style>`;
+const SPLASH_BODY = `<div id="muthakara-splash"><img src="/splash-loading.png" alt="Muthakara" /></div>`;
+const SPLASH_SCRIPT = `<script>(function(){var s=document.getElementById('muthakara-splash');if(!s)return;var t0=Date.now();function done(){s.style.opacity='0';setTimeout(function(){s.remove()},260);}var iv=setInterval(function(){var r=document.getElementById('root');if((r&&r.innerText&&r.innerText.trim().length>0)||Date.now()-t0>8000){clearInterval(iv);done();}},100);})();</script>`;
+
+const addSplash = (dir) => {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const file = path.join(dir, entry.name);
+    if (entry.isDirectory()) addSplash(file);
+    else if (entry.name.endsWith('.html') && !entry.name.startsWith('+')) {
+      const html = fs.readFileSync(file, 'utf8');
+      if (html.includes('id="muthakara-splash"') || !html.includes('<div id="root"')) continue;
+      const out = html
+        .replace('</head>', `${SPLASH_HEAD}</head>`)
+        .replace('<div id="root"', `${SPLASH_BODY}<div id="root"`)
+        .replace('</body>', `${SPLASH_SCRIPT}</body>`);
+      fs.writeFileSync(file, out);
+    }
+  }
+};
+addSplash(dist);
+console.log('fix-web-assets: loading screen added to pages');
