@@ -1097,7 +1097,7 @@ function english(profile: Profile): Dict {
       '\n\nNote: you have an active Muthakara Pro subscription, and deleting the account does not cancel it. Polar keeps charging every month; if you come back with the same email, the subscription returns. If you don\'t want it, cancel it first from the "manage subscription" link in Polar\'s email.',
     deleteAccountFailed: "Couldn't delete the account right now. Check your internet and try again.",
     haveAccount: 'I have an account, restore my lessons',
-    accountPrivacy: 'Only you can see your lessons, and they are encrypted. Your own API keys never leave this device.',
+    accountPrivacy: 'Only you can see your lessons, and they are protected. Nothing leaves this device unless you choose it.',
     aiFreeLeft: (n) => (n === 0 ? 'Your free AI uses are spent. Subscribe to Muthakara Pro to keep going.' : `${n} of 5 free AI uses left.`),
     aiFreeHint: 'Reading a photo, organising a text or writing questions each count as one use. Reading on the device is always free.',
     aiNeedsAccount: 'Sign in to get 5 free AI uses.',
