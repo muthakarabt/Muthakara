@@ -296,6 +296,12 @@ export default function Home() {
         </Row>
       </Animated.View>
 
+      {data?.due ? (
+        <Animated.View entering={FadeInDown.delay(150).duration(400)}>
+          <Button small variant="ghost" title={s.quickReview} onPress={() => router.push('/review?quick=1')} />
+        </Animated.View>
+      ) : null}
+
       <Animated.View entering={FadeInDown.delay(200).duration(400)}>
         <Card tone="sky" onPress={() => router.push('/games')}>
           <Row>

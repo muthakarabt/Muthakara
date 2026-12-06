@@ -32,11 +32,13 @@ import { duePages, examPages, recordReview, reviewedTodayCount, type PageWithSub
 import { XP, makeFinishRound, type SingleRound } from '@/lib/game';
 import { pickForDay, relativeDay, withName } from '@/lib/i18n';
 import { playSound } from '@/lib/sound';
-import { afterReview, reviewsPerDay, todayStr, type Grade } from '@/lib/srs';
+import { afterReview, QUICK_REVIEW_CARDS, reviewsPerDay, todayStr, type Grade } from '@/lib/srs';
 import { goHome } from '@/lib/go-home';
 
 export default function Review() {
-  const { subject, exam, ids, timer } = useLocalSearchParams<{ subject?: string; exam?: string; ids?: string; timer?: string }>();
+  const { subject, exam, ids, timer, quick } = useLocalSearchParams<{ subject?: string; exam?: string; ids?: string; timer?: string; quick?: string }>();
+  // Quick review: a few of the most important due cards, and the daily limit does not apply.
+  const isQuick = quick === '1';
   const subjectId = subject ? Number(subject) : undefined;
   // Exam cram: the whole subject, whatever is due, with breaks.
   const cram = exam === '1' && !!subjectId;
@@ -70,7 +72,10 @@ export default function Review() {
       let list = only ? only.map((id) => all.find((p) => p.id === id)).filter((p): p is PageWithSubject => !!p) : all;
       let rest = 0;
       // Plain reviews keep to the daily limit; the most important and oldest come first (duePages' order).
-      if (!cram && !only && !allToday) {
+      if (isQuick && !cram && !only) {
+        rest = Math.max(0, list.length - QUICK_REVIEW_CARDS);
+        list = list.slice(0, QUICK_REVIEW_CARDS);
+      } else if (!cram && !only && !allToday) {
         const left = Math.max(0, reviewsPerDay(settings.dailyMinutes) - (await reviewedTodayCount(db)));
         rest = Math.max(0, list.length - left);
         list = list.slice(0, left);
@@ -86,7 +91,7 @@ export default function Review() {
     };
     // The limit is read once per session; it must not change under the student mid-way.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [db, subjectId, cram, round, ids, allToday]);
+  }, [db, subjectId, cram, round, ids, allToday, isQuick]);
 
   const page = queue?.[index];
   const today = todayStr();
