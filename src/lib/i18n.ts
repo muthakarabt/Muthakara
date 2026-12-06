@@ -312,6 +312,7 @@ function arabic(f: boolean, profile: Profile) {
       `${g('خلصت', 'خلصتي')} الجديد لليوم (${n === 1 ? 'جزء واحد' : n === 2 ? 'جزءين' : `${n} أجزاء`}). القليل كل يوم يثبت أكثر، وكثرة الجديد تكدّس المراجعات بعد يومين.`,
     studyMore: g('ذاكر ٣ أجزاء زيادة', 'ذاكري ٣ أجزاء زيادة'),
     stopHere: 'أكتفي هنا',
+    religiousSubject: 'مادة دينية: حفظ حرفي',
     backHome: 'الرئيسية',
 
     // exam
@@ -908,6 +909,7 @@ function english(profile: Profile): Dict {
       `That's today's new parts done (${n === 1 ? '1 part' : `${n} parts`}). A little each day sticks better; too many new parts pile up reviews two days later.`,
     studyMore: 'Study 3 more parts',
     stopHere: "That's enough for now",
+    religiousSubject: 'Religious subject: word for word',
     backHome: 'Home',
 
     examTitle: 'Exam date',

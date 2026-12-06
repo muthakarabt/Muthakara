@@ -9,17 +9,14 @@ import { createSubject, setRecallPrefs } from '@/lib/db';
 import { DEFAULT_PASS, type RecallMode } from '@/lib/recall';
 import { getWriteStrings } from '@/lib/write-strings';
 
-/** Titles of religious subjects, learnt word for word. */
-const RELIGIOUS = /إسلامي|اسلامي|فقه|عقيدة|توحيد|تفسير|حديث|سيرة|قرآن|قران|islam|fiqh|aqeedah|tafsir|hadith/i;
-
 export default function NewSubject() {
   const db = useSQLiteContext();
   const { s, settings } = useApp();
   const w = getWriteStrings(settings.language, settings.gender);
   const [recall, setRecall] = useState<{ mode: RecallMode; pass: number }>({ mode: 'meaning', pass: DEFAULT_PASS.meaning });
   const [title, setTitle] = useState('');
-  // Once the student picks a mode, the title no longer changes it.
-  const picked = useRef(false);
+  // A religious subject is learnt word for word, and the student marks it.
+  const [religious, setReligious] = useState(false);
 
   // Set on the first tap and kept until the screen closes, so a double tap creates one subject.
   const creating = useRef(false);
@@ -45,25 +42,24 @@ export default function NewSubject() {
         label={s.subjectTitle}
         placeholder={s.subjectPlaceholder}
         value={title}
-        onChangeText={(t) => {
-          setTitle(t);
-          if (picked.current) return;
-          // Religious texts are learnt word for word (95% needed); the rest by meaning.
-          setRecall(RELIGIOUS.test(t) ? { mode: 'verbatim', pass: 95 } : { mode: 'meaning', pass: DEFAULT_PASS.meaning });
-        }}
+        onChangeText={setTitle}
         autoFocus
         returnKeyType="done"
         onSubmitEditing={create}
       />
       <Section title={w.modeTitle}>
-        <RecallModePicker
-          mode={recall.mode}
-          pass={recall.pass}
-          onChange={(next) => {
-            picked.current = true;
-            setRecall(next);
+        <Button
+          variant={religious ? 'accent' : 'secondary'}
+          small
+          icon="book-outline"
+          title={s.religiousSubject}
+          onPress={() => {
+            const on = !religious;
+            setReligious(on);
+            setRecall(on ? { mode: 'verbatim', pass: 95 } : { mode: 'meaning', pass: DEFAULT_PASS.meaning });
           }}
         />
+        <RecallModePicker mode={recall.mode} pass={recall.pass} onChange={setRecall} />
       </Section>
     </Screen>
   );
