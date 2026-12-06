@@ -147,6 +147,8 @@ export type TypeRound = {
   finish?: boolean;
   /** Hint ladder: the student may ask for hints, and each one lowers the points. */
   ladder?: boolean;
+  /** The whole passage the phrase comes from: the first hint shows one placeholder per word of it. */
+  passage?: string;
 };
 
 /**
@@ -227,10 +229,15 @@ export function ladderPoints(hints: number): number {
  * 2 = the first word (or half of a single word), 3 = the whole answer.
  * Words still hidden are shown as blanks.
  */
-export function ladderHint(answer: string, level: number): string {
+export function ladderHint(answer: string, level: number, passage?: string): string {
   const words = answer.trim().split(/\s+/).filter(Boolean);
   if (!words.length || level <= 0) return '';
   if (level >= LADDER_STEPS) return words.join(' ');
+  // With the passage: the first letter of its first word, then one dash per remaining word, so the length shows.
+  if (level === 1 && passage) {
+    const all = passage.trim().split(/\s+/).filter(Boolean);
+    if (all.length > 0) return [firstLetters(all[0]), ...all.slice(1).map(() => '___')].join(' ');
+  }
   // Every hidden word stays a blank, so the student also sees how many words are missing.
   const blanks = words.slice(1).map(() => '___');
   if (level === 1) return [firstLetters(words[0]), ...blanks].join(' ');
@@ -250,7 +257,7 @@ export function makeLadderRound(card: PlayCard, rng: Rng = Math.random): TypeRou
     return part ? { ...part, prompt: card.question.trim(), ladder: true } : null;
   }
   const r = makeTypeRound(card, rng);
-  return r ? { ...r, ladder: true } : null;
+  return r ? { ...r, ladder: true, passage: passageOf(card) } : null;
 }
 
 // Choosing a round

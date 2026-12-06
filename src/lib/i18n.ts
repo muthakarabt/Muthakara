@@ -53,9 +53,22 @@ function arabic(f: boolean, profile: Profile) {
     goodMorning: 'صباح الخير',
     goodEvening: 'مساء الخير',
 
+    // a newer version went live while the app is open (never forced: the student reloads when ready)
+    updateBanner: 'فيه تحديث جديد',
+    updateBannerHint: g('كمّل شغلك، ولما تخلص اضغط "حدّث".', 'كمّلي شغلك، ولما تخلصين اضغطي "حدّث".'),
+    updateNow: 'حدّث',
+    saveNudgeTitle: 'تبي دروسك ما تضيع؟',
+    saveNudgeBody: 'سجّل دخول عشان تنحفظ موادك في حسابك، وتفتحها من أي جهاز. تقدر تكمل بدون حساب، بس دروسك تبقى على هذا الجهاز.',
+    saveNudgeSignIn: 'سجّل دخول',
+    saveNudgeContinue: 'كمّل بدون حساب',
+    updateLater: 'بعدين',
+    updateWaitTitle: 'التطبيق بيتحدّث الحين',
+    updateWaitBody: 'انتظر لحظة، بيرجع يفتح على النسخة الجديدة بعد ما تقف عن الكتابة. ما راح يضيع شي.',
+
     // home
     todayGoal: 'هدف اليوم',
     minutesOf: (done: number, goal: number) => `${done} من ${goal} دقيقة`,
+    hoursStudied: (h: number) => `ذاكرت ${h} ساعة هذا الأسبوع`,
     streakDays: (n: number) =>
       n === 0 ? g('ابدأ سلسلتك اليوم', 'ابدئي سلسلتك اليوم') : n === 1 ? 'يوم واحد متتالي' : n === 2 ? 'يومين متتالية' : `${n} أيام متتالية`,
     streakTitle: 'سلسلة الأيام',
@@ -63,11 +76,14 @@ function arabic(f: boolean, profile: Profile) {
     streakTodayDone: g('ذاكرت اليوم، والسلسلة مستمرة', 'ذاكرتي اليوم، والسلسلة مستمرة'),
     streakTodayPending: g('ذاكر اليوم ولو دقائق عشان ما تنقطع السلسلة', 'ذاكري اليوم ولو دقائق عشان ما تنقطع السلسلة'),
     reviewsDue: 'مراجعات اليوم',
-    newToday: 'مقاطع جديدة',
-    partsCount: (n: number) => (n === 0 ? 'ولا شيء' : n === 1 ? 'مقطع واحد' : n === 2 ? 'مقطعين' : n <= 10 ? `${n} مقاطع` : `${n} مقطع`),
+    newToday: 'أجزاء جديدة',
+    partsCount: (n: number) => (n === 0 ? 'ولا شيء' : n === 1 ? 'جزء واحد' : n === 2 ? 'جزءين' : n <= 10 ? `${n} أجزاء` : `${n} جزء`),
     pagesCount: (n: number) => (n === 0 ? 'ولا شيء' : n === 1 ? 'صفحة وحدة' : n === 2 ? 'صفحتين' : n <= 10 ? `${n} صفحات` : `${n} صفحة`),
     study: g('ذاكر', 'ذاكري'),
+    nothingLeftToday: 'ما فيه شي اليوم',
+    addContentFirst: g('أضف محتوى أول عشان تبدأ', 'أضيفي محتوى أول عشان تبدئين'),
     review: g('راجع', 'راجعي'),
+    quickReview: 'مراجعة سريعة (5 بطاقات)',
     play: g('العب', 'العبي'),
     allDone: g('خلّصت كل شي اليوم. أهنيك!', 'خلّصتي كل شي اليوم. أهنيكِ!'),
     mySubjects: profile === 'self' ? 'مواضيعي' : 'موادي',
@@ -76,7 +92,7 @@ function arabic(f: boolean, profile: Profile) {
     upcoming: 'المراجعات الجاية',
     noUpcoming: 'ما فيه مراجعات جاية للحين.',
     settings: 'الإعدادات',
-    subjectStats: (total: number, fresh: number, due: number) => `${total} مقطع · ${fresh} جديد · ${due} للمراجعة`,
+    subjectStats: (total: number, fresh: number, due: number) => `${total} جزء · ${fresh} جديد · ${due} للمراجعة`,
 
     // subject
     subjectTitle: `اسم ال${subjectWord}`,
@@ -203,8 +219,8 @@ function arabic(f: boolean, profile: Profile) {
     aiSettingsTitle: 'الذكاء الاصطناعي',
     aiCloudLabel: 'قراءة ذكية وأسئلة بالذكاء الاصطناعي',
     aiCloudBody: g(
-      'مدمج في التطبيق وما يحتاج حساب ولا مفتاح. يقرأ صورك بدقة ويطلع أسئلة متنوعة. الصورة أو النص يُرسل للذكاء الاصطناعي لما تستخدمه بس. لو طفيته أو ما فيه نت، يقرأ التطبيق الصور على جهازك.',
-      'مدمج في التطبيق وما يحتاج حساب ولا مفتاح. يقرأ صورك بدقة ويطلع أسئلة متنوعة. الصورة أو النص يُرسل للذكاء الاصطناعي لما تستخدمينه بس. لو طفيتيه أو ما فيه نت، يقرأ التطبيق الصور على جهازك.',
+      'مدمج في التطبيق وما تحتاج مفتاح خاص، بس لازم تسجّل دخول عشان تستخدمه. يقرأ صورك بدقة ويطلع أسئلة متنوعة. الصورة أو النص يُرسل للذكاء الاصطناعي لما تستخدمه بس. لو طفيته أو ما فيه نت، يقرأ التطبيق الصور على جهازك.',
+      'مدمج في التطبيق وما تحتاج مفتاح خاص، بس لازم تسجّلين دخول عشان تستخدمينه. يقرأ صورك بدقة ويطلع أسئلة متنوعة. الصورة أو النص يُرسل للذكاء الاصطناعي لما تستخدمينه بس. لو طفيتيه أو ما فيه نت، يقرأ التطبيق الصور على جهازك.',
     ),
     aiOwnKeyTitle: 'مفتاحك الخاص (اختياري)',
     aiSettingsBody: 'لو عندك مفتاح Claude أو Google تقدر تستخدمه بدال الذكاء المدمج. المفتاح يبقى على جهازك.',
@@ -215,7 +231,7 @@ function arabic(f: boolean, profile: Profile) {
     aiModels: { 'claude-opus-5-5': 'الأقوى', 'claude-sonnet-5-5': 'متوسط', 'claude-haiku-5-5': 'الأرخص' } as Record<ClaudeModel, string>,
     aiModelHint: 'الأقوى أدق وأغلى (تقريباً 4 سنت للصفحة)، الأرخص أقل من سنت.',
     aiUsingClaude: 'أقرأ الصورة بالذكاء الاصطناعي',
-    aiErrorCredit: 'خلص رصيدك في Claude. اشحن من console.anthropic.com.',
+    aiErrorCredit: 'الذكاء مو متاح الحين. جرّب بعدين.',
     aiKeySaved: 'انحفظ المفتاح',
     aiNoKey: g('الذكاء الاصطناعي مطفي. شغّله من الإعدادات.', 'الذكاء الاصطناعي مطفي. شغّليه من الإعدادات.'),
     aiNoText: 'ما فيه نصوص بهالمادة. أضف صور أو ملف أو نص أول.',
@@ -240,6 +256,8 @@ function arabic(f: boolean, profile: Profile) {
     // feedback
     correct: [g('صح عليك', 'صح عليكِ'), 'بالضبط', 'إجابة صحيحة', g('ثابتة معك', 'ثابتة معكِ')],
     close: g('قربت، باقي شوي', 'قربتِ، باقي شوي'),
+    closeMissing: (pct: number, words: string) => `تقريباً ${pct}%. الناقص: ${words}`,
+    closeCountOnly: (pct: number) => `تقريباً ${pct}%. راجع الكلمات وحاول مرة ثانية`,
     wrong: g('مو هذي، حاول مرة ثانية. عندك فرصة تصحّحها', 'مو هذي، حاولي مرة ثانية. عندك فرصة تصحّحينها'),
     wrongFinal: 'ولا يهمك، هذي الإجابة الصحيحة. بترجع لك بالمراجعة.',
     timeUp: 'خلص الوقت',
@@ -255,13 +273,14 @@ function arabic(f: boolean, profile: Profile) {
     stepLook: 'آخر نظرة',
     stepTest: 'اختبار سريع',
     listenHint: g('ركّز وأنت تسمع، وردّدها معه لو تبي', 'ركّزي وأنتِ تسمعين، وردّديها معه لو تبين'),
+    preparingVoice: g('يجهّز الصوت…', 'يجهّز الصوت…'),
     listenAgain: 'أعد',
     stopListening: 'إيقاف',
     skip: 'تخطّي',
     addTextHint: g('أضف نص الصفحة عشان التطبيق يقرأه لك ويختبرك', 'أضيفي نص الصفحة عشان التطبيق يقرأه لك ويختبرك'),
     addText: 'إضافة النص',
     lookHint: g('اقرأها مرة أخيرة، بعدها نختبرك', 'اقرئيها مرة أخيرة، بعدها نختبرك'),
-    repeatTitle: g('مقطع طويل: احفظه بالتكرار', 'مقطع طويل: احفظيه بالتكرار'),
+    repeatTitle: g('جزء طويل: احفظه بالتكرار', 'جزء طويل: احفظيه بالتكرار'),
     repeatSteps: [
       g('اكتبه بيدك مرة.', 'اكتبيه بيدك مرة.'),
       g('كرّره بصوت مسموع أكثر من مرة.', 'كرّريه بصوت مسموع أكثر من مرة.'),
@@ -290,12 +309,13 @@ function arabic(f: boolean, profile: Profile) {
     openFile: 'افتح الملف',
     openFileHint: (label: string) => `افتح الملف وروح ${label}`,
     sessionDone: 'خلصت الجلسة',
-    studiedParts: (n: number) => `${g('ذاكرت', 'ذاكرتي')} ${n === 1 ? 'مقطع واحد' : n === 2 ? 'مقطعين' : `${n} مقاطع`}، وأول مراجعة لها بعد يومين.`,
+    studiedParts: (n: number) => `${g('ذاكرت', 'ذاكرتي')} ${n === 1 ? 'جزء واحد' : n === 2 ? 'جزءين' : `${n} أجزاء`}، وأول مراجعة له بعد يومين.`,
     nothingToStudy: g('ما فيه شي جديد تذاكره. أضف محتوى أو راجع.', 'ما فيه شي جديد تذاكرينه. أضيفي محتوى أو راجعي.'),
     dailyNewDone: (n: number) =>
-      `${g('خلصت', 'خلصتي')} الجديد لليوم (${n === 1 ? 'مقطع واحد' : n === 2 ? 'مقطعين' : `${n} مقاطع`}). القليل كل يوم يثبت أكثر، وكثرة الجديد تكدّس المراجعات بعد يومين.`,
-    studyMore: g('ذاكر ٣ مقاطع زيادة', 'ذاكري ٣ مقاطع زيادة'),
+      `${g('خلصت', 'خلصتي')} الجديد لليوم (${n === 1 ? 'جزء واحد' : n === 2 ? 'جزءين' : `${n} أجزاء`}). القليل كل يوم يثبت أكثر، وكثرة الجديد تكدّس المراجعات بعد يومين.`,
+    studyMore: g('ذاكر ٣ أجزاء زيادة', 'ذاكري ٣ أجزاء زيادة'),
     stopHere: 'أكتفي هنا',
+    religiousSubject: 'مادة دينية: حفظ حرفي',
     backHome: 'الرئيسية',
 
     // exam
@@ -367,8 +387,16 @@ function arabic(f: boolean, profile: Profile) {
 
     // review
     reviewSession: 'جلسة مراجعة',
+    timerAsk: g('تبي وقت لكل سؤال؟', 'تبين وقت لكل سؤال؟'),
+    timerNone: 'بدون عداد',
+    timerPerQuestion: (m: number) => `${m} د لكل سؤال`,
+    timerChoose: 'اختر',
+    startTest: 'ابدأ الاختبار',
+    cardsInSession: (n: number) => `${n} بطاقة في هذي الجلسة`,
+    timerOnNote: 'كل سؤال له عداد.',
+    timerOffNote: 'ما فيه عداد. خذ وقتك.',
     recallPrompt: g('تذكّر محتوى الصفحة قبل لا تكشفها', 'تذكّري محتوى الصفحة قبل لا تكشفينها'),
-    recitePrompt: g('سمّع المقطع كامل من ذاكرتك، بصوت أو في بالك، وبعدين اكشفه', 'سمّعي المقطع كامل من ذاكرتك، بصوت أو في بالك، وبعدين اكشفيه'),
+    recitePrompt: g('سمّع الجزء كامل من ذاكرتك، بصوت أو في بالك، وبعدين اكشفه', 'سمّعي الجزء كامل من ذاكرتك، بصوت أو في بالك، وبعدين اكشفيه'),
     reviewAnswer: 'الجواب',
     backupTitle: 'نسخة احتياطية',
     backupHint: `${g('احفظ', 'احفظي')} ملف فيه كل موادك ونصوصها ومواعيد مراجعتها، ${g('وحطه', 'وحطيه')} في مكان آمن. إذا انمسح التطبيق أو ${g('غيّرت', 'غيّرتي')} الجهاز ${g('ترجعه', 'ترجعينه')} من هنا. الصور وملفات الـ PDF ما تنحفظ فيه، بس النصوص.`,
@@ -376,7 +404,7 @@ function arabic(f: boolean, profile: Profile) {
     backupRestore: 'استرجاع نسخة من ملف',
     backupRestoreConfirm: (n: number) =>
       `بتنضاف ${n === 1 ? 'مادة وحدة' : n === 2 ? 'مادتين' : `${n} مواد`} من الملف جنب موادك الحالية. ما ينحذف شي.`,
-    backupRestored: (subjects: number, pages: number) => `رجعت ${subjects} مادة و ${pages} مقطع.`,
+    backupRestored: (subjects: number, pages: number) => `رجعت ${subjects} مادة و ${pages} جزء.`,
     backupNotValid: 'هذا الملف مو نسخة من مذاكرة.',
     backupFailed: 'ما زبطت. جرّب مرة ثانية.',
     noNotes: g('ما كتبت ملاحظات لهذي الصفحة. حاول تتذكر أهم ما فيها.', 'ما كتبتي ملاحظات لهذي الصفحة. حاولي تتذكرين أهم ما فيها.'),
@@ -389,7 +417,7 @@ function arabic(f: boolean, profile: Profile) {
     reviewSummary: (good: number, hard: number, again: number) => `صح ${good} · قريب ${hard} · يحتاج مراجعة ${again}`,
     nothingToReview: g('ما عندك مراجعات اليوم. ذاكر شي جديد أو العب جولة.', 'ما عندك مراجعات اليوم. ذاكري شي جديد أو العبي جولة.'),
     reviewsWaiting: (n: number) =>
-      `${n === 1 ? 'باقي مقطع واحد متأخر' : n === 2 ? 'باقي مقطعين متأخرين' : `باقي ${n} مقاطع متأخرة`}، وبتجيك في الأيام الجاية بدل ما تتكدّس كلها اليوم.`,
+      `${n === 1 ? 'باقي جزء واحد متأخر' : n === 2 ? 'باقي جزءين متأخرين' : `باقي ${n} أجزاء متأخرة`}، وبتجيك في الأيام الجاية بدل ما تتكدّس كلها اليوم.`,
     reviewRestNow: g('راجعها كلها الحين', 'راجعيها كلها الحين'),
 
     // import (photo → text)
@@ -403,18 +431,18 @@ function arabic(f: boolean, profile: Profile) {
     ),
     checkText: g('راجع النص وصحّح أي غلط قبل الحفظ', 'راجعي النص وصحّحي أي غلط قبل الحفظ'),
     textPlaceholder: g('الصق النص هنا أو اكتبه…', 'الصقي النص هنا أو اكتبيه…'),
-    partsPreview: (n: number) => `بينقسم إلى ${n === 1 ? 'مقطع واحد' : n === 2 ? 'مقطعين' : `${n} مقاطع`}`,
+    partsPreview: (n: number) => `بينقسم إلى ${n === 1 ? 'جزء واحد' : n === 2 ? 'جزءين' : `${n} أجزاء`}`,
     saveText: 'حفظ النص',
     saveImageOnly: 'حفظ كصورة بس',
     imageXofY: (i: number, n: number) => `صورة ${i} من ${n}`,
     pasteTitle: 'إضافة نص',
 
     // Claude helper
-    aiOrganize: g('رتّب بـ Claude', 'رتّبي بـ Claude'),
-    aiOrganizing: 'Claude يرتّب النص…',
-    aiOrganizeHint: 'يصحّح أخطاء القراءة، ويقسّم النص، ويكتب لكل مقطع كلمات مفتاحية وسؤال.',
-    aiOrganizeHintPlain: 'يصحّح أخطاء القراءة ويقسّم النص لمقاطع قصيرة، بدون أسئلة: هذي المادة تنحفظ حرفيًا بالتكرار.',
-    aiSuggest: g('اقترح بـ Claude', 'اقترحي بـ Claude'),
+    aiOrganize: g('رتّب بالذكاء', 'رتّبي بالذكاء'),
+    aiOrganizing: 'الذكاء يرتّب النص…',
+    aiOrganizeHint: 'يصحّح أخطاء القراءة، ويقسّم النص، ويكتب لكل جزء كلمات مفتاحية وسؤال.',
+    aiOrganizeHintPlain: 'يصحّح أخطاء القراءة ويقسّم النص لأجزاء قصيرة، بدون أسئلة: هذي المادة تنحفظ حرفيًا بالتكرار.',
+    aiSuggest: g('اقترح بالذكاء', 'اقترحي بالذكاء'),
     aiFixReading: 'صحّح القراءة بالذكاء (استخدام واحد)',
     aiFixHint: 'يصلّح الكلمات اللي انقرأت غلط والرموز الغريبة، بدون ما يغيّر كلام الكتاب.',
     aiFixed: g('صحّحت القراءة. راجع النص فوق، وإذا تمام اضغط حفظ.', 'صحّحت القراءة. راجعي النص فوق، وإذا تمام اضغطي حفظ.'),
@@ -423,7 +451,7 @@ function arabic(f: boolean, profile: Profile) {
     aiFixedQuestion: g('عدّلته بالذكاء. راجعه قبل الحفظ.', 'عدّلته بالذكاء. راجعيه قبل الحفظ.'),
     aiFixUndoShort: 'ارجع للأصل',
     aiFixAll: (n: number) => `عدّل الكل بالذكاء (${n === 1 ? 'استخدام واحد' : n === 2 ? 'استخدامين' : `${n} استخدامات`})`,
-    aiFixingAll: (done: number, of: number) => `يقرأ الصفحات ويعدّل الأسئلة… ${done} من ${of}`,
+    aiFixingAll: (done: number, of: number) => `يقرأ الصفحات ويعدّل الدروس والأسئلة… ${done} من ${of}`,
     aiFixedAll: g('عدّلتها من صفحات الكتاب بنفس كلامه. راجعها قبل الحفظ.', 'عدّلتها من صفحات الكتاب بنفس كلامه. راجعيها قبل الحفظ.'),
     aiFixUndoAll: 'ارجع للأصل',
     memorizeTitle: 'للحفظ: شرح من الكتاب',
@@ -443,13 +471,13 @@ function arabic(f: boolean, profile: Profile) {
     explainLabel: 'شرح الشارح',
     refersLabel: 'يشير إلى',
     authorTextTitle: 'كلام صاحب الكتاب',
-    noExplain: 'ما لقيت شرح للشارح على هذا المقطع في الصفحات اللي انقرأت.',
+    noExplain: 'ما لقيت شرح للشارح على هذا الجزء في الصفحات اللي انقرأت.',
     explainHint: 'تفصيل الشارح لكلام صاحب الكتاب فوق، للفهم.',
     authorTextOnlyHint: (n: number) =>
       `«متن مع شرح»: لكتب الشروح. الذكاء يشوف صور الصفحات ويطلّع كلام صاحب الكتاب بنصه وتحته شرح الشارح عليه. تحفظ المتن، والشرح تحته للفهم (${n === 1 ? 'استخدام واحد' : n === 2 ? 'استخدامين' : `${n} استخدامات`}).`,
     authorTextOnlyDone: g(
-      'فوق كل مقطع كلام صاحب الكتاب، وتحته شرح الشارح. للفهم فقط: ينحفظ في المادة تقرأه متى ما بغيت، وما يدخل المذاكرة ولا الاختبار.',
-      'فوق كل مقطع كلام صاحب الكتاب، وتحته شرح الشارح. للفهم فقط: ينحفظ في المادة تقرئينه متى ما بغيتي، وما يدخل المذاكرة ولا الاختبار.',
+      'فوق كل جزء كلام صاحب الكتاب، وتحته شرح الشارح. للفهم فقط: ينحفظ في المادة تقرأه متى ما بغيت، وما يدخل المذاكرة ولا الاختبار.',
+      'فوق كل جزء كلام صاحب الكتاب، وتحته شرح الشارح. للفهم فقط: ينحفظ في المادة تقرئينه متى ما بغيتي، وما يدخل المذاكرة ولا الاختبار.',
     ),
     readingAuthorText: (done: number, of: number) => `يقرأ الصفحات ويطلّع متن المؤلف… ${done} من ${of}`,
     authorTextNone: 'ما لقيت كلام لصاحب الكتاب في هذي الصفحات.',
@@ -469,9 +497,9 @@ function arabic(f: boolean, profile: Profile) {
     keepAsQuestion: g('خلّه سؤال وجواب', 'خلّيه سؤال وجواب'),
     moveToMemorize: 'انقله للحفظ',
     unclearQuestion: (why: string) => `${g('انتبه', 'انتبهي')}: السؤال ممكن ما يكون واضح لحاله. ${why}`,
-    aiReadyPlain: (n: number) => `جاهز: ${n === 1 ? 'مقطع واحد' : n === 2 ? 'مقطعين' : `${n} مقاطع`} تنحفظ حرفيًا بالتكرار.`,
-    aiReady: (n: number) => `جاهز: ${n === 1 ? 'مقطع واحد' : n === 2 ? 'مقطعين' : `${n} مقاطع`} مع كلمات مفتاحية وأسئلة. ${g('عدّل النص فوق', 'عدّلي النص فوق')} لو تبي ترجع للتقسيم العادي.`,
-    helperSettingsTitle: 'مساعد Claude',
+    aiReadyPlain: (n: number) => `جاهز: ${n === 1 ? 'جزء واحد' : n === 2 ? 'جزءين' : `${n} أجزاء`} تنحفظ حرفيًا بالتكرار.`,
+    aiReady: (n: number) => `جاهز: ${n === 1 ? 'جزء واحد' : n === 2 ? 'جزءين' : `${n} أجزاء`} مع كلمات مفتاحية وأسئلة. ${g('عدّل النص فوق', 'عدّلي النص فوق')} لو تبي ترجع للتقسيم العادي.`,
+    helperSettingsTitle: 'مساعد الذكاء',
     accountTitle: 'الحساب',
     accountPitch: g('سجّل دخول عشان تنحفظ دروسك وتقدّمك في حسابك، وتفتحها من أي جهاز.', 'سجّلي دخول عشان تنحفظ دروسك وتقدّمك في حسابك، وتفتحينها من أي جهاز.'),
     accountOptional: g('اختياري: التطبيق يشتغل بدون حساب، بس دروسك تبقى على هذا الجهاز بس.', 'اختياري: التطبيق يشتغل بدون حساب، بس دروسك تبقى على هذا الجهاز بس.'),
@@ -505,7 +533,7 @@ function arabic(f: boolean, profile: Profile) {
     ),
     deleteAccountFailed: 'ما قدرنا نحذف الحساب الحين. تأكد من النت وجرّب مرة ثانية.',
     haveAccount: 'عندي حساب، أبي أرجّع دروسي',
-    accountPrivacy: 'كل شخص يشوف دروسه بس، والبيانات مشفّرة. مفاتيحك الخاصة ما تطلع من جهازك.',
+    accountPrivacy: 'كل شخص يشوف دروسه بس، والبيانات محمية. ما يطلع شي من جهازك إلا اللي تختاره أنت.',
     aiFreeLeft: (n: number) =>
       n === 0
         ? g('خلصت استخداماتك المجانية للذكاء. اشترك في مذاكرة برو وكمّل.', 'خلصت استخداماتك المجانية للذكاء. اشتركي في مذاكرة برو وكمّلي.')
@@ -524,11 +552,11 @@ function arabic(f: boolean, profile: Profile) {
         g('خذيت نصيبك من الذكاء اليوم، وكل شي محفوظ.', 'خذيتي نصيبك من الذكاء اليوم، وكل شي محفوظ.') +
         ` يرجع الساعة ${resetClock()} بتوقيتك.` +
         (SUPPORT ? g(` تحتاج أكثر؟ راسلنا: ${SUPPORT}`, ` تحتاجين أكثر؟ راسلينا: ${SUPPORT}`) : ''),
-      not_configured: 'مساعد Claude مو مفعّل في الموقع بعد (مفتاح Anthropic ناقص في Netlify).',
-      bad_key: 'مفتاح Anthropic المحفوظ في Netlify غير صحيح أو انتهى. تأكد منه في console.anthropic.com.',
+      not_configured: 'الذكاء مو شغّال في الموقع الحين. جرّب بعدين.',
+      bad_key: 'الذكاء مو متاح الحين. جرّب بعدين.',
       too_long: g('النص طويل مرة. قسّمه على أكثر من مرة.', 'النص طويل مرة. قسّميه على أكثر من مرة.'),
-      busy: g('Claude مشغول الحين. جرّب بعد دقيقة.', 'Claude مشغول الحين. جرّبي بعد دقيقة.'),
-      refused: 'Claude ما قدر يتعامل مع هذا النص.',
+      busy: g('الذكاء مشغول الحين. جرّب بعد دقيقة.', 'الذكاء مشغول الحين. جرّبي بعد دقيقة.'),
+      refused: 'الذكاء ما قدر يتعامل مع هذا النص.',
       network: g('ما فيه اتصال. تأكد من الإنترنت وجرّب مرة ثانية.', 'ما فيه اتصال. تأكدي من الإنترنت وجرّبي مرة ثانية.'),
       failed: g('صار خطأ. جرّب مرة ثانية.', 'صار خطأ. جرّبي مرة ثانية.'),
     },
@@ -540,8 +568,13 @@ function arabic(f: boolean, profile: Profile) {
     notStudied: 'ما تذاكرت للحين',
     reviewsCount: (n: number) => `عدد المراجعات: ${n}`,
     resetProgress: g('ابدأ من جديد', 'ابدئي من جديد'),
-    deletePage: 'حذف المقطع',
-    deletePageConfirm: 'نحذف هذا المقطع؟',
+    deletePage: 'حذف الجزء',
+    deletePageConfirm: 'نحذف هذا الجزء؟',
+    pageDeleted: 'انحذف الجزء',
+    undo: 'تراجع',
+    pageRestored: 'رجع الجزء',
+    subjectDeleted: 'انحذفت المادة',
+    subjectRestored: 'رجعت المادة',
     saved: 'انحفظ',
     listen: 'استماع',
 
@@ -550,7 +583,7 @@ function arabic(f: boolean, profile: Profile) {
     dailyMinutes: 'دقائق المذاكرة اليومية',
     answerTime: 'وقت الإجابة على كل سؤال',
     seconds: (n: number) => `${n} ثانية`,
-    listenRepeats: 'كم مرة يقرأ لك المقطع',
+    listenRepeats: 'كم مرة يقرأ لك الجزء',
     times: (n: number): string => (n === 1 ? 'مرة' : 'مرتين'),
     reminder: 'تنبيه يومي',
     reminderTime: 'وقت التنبيه',
@@ -566,8 +599,8 @@ function arabic(f: boolean, profile: Profile) {
     sound: 'أصوات الطبيعة',
     howItWorks: 'كيف يشتغل التطبيق؟',
     howItWorksBody: g(
-      'كل مقطع تذاكره يرجع لك بعد يومين ثم 3 ثم 7 ثم 14 ثم 30 ثم 60 يوم. لو جاوبت صح يتقدم خطوة، لو قربت يبقى مكانه بمدة أقصر، ولو غلطت يرجع لك بكرة ويبدأ من جديد. كل بياناتك محفوظة في جهازك بس.',
-      'كل مقطع تذاكرينه يرجع لك بعد يومين ثم 3 ثم 7 ثم 14 ثم 30 ثم 60 يوم. لو جاوبتي صح يتقدم خطوة، لو قربتي يبقى مكانه بمدة أقصر، ولو غلطتي يرجع لك بكرة ويبدأ من جديد. كل بياناتك محفوظة في جهازك بس.',
+      'كل جزء تذاكره يرجع لك بعد يومين ثم 3 ثم 7 ثم 14 ثم 30 ثم 60 يوم. لو جاوبت صح يتقدم خطوة، لو قربت يبقى مكانه بمدة أقصر، ولو غلطت يرجع لك بكرة ويبدأ من جديد. إذا سجّلت دخول تنحفظ بياناتك في حسابك وتفتحها من أي جهاز، وبدون حساب تبقى في هذا الجهاز بس.',
+      'كل جزء تذاكرينه يرجع لك بعد يومين ثم 3 ثم 7 ثم 14 ثم 30 ثم 60 يوم. لو جاوبتي صح يتقدم خطوة، لو قربتي يبقى مكانه بمدة أقصر، ولو غلطتي يرجع لك بكرة ويبدأ من جديد. إذا سجّلتي دخول تنحفظ بياناتك في حسابك وتفتحينها من أي جهاز، وبدون حساب تبقى في هذا الجهاز بس.',
     ),
     minutesShort: (n: number) => `${n} د`,
 
@@ -586,9 +619,9 @@ function arabic(f: boolean, profile: Profile) {
     achievements: 'الإنجازات',
     newAchievement: 'إنجاز جديد',
     achievementNames: {
-      first_page: 'أول مقطع',
-      ten_pages: '10 مقاطع',
-      fifty_pages: '50 مقطع',
+      first_page: 'أول جزء',
+      ten_pages: '10 أجزاء',
+      fifty_pages: '50 جزء',
       streak3: '3 أيام ورا بعض',
       streak7: 'أسبوع كامل',
       streak30: 'شهر كامل',
@@ -596,17 +629,17 @@ function arabic(f: boolean, profile: Profile) {
       reviews100: '100 مراجعة',
       first_game: 'أول جولة',
       perfect_game: 'علامة كاملة',
-      mastered10: 'ثبّت 10 مقاطع',
+      mastered10: 'ثبّت 10 أجزاء',
       level5: 'المستوى 5',
     } as Record<string, string>,
     combo: (n: number) => `${n} صح ورا بعض`,
 
+    newUserCheer: g('ابدأ بجزء واحد بس يا {name}، والباقي يجي.', 'ابدئي بجزء واحد بس يا {name}، والباقي يجي.'),
     encouragements: [
       '{name}، ربع ساعة اليوم أحسن من ساعتين ليلة الاختبار.',
-      `${g('استمر', 'استمري')} يا {name}، كل مراجعة تثبّت المعلومة أكثر.`,
       'الاستمرار يغلب الموهبة يا {name}.',
       'خطوة صغيرة كل يوم، ونتيجتها تبان في الاختبار.',
-      `${g('ابدأ', 'ابدئي')} بمقطع واحد بس يا {name}، والباقي يجي.`,
+      `${g('ابدأ', 'ابدئي')} بجزء واحد بس يا {name}، والباقي يجي.`,
       `${g('أهنيك', 'أهنيكِ')} يا {name}، ${g('ماشي', 'ماشية')} صح.`,
       profile === 'university'
         ? 'المحاضرة اللي تراجعها اليوم ما تحتاج تذاكرها من الصفر قبل الاختبار.'
@@ -627,7 +660,7 @@ function arabic(f: boolean, profile: Profile) {
       'شوي كل يوم أحسن من كثير مرة وحدة.',
       `${g('ثبّت', 'ثبّتي')} اللي ${g('ذاكرته', 'ذاكرتيه')} قبل لا يطير.`,
       'ربع ساعة اليوم توفّر عليك ساعات قبل الاختبار.',
-      `مقطع واحد اليوم يكفي، المهم ما ${g('توقف', 'توقفين')}.`,
+      `جزء واحد اليوم يكفي، المهم ما ${g('توقف', 'توقفين')}.`,
       `جلستك القصيرة تنتظرك، ${g('ذاكر', 'ذاكري')} أو ${g('راجع', 'راجعي')}.`,
     ],
   };
@@ -662,8 +695,20 @@ function english(profile: Profile): Dict {
     goodMorning: 'Good morning',
     goodEvening: 'Good evening',
 
+    updateBanner: 'A new version is ready',
+    updateBannerHint: 'Keep going, and tap Update when you are done.',
+    updateNow: 'Update',
+    saveNudgeTitle: 'Keep your lessons safe?',
+    saveNudgeBody: 'Sign in to save your materials to your account and open them on any device. You can continue without an account, but your lessons then stay on this device.',
+    saveNudgeSignIn: 'Sign in',
+    saveNudgeContinue: 'Continue without an account',
+    updateLater: 'Later',
+    updateWaitTitle: 'The app is updating now',
+    updateWaitBody: 'Please wait a moment. It reopens on the new version once you stop typing. Nothing is lost.',
+
     todayGoal: "Today's goal",
     minutesOf: (done, goal) => `${done} of ${goal} min`,
+    hoursStudied: (h) => `${h} hours studied this week`,
     streakDays: (n) => (n === 0 ? 'Start your streak today' : n === 1 ? '1 day in a row' : `${n} days in a row`),
     streakTitle: 'Day streak',
     streakLast7: 'Last 7 days',
@@ -674,7 +719,10 @@ function english(profile: Profile): Dict {
     partsCount: (n) => (n === 0 ? 'None' : n === 1 ? '1 part' : `${n} parts`),
     pagesCount: (n) => (n === 0 ? 'None' : n === 1 ? '1 page' : `${n} pages`),
     study: 'Study',
+    nothingLeftToday: 'Nothing left for today',
+    addContentFirst: 'Add some content first to start',
     review: 'Review',
+    quickReview: 'Quick review (5 cards)',
     play: 'Play',
     allDone: "You're done for today. Well done!",
     mySubjects: profile === 'self' ? 'My topics' : 'My subjects',
@@ -783,7 +831,7 @@ function english(profile: Profile): Dict {
     aiSettingsTitle: 'AI',
     aiCloudLabel: 'Smart reading and AI questions',
     aiCloudBody:
-      "Built into the app: no account or key needed. It reads your photos accurately and writes varied questions. A photo or text is sent to the AI only when you use it. If you turn it off or you're offline, photos are read on your device.",
+      "Built into the app: no key needed, just sign in. It reads your photos accurately and writes varied questions. A photo or text is sent to the AI only when you use it. If you turn it off or you're offline, photos are read on your device.",
     aiOwnKeyTitle: 'Your own key (optional)',
     aiSettingsBody: 'If you have a Claude or Google key you can use it instead of the built-in AI. The key stays on your device.',
     aiKeyLabel: 'Claude or Google key',
@@ -793,7 +841,7 @@ function english(profile: Profile): Dict {
     aiModels: { 'claude-opus-5-5': 'Strongest', 'claude-sonnet-5-5': 'Balanced', 'claude-haiku-5-5': 'Cheapest' },
     aiModelHint: 'The strongest is most accurate and costs more (about 4¢ a page); the cheapest is under 1¢.',
     aiUsingClaude: 'Reading the photo with AI',
-    aiErrorCredit: 'Your Claude credit has run out. Top up at console.anthropic.com.',
+    aiErrorCredit: "The AI isn't available right now. Try again later.",
     aiKeySaved: 'Key saved',
     aiNoKey: 'The AI is turned off. Turn it on in Settings.',
     aiNoText: 'This subject has no text yet. Add photos, a file or text first.',
@@ -817,6 +865,8 @@ function english(profile: Profile): Dict {
 
     correct: ['Spot on', 'Exactly', 'Correct', 'You know this one'],
     close: 'Close, almost there',
+    closeMissing: (pct: number, words: string) => `About ${pct}%. Missing: ${words}`,
+    closeCountOnly: (pct: number) => `About ${pct}%. Check your words and try again`,
     wrong: "Not quite. Try again, you've got one more chance",
     wrongFinal: "No worries, here's the answer. It'll come back in your review.",
     timeUp: "Time's up",
@@ -831,6 +881,7 @@ function english(profile: Profile): Dict {
     stepLook: 'Last look',
     stepTest: 'Quick test',
     listenHint: 'Focus while you listen, and repeat along if you like',
+    preparingVoice: 'Preparing the voice…',
     listenAgain: 'Again',
     stopListening: 'Stop',
     skip: 'Skip',
@@ -869,6 +920,7 @@ function english(profile: Profile): Dict {
       `That's today's new parts done (${n === 1 ? '1 part' : `${n} parts`}). A little each day sticks better; too many new parts pile up reviews two days later.`,
     studyMore: 'Study 3 more parts',
     stopHere: "That's enough for now",
+    religiousSubject: 'Religious subject: word for word',
     backHome: 'Home',
 
     examTitle: 'Exam date',
@@ -927,6 +979,14 @@ function english(profile: Profile): Dict {
     nextBreak: (m) => `Break in ${m} min`,
 
     reviewSession: 'Review session',
+    timerAsk: 'Want a timer per question?',
+    timerNone: 'No timer',
+    timerPerQuestion: (m: number) => `${m} min per question`,
+    timerChoose: 'Choose',
+    startTest: 'Start the test',
+    cardsInSession: (n: number) => `${n} cards in this session`,
+    timerOnNote: 'Each question has a timer.',
+    timerOffNote: 'No timer. Take your time.',
     recallPrompt: 'Recall the page before revealing it',
     recitePrompt: 'Say the whole part from memory, aloud or in your head, then reveal it',
     reviewAnswer: 'Answer',
@@ -964,11 +1024,11 @@ function english(profile: Profile): Dict {
     imageXofY: (i, n) => `Photo ${i} of ${n}`,
     pasteTitle: 'Add text',
 
-    aiOrganize: 'Organise with Claude',
-    aiOrganizing: 'Claude is organising the text…',
+    aiOrganize: 'Organise with AI',
+    aiOrganizing: 'AI is organising the text…',
     aiOrganizeHint: 'Fixes reading mistakes, splits the text, and writes key words and a question for each part.',
     aiOrganizeHintPlain: 'Fixes reading mistakes and splits the text into short parts, with no questions: this subject is learnt word for word by repetition.',
-    aiSuggest: 'Suggest with Claude',
+    aiSuggest: 'Suggest with AI',
     aiFixReading: 'Fix the reading with AI (1 use)',
     aiFixHint: "Fixes misread words and stray symbols without changing the book's wording.",
     aiFixed: 'Reading fixed. Check the text above, then press save.',
@@ -977,7 +1037,7 @@ function english(profile: Profile): Dict {
     aiFixedQuestion: 'Fixed with AI. Check it before saving.',
     aiFixUndoShort: 'Undo',
     aiFixAll: (n) => `Fix all with AI (${n === 1 ? '1 use' : `${n} uses`})`,
-    aiFixingAll: (done, of) => `Reading the pages and fixing the questions… ${done} of ${of}`,
+    aiFixingAll: (done, of) => `Reading the pages and fixing the lessons and questions… ${done} of ${of}`,
     aiFixedAll: "Fixed from the book's pages in its own words. Check them before saving.",
     aiFixUndoAll: 'Undo all',
     memorizeTitle: 'To memorise: explanation from the book',
@@ -1013,7 +1073,7 @@ function english(profile: Profile): Dict {
     unclearQuestion: (why) => `Careful: the question may be unclear on its own. ${why}`,
     aiReadyPlain: (n) => `Ready: ${n === 1 ? '1 part' : `${n} parts`} to learn word for word by repetition.`,
     aiReady: (n) => `Ready: ${n === 1 ? '1 part' : `${n} parts`} with key words and questions. Edit the text above to go back to the normal split.`,
-    helperSettingsTitle: 'Claude helper',
+    helperSettingsTitle: 'AI helper',
     accountTitle: 'Account',
     accountPitch: 'Sign in to keep your lessons and progress in your account and open them on any device.',
     accountOptional: 'Optional: the app works without an account, but your lessons then stay on this device only.',
@@ -1045,7 +1105,7 @@ function english(profile: Profile): Dict {
       '\n\nNote: you have an active Muthakara Pro subscription, and deleting the account does not cancel it. Polar keeps charging every month; if you come back with the same email, the subscription returns. If you don\'t want it, cancel it first from the "manage subscription" link in Polar\'s email.',
     deleteAccountFailed: "Couldn't delete the account right now. Check your internet and try again.",
     haveAccount: 'I have an account, restore my lessons',
-    accountPrivacy: 'Only you can see your lessons, and they are encrypted. Your own API keys never leave this device.',
+    accountPrivacy: 'Only you can see your lessons, and they are protected. Nothing leaves this device unless you choose it.',
     aiFreeLeft: (n) => (n === 0 ? 'Your free AI uses are spent. Subscribe to Muthakara Pro to keep going.' : `${n} of 5 free AI uses left.`),
     aiFreeHint: 'Reading a photo, organising a text or writing questions each count as one use. Reading on the device is always free.',
     aiNeedsAccount: 'Sign in to get 5 free AI uses.',
@@ -1060,11 +1120,11 @@ function english(profile: Profile): Dict {
       daily_limit:
         `You've had today's share of AI, and everything is saved. It's back at ${resetClock()} your time.` +
         (SUPPORT ? ` Need more? Write to us: ${SUPPORT}` : ''),
-      not_configured: "The Claude helper isn't set up on the site yet (the Anthropic key is missing in Netlify).",
-      bad_key: 'The Anthropic key saved in Netlify is wrong or expired. Check it at console.anthropic.com.',
+      not_configured: "The AI isn't working on the site right now. Try again later.",
+      bad_key: "The AI isn't available right now. Try again later.",
       too_long: 'The text is too long. Add it in a few smaller pieces.',
-      busy: 'Claude is busy right now. Try again in a minute.',
-      refused: "Claude couldn't work with this text.",
+      busy: 'The AI is busy right now. Try again in a minute.',
+      refused: "The AI couldn't work with this text.",
       network: 'No connection. Check your internet and try again.',
       failed: 'Something went wrong. Try again.',
     },
@@ -1077,6 +1137,11 @@ function english(profile: Profile): Dict {
     resetProgress: 'Start over',
     deletePage: 'Delete part',
     deletePageConfirm: 'Delete this part?',
+    pageDeleted: 'Part deleted',
+    undo: 'Undo',
+    pageRestored: 'Part restored',
+    subjectDeleted: 'Subject deleted',
+    subjectRestored: 'Subject restored',
     saved: 'Saved',
     listen: 'Listen',
 
@@ -1098,7 +1163,7 @@ function english(profile: Profile): Dict {
     sound: 'Nature sounds',
     howItWorks: 'How does it work?',
     howItWorksBody:
-      'Every part you study comes back after 2, 3, 7, 14, 30 and 60 days. Right moves it up a step, close keeps it with a shorter wait, wrong brings it back tomorrow and starts over. All your data stays on your device.',
+      'Every part you study comes back after 2, 3, 7, 14, 30 and 60 days. Right moves it up a step, close keeps it with a shorter wait, wrong brings it back tomorrow and starts over. When you sign in, your data is saved to your account and opens on any device; without an account it stays on this device only.',
     minutesShort: (n) => `${n} min`,
 
     today: 'today',
@@ -1129,6 +1194,7 @@ function english(profile: Profile): Dict {
     },
     combo: (n) => `${n} right in a row`,
 
+    newUserCheer: 'Start with one part, {name}. The rest follows.',
     encouragements: [
       '{name}, fifteen minutes today beats two hours the night before the exam.',
       'Keep going, {name}. Every review makes it stick.',
@@ -1205,3 +1271,20 @@ export function formatDate(date: string, lang: Language): string {
     return date;
   }
 }
+
+/**
+ * Shown when a newer version went live while the app was open (see app-update.ts).
+ * It can appear before the student's language is known, so it carries both.
+ */
+export const UPDATE_READY = {
+  ar: {
+    title: 'فيه تحديث جديد',
+    body: 'نزلت نسخة أحدث من مذاكرة. اضغط "حدّث" عشان تفتح عليها، ودروسك وتقدّمك محفوظة.',
+    button: 'حدّث',
+  },
+  en: {
+    title: 'A new version is ready',
+    body: 'A newer version of Muthakara is out. Tap Update to open it. Your lessons and progress are saved.',
+    button: 'Update',
+  },
+} as const;

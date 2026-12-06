@@ -12,6 +12,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { HelperError, type HelperErrorCode, aiAvailable, aiSplit, type AiPart } from '@/lib/claude-helper';
 import { useApp } from '@/lib/app-context';
 import { addPages, countPages, getRecallPrefs, type NewPage } from '@/lib/db';
+import { useSaveNudge } from '@/components/save-nudge';
 import { clearPendingImages, getPendingImages } from '@/lib/import-queue';
 import { extensionOf, persistFile } from '@/lib/media';
 import { useReader } from '@/lib/reader';
@@ -116,7 +117,9 @@ export default function ImportScreen() {
     setOcr({ status: 'reading', progress: 0, text: '' });
   };
 
-  const save = async (withText: boolean) => {
+  const { guard, card: nudgeCard } = useSaveNudge();
+  const save = (withText: boolean) => guard(() => saveNow(withText));
+  const saveNow = async (withText: boolean) => {
     setSaving(true);
     try {
       const n = (await countPages(db, subjectId)) + 1;
@@ -277,6 +280,7 @@ export default function ImportScreen() {
           </View>
         ) : null}
       </Screen>
+      {nudgeCard}
     </KeyboardAvoidingView>
   );
 }

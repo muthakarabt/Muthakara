@@ -28,3 +28,8 @@ export function holdActive(): () => void {
 export function isIdle(now = Date.now()): boolean {
   return listening === 0 && now - last >= IDLE_AFTER_MS;
 }
+
+/** Milliseconds since the student last did something (0 while a passage is being read aloud). */
+export function quietFor(now = Date.now()): number {
+  return listening > 0 ? 0 : now - last;
+}

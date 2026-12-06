@@ -1,5 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
+import { useSaveNudge } from '@/components/save-nudge';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
@@ -73,6 +74,7 @@ export default function FileScreen() {
   const { subject } = useLocalSearchParams<{ subject: string }>();
   const subjectId = Number(subject);
   const db = useSQLiteContext();
+  const { guard: guardSave, card: saveNudgeCard } = useSaveNudge();
   const { s, settings } = useApp();
   const { signedIn } = useAccount();
   const { toast } = useRewards();
@@ -101,6 +103,7 @@ export default function FileScreen() {
   /** The question being fixed by the AI, and each fixed question as it was before, for going back. */
   const [fixingQ, setFixingQ] = useState<number | null>(null);
   const [beforeFixQ, setBeforeFixQ] = useState<Record<number, FoundItem>>({});
+  const [beforeFixL, setBeforeFixL] = useState<Record<number, ShownLesson>>({});
   /** Progress of "fix all": requests done of all. */
   const [fixingAll, setFixingAll] = useState<{ done: number; of: number } | null>(null);
   const alive = useRef(true);
@@ -233,7 +236,8 @@ export default function FileScreen() {
       ? { step: 'failed', reason: 'unreadable' }
       : progress;
 
-  const saveOrganized = async () => {
+  const saveOrganized = () => guardSave(saveOrganizedNow);
+  const saveOrganizedNow = async () => {
     if (state.step !== 'done') return;
     setSaving(true);
     try {
@@ -295,7 +299,8 @@ export default function FileScreen() {
   };
 
   /** The old way: each page becomes a card to look at, with no text. */
-  const saveAsPages = async () => {
+  const saveAsPages = () => guardSave(saveAsPagesNow);
+  const saveAsPagesNow = async () => {
     if (!file) return;
     setSaving(true);
     try {
@@ -343,23 +348,35 @@ export default function FileScreen() {
   };
 
   /**
-   * The questions chosen, grouped by the PDF pages they came from, a few pages per request:
-   * each request sends the photos of its pages with their questions, so the AI copies them
-   * exactly as printed. One free use per request.
+   * The lessons and questions chosen, grouped by the PDF pages they came from, a few pages per
+   * request: each request sends the photos of its pages with their lessons and questions, so the
+   * AI copies them exactly as printed. A lesson longer than FIX_QA_PAGES pages is left as it is.
+   * One free use per request.
    */
   const fixAllBatches = () => {
     if (state.step !== 'done') return [];
-    const byPage = new Map<number, number[]>();
+    const pdf = (n: number) => state.range.from + n - 1;
+    const items: { pages: number[]; q?: number; l?: number }[] = [];
     state.questions.forEach((q, i) => {
-      if (!questionPicks[i]?.include) return;
-      const pdfPage = state.range.from + q.page - 1;
-      byPage.set(pdfPage, [...(byPage.get(pdfPage) ?? []), i]);
+      if (questionPicks[i]?.include) items.push({ pages: [pdf(q.page)], q: i });
     });
-    const pages = [...byPage.keys()].sort((a, b) => a - b);
-    const batches: { pages: number[]; indices: number[] }[] = [];
-    for (let k = 0; k < pages.length; k += FIX_QA_PAGES) {
-      const chunk = pages.slice(k, k + FIX_QA_PAGES);
-      batches.push({ pages: chunk, indices: chunk.flatMap((n) => byPage.get(n) ?? []) });
+    state.lessons.forEach((l, i) => {
+      if (!lessonPicks[i]?.include || l.explain !== undefined || l.from === undefined || l.to === undefined) return;
+      const pages = Array.from({ length: l.to - l.from + 1 }, (_, k) => pdf(l.from! + k));
+      if (pages.length <= FIX_QA_PAGES) items.push({ pages, l: i });
+    });
+    items.sort((a, b) => a.pages[0] - b.pages[0]);
+    const batches: { pages: number[]; qIdx: number[]; lIdx: number[] }[] = [];
+    let cur: { pages: number[]; qIdx: number[]; lIdx: number[] } | null = null;
+    for (const it of items) {
+      const merged = new Set([...(cur?.pages ?? []), ...it.pages]);
+      if (!cur || merged.size > FIX_QA_PAGES) {
+        cur = { pages: [], qIdx: [], lIdx: [] };
+        batches.push(cur);
+      }
+      cur.pages = [...new Set([...cur.pages, ...it.pages])].sort((a, b) => a - b);
+      if (it.q !== undefined) cur.qIdx.push(it.q);
+      if (it.l !== undefined) cur.lIdx.push(it.l);
     }
     return batches;
   };
@@ -368,25 +385,35 @@ export default function FileScreen() {
     if (!file || state.step !== 'done' || fixingAll || fixingQ !== null) return;
     const batches = fixAllBatches();
     if (batches.length === 0) return;
-    const original = state.questions;
+    const originalQ = state.questions;
+    const originalL = state.lessons;
     setFixingAll({ done: 0, of: batches.length });
     try {
       for (let b = 0; b < batches.length; b++) {
-        const { pages, indices } = batches[b];
+        const { pages, qIdx, lIdx } = batches[b];
         const images: string[] = [];
         for (const n of pages) {
           const url = await engine.pageImage(file.uri, n);
           images.push(url.slice(url.indexOf(',') + 1));
         }
-        const current = indices.map((i) => original[i]);
         const fixed = await aiFixQuestions(
-          current.map((q) => ({ question: q.question, answer: q.answer })),
+          [
+            ...qIdx.map((i) => ({ question: originalQ[i].question, answer: originalQ[i].answer })),
+            ...lIdx.map((i) => ({ question: originalL[i].title, answer: originalL[i].text })),
+          ],
           images,
         );
         if (!alive.current) return;
+        const qFixed = fixed.slice(0, qIdx.length);
+        const lFixed = fixed.slice(qIdx.length);
         setBeforeFixQ((before) => {
           const next = { ...before };
-          for (const i of indices) next[i] ??= original[i];
+          for (const i of qIdx) next[i] ??= originalQ[i];
+          return next;
+        });
+        setBeforeFixL((before) => {
+          const next = { ...before };
+          for (const i of lIdx) next[i] ??= originalL[i];
           return next;
         });
         setState((st) =>
@@ -394,8 +421,14 @@ export default function FileScreen() {
             ? {
                 ...st,
                 questions: st.questions.map((x, j) => {
-                  const k = indices.indexOf(j);
-                  return k < 0 || !fixed[k] ? x : applyFix(x, fixed[k]);
+                  const k = qIdx.indexOf(j);
+                  return k < 0 || !qFixed[k] ? x : applyFix(x, qFixed[k]);
+                }),
+                lessons: st.lessons.map((x, j) => {
+                  const k = lIdx.indexOf(j);
+                  if (k < 0 || !lFixed[k]?.answer) return x;
+                  const text = lFixed[k].answer;
+                  return { ...x, text, parts: splitIntoParts(text) };
                 }),
               }
             : st,
@@ -411,9 +444,16 @@ export default function FileScreen() {
 
   const undoAllFixes = () => {
     setState((st) =>
-      st.step === 'done' ? { ...st, questions: st.questions.map((x, j) => (beforeFixQ[j] ? undoFix(x, beforeFixQ[j]) : x)) } : st,
+      st.step === 'done'
+        ? {
+            ...st,
+            questions: st.questions.map((x, j) => (beforeFixQ[j] ? undoFix(x, beforeFixQ[j]) : x)),
+            lessons: st.lessons.map((x, j) => (beforeFixL[j] ? beforeFixL[j] : x)),
+          }
+        : st,
     );
     setBeforeFixQ({});
+    setBeforeFixL({});
   };
 
   const undoFixQuestion = (i: number) => {
@@ -807,24 +847,26 @@ export default function FileScreen() {
             </Row>
           </Card>
 
+          {file && aiAvailable() && (fixAllBatches().length > 0 || Object.keys(beforeFixQ).length + Object.keys(beforeFixL).length > 0) ? (
+            <Row style={{ justifyContent: 'flex-end' }}>
+              {Object.keys(beforeFixQ).length + Object.keys(beforeFixL).length > 0 && !fixingAll ? (
+                <Button small variant="ghost" icon="arrow-undo-outline" title={s.aiFixUndoAll} onPress={undoAllFixes} />
+              ) : fixAllBatches().length > 0 ? (
+                <Button
+                  small
+                  variant="secondary"
+                  icon="sparkles-outline"
+                  title={s.aiFixAll(fixAllBatches().length)}
+                  onPress={fixAllQuestions}
+                  loading={!!fixingAll}
+                  disabled={fixingQ !== null}
+                />
+              ) : null}
+            </Row>
+          ) : null}
+
           {asked.length > 0 ? (
-            <Section
-              title={s.questionsTitle}
-              action={
-                Object.keys(beforeFixQ).length > 0 && !fixingAll ? (
-                  <Button small variant="ghost" icon="arrow-undo-outline" title={s.aiFixUndoAll} onPress={undoAllFixes} />
-                ) : file && aiAvailable() && fixAllBatches().length > 0 ? (
-                  <Button
-                    small
-                    variant="secondary"
-                    icon="sparkles-outline"
-                    title={s.aiFixAll(fixAllBatches().length)}
-                    onPress={fixAllQuestions}
-                    loading={!!fixingAll}
-                    disabled={fixingQ !== null}
-                  />
-                ) : null
-              }>
+            <Section title={s.questionsTitle}>
               {fixingAll ? (
                 <Txt variant="caption" muted>
                   {s.aiFixingAll(fixingAll.done, fixingAll.of)}
@@ -873,6 +915,7 @@ export default function FileScreen() {
           <Button variant="ghost" icon="document-outline" title={s.saveAsPages} onPress={saveAsPages} disabled={saving} />
         </Animated.View>
       ) : null}
+      {saveNudgeCard}
     </Screen>
   );
 }

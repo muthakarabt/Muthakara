@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, ZoomIn } from 'react-native-reanimated';
 
@@ -11,6 +11,8 @@ import { pickRandom } from '@/lib/i18n';
 import { playSound } from '@/lib/sound';
 import { PASS, scoreRecall } from '@/lib/recall';
 import { detectLanguage, judge, type Verdict } from '@/lib/text';
+import { getWriteStrings } from '@/lib/write-strings';
+import { MAX_RECORD_SECONDS, startRecording, transcribe, voiceAnswerEnabled, type Recording } from '@/lib/voice-answer';
 
 export type QuizOutcome = {
   /** Best result reached. */
@@ -28,7 +30,7 @@ export function gradeFor(o: QuizOutcome): 'good' | 'hard' | 'again' {
   return 'hard';
 }
 
-type Feedback = { verdict: Verdict; final: boolean; timeUp?: boolean; text: string; points?: number };
+type Feedback = { verdict: Verdict; final: boolean; timeUp?: boolean; text: string; points?: number; detail?: string; missing?: string[] };
 
 function formatClock(sec: number): string {
   const s = Math.max(0, sec);
@@ -45,12 +47,15 @@ export function Quiz({
   seconds,
   onFinish,
   successText,
+  skipLook,
 }: {
   round: SingleRound;
   seconds: number;
   onFinish: (o: QuizOutcome) => void;
   /** Shown on the "next" button after a right answer. */
   successText?: string;
+  /** The study session already showed the text ("آخر نظرة"): do not show it again first. */
+  skipLook?: boolean;
 }) {
   const { s } = useApp();
   const c = useTheme();
@@ -61,12 +66,71 @@ export function Quiz({
 
   // answers
   const [typed, setTyped] = useState('');
+  // Answer by voice (behind EXPO_PUBLIC_VOICE_ANSWER): the speech becomes text in the box, which can still be edited.
+  const [voice, setVoice] = useState<'idle' | 'recording' | 'transcribing'>('idle');
+  const recRef = useRef<Recording | null>(null);
+  const { settings } = useApp();
+  const w = getWriteStrings(settings.language, settings.gender);
+  const canSpeak = voiceAnswerEnabled();
   const [hints, setHints] = useState(0);
   const ladder = !!round.ladder;
   // The ladder first shows the whole text for a short look; the clock starts once it is hidden.
-  const [looking, setLooking] = useState(ladder);
+  const [looking, setLooking] = useState(ladder && !skipLook);
 
   const done = outcome !== null;
+
+  /** For a 'close' answer: how close, and the words still missing, so the student knows what to add. */
+  const [recSecs, setRecSecs] = useState(0);
+  useEffect(() => {
+    if (voice !== 'recording') return;
+    const started = Date.now();
+    const id = setInterval(() => setRecSecs(Math.floor((Date.now() - started) / 1000)), 500);
+    return () => clearInterval(id);
+  }, [voice]);
+
+  const stopVoice = async () => {
+    const rec = recRef.current;
+    recRef.current = null;
+    if (!rec) return;
+    setVoice('transcribing');
+    try {
+      const clip = await rec.stop();
+      const text = clip && clip.seconds >= 0.4 ? await transcribe(clip.wav, detectLanguage(round.answer)) : '';
+      if (text) setTyped(text);
+      else haptic('error');
+    } catch {
+      haptic('error');
+    } finally {
+      setVoice('idle');
+    }
+  };
+
+  const startVoice = async () => {
+    if (voice !== 'idle') return;
+    setRecSecs(0);
+    setVoice('recording');
+    try {
+      recRef.current = await startRecording(() => void stopVoice());
+      haptic('light');
+    } catch {
+      setVoice('idle');
+      haptic('error');
+    }
+  };
+
+  // The words the typed answer is missing, shown as highlighted chips under a 'close' answer.
+  const closeWords = (): string[] => {
+    if (!typed.trim()) return [];
+    const { tokens } = scoreRecall(typed, round.answer, 'verbatim');
+    return tokens.filter((t) => t.status === 'missing').map((t) => t.text).slice(0, 6);
+  };
+  const closeDetail = (): string | undefined => {
+    if (!typed.trim()) return undefined;
+    const { percent, tokens } = scoreRecall(typed, round.answer, 'verbatim');
+    const missing = tokens.filter((t) => t.status === 'missing').map((t) => t.text).slice(0, 6);
+    if (missing.length === 0) return s.closeCountOnly(percent);
+    return s.closeMissing(percent, missing.join('، '));
+  };
 
   const grade = (verdict: Verdict, timeUp = false) => {
     if (done) return;
@@ -80,14 +144,14 @@ export function Quiz({
     if (attempt === 1) {
       haptic('error');
       playSound(verdict === 'close' ? 'close' : 'wrong');
-      setFeedback({ verdict, final: false, timeUp, text: verdict === 'close' ? s.close : s.wrong });
+      setFeedback({ verdict, final: false, timeUp, text: verdict === 'close' ? s.close : s.wrong, detail: verdict === 'close' ? closeDetail() : undefined, missing: verdict === 'close' ? closeWords() : undefined });
       setAttempt(2);
       setLeft(seconds);
       return;
     }
     haptic('error');
     playSound(verdict === 'close' ? 'close' : 'wrong');
-    setFeedback({ verdict, final: true, timeUp, text: verdict === 'close' ? s.close : s.wrongFinal });
+    setFeedback({ verdict, final: true, timeUp, text: verdict === 'close' ? s.close : s.wrongFinal, detail: verdict === 'close' ? closeDetail() : undefined, missing: verdict === 'close' ? closeWords() : undefined });
     setOutcome({ verdict, firstTry: false, hints });
   };
 
@@ -106,7 +170,8 @@ export function Quiz({
   const onTimeUp = useEffectEvent(() => grade('wrong', true));
 
   useEffect(() => {
-    if (done || looking) return;
+    // seconds <= 0: no timer (the student chose it before the test).
+    if (done || looking || seconds <= 0) return;
     const started = Date.now();
     const id = setInterval(() => {
       const remaining = seconds - Math.floor((Date.now() - started) / 1000);
@@ -166,17 +231,21 @@ export function Quiz({
     <View style={{ gap: Spacing.four }}>
       <Card>
         <Row style={{ justifyContent: 'space-between' }}>
-          <Row gap={Spacing.two}>
-            <Icon name="timer-outline" size={18} color={left <= 10 && !done ? c.danger : c.textSecondary} />
-            <Txt variant="heading" color={left <= 10 && !done ? c.danger : undefined}>
-              {formatClock(left)}
-            </Txt>
-          </Row>
+          {seconds > 0 ? (
+            <Row gap={Spacing.two}>
+              <Icon name="timer-outline" size={18} color={left <= 10 && !done ? c.danger : c.textSecondary} />
+              <Txt variant="heading" color={left <= 10 && !done ? c.danger : undefined}>
+                {formatClock(left)}
+              </Txt>
+            </Row>
+          ) : null}
           <Txt variant="caption" muted>
             {prompt}
           </Txt>
         </Row>
-        <ProgressBar value={left / seconds} height={6} color={left <= 10 ? c.danger : c.primary} />
+        {seconds > 0 ? (
+          <ProgressBar value={left / seconds} height={6} color={left <= 10 ? c.danger : c.primary} />
+        ) : null}
       </Card>
 
       {question ? (
@@ -201,7 +270,7 @@ export function Quiz({
       )}
 
       {ladder && !done ? (
-        <HintLadder answer={round.answer} hints={hints} onHint={takeHint} dir={dir} />
+        <HintLadder answer={round.answer} passage={round.passage} hints={hints} onHint={takeHint} dir={dir} />
       ) : null}
 
       {!done ? (
@@ -220,6 +289,24 @@ export function Quiz({
             onSubmitEditing={finish ? undefined : checkTyped}
             returnKeyType={finish ? 'default' : 'done'}
           />
+          {canSpeak ? (
+            voice === 'recording' ? (
+              <Button
+                variant="secondary"
+                icon="stop-circle-outline"
+                title={`${w.stopSpeak} · ${w.listening(Math.min(recSecs, MAX_RECORD_SECONDS))}`}
+                onPress={() => void stopVoice()}
+              />
+            ) : (
+              <Button
+                variant="secondary"
+                icon="mic-outline"
+                title={voice === 'transcribing' ? w.transcribing : w.speak}
+                onPress={() => void startVoice()}
+                disabled={voice !== 'idle'}
+              />
+            )
+          ) : null}
           <Button title={s.check} icon="checkmark" onPress={checkTyped} disabled={!typed.trim()} />
         </View>
       ) : null}
@@ -280,10 +367,23 @@ function FeedbackBanner({ feedback }: { feedback: Feedback }) {
         <Txt variant="heading" color={l.fg}>
           {feedback.text}
         </Txt>
-        {feedback.points !== undefined ? (
+        {feedback.detail ? (
           <Txt variant="caption" color={l.fg}>
-            {s.ladderEarned(feedback.points)}
+            {feedback.detail}
           </Txt>
+        ) : null}
+        {feedback.missing?.length ? (
+          <Row gap={Spacing.two} style={{ flexWrap: 'wrap' }}>
+            {feedback.missing.map((w) => (
+              <View
+                key={w}
+                style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 99, backgroundColor: c.accentSoft ?? c.card }}>
+                <Txt variant="caption" color={c.accent}>
+                  {w}
+                </Txt>
+              </View>
+            ))}
+          </Row>
         ) : null}
       </View>
     </Animated.View>
@@ -293,11 +393,13 @@ function FeedbackBanner({ feedback }: { feedback: Feedback }) {
 /** The hint ladder: each step shows a little more of the answer and lowers the points for it. */
 function HintLadder({
   answer,
+  passage,
   hints,
   onHint,
   dir,
 }: {
   answer: string;
+  passage?: string;
   hints: number;
   onHint: () => void;
   dir: 'rtl' | 'ltr';
@@ -331,7 +433,7 @@ function HintLadder({
       {hints > 0 ? (
         <Animated.View entering={FadeIn}>
           <Txt variant="reading" dir={dir}>
-            {ladderHint(answer, hints)}
+            {ladderHint(answer, hints, passage)}
           </Txt>
         </Animated.View>
       ) : null}

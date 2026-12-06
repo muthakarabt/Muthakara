@@ -4,7 +4,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
-import { Platform, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 
 import { DatePicker } from '@/components/date-picker';
 import { RecallModePicker } from '@/components/recall-mode-picker';
@@ -32,6 +32,8 @@ import { useTheme } from '@/hooks/use-theme';
 import { useApp } from '@/lib/app-context';
 import {
   deleteSubject,
+  getSubjectSnapshot,
+  restoreSubjectSnapshot,
   getSubject,
   listPages,
   renameSubject,
@@ -46,6 +48,7 @@ import { getWriteStrings } from '@/lib/write-strings';
 import { relativeDay } from '@/lib/i18n';
 import { setPendingFile, setPendingImages } from '@/lib/import-queue';
 import { deleteFiles } from '@/lib/media';
+import { useRewards } from '@/components/rewards';
 import { daysToExam, examGap, todayStr } from '@/lib/srs';
 import { detectLanguage } from '@/lib/text';
 
@@ -54,6 +57,7 @@ export default function SubjectScreen() {
   const subjectId = Number(id);
   const db = useSQLiteContext();
   const { s, settings } = useApp();
+  const { toast } = useRewards();
   const c = useTheme();
   const [subject, setSubject] = useState<Subject | null>(null);
   const [pages, setPages] = useState<Page[]>([]);
@@ -121,7 +125,22 @@ export default function SubjectScreen() {
       cancel: s.cancel,
     });
     if (!ok) return;
-    deleteFiles(await deleteSubject(db, subjectId));
+    // Keep the rows and the files for a few seconds, so the student can undo.
+    const snap = await getSubjectSnapshot(db, subjectId);
+    const uris = await deleteSubject(db, subjectId);
+    const timer = setTimeout(() => deleteFiles(uris), 5500);
+    toast({
+      icon: 'trash-outline',
+      title: s.subjectDeleted,
+      action: {
+        label: s.undo,
+        onPress: () => {
+          clearTimeout(timer);
+          if (!snap) return;
+          void restoreSubjectSnapshot(db, snap).then(() => toast({ icon: 'checkmark-circle-outline', title: s.subjectRestored }));
+        },
+      },
+    });
     router.back();
   };
 
@@ -164,7 +183,8 @@ export default function SubjectScreen() {
         </Txt>
         <Row gap={Spacing.two}>
           <Button
-            style={{ flex: 1, backgroundColor: '#FFFFFF' }}
+            // White only when there is something to study, so an empty subject's button looks switched off.
+            style={[{ flex: 1 }, fresh > 0 && { backgroundColor: '#FFFFFF' }]}
             variant="secondary"
             icon="book-outline"
             title={s.study}
@@ -177,9 +197,19 @@ export default function SubjectScreen() {
             icon="repeat"
             title={s.review}
             disabled={due === 0}
-            onPress={() => router.push(`/review?subject=${subjectId}`)}
+            onPress={() => router.push(`/timer?subject=${subjectId}`)}
           />
         </Row>
+        {fresh === 0 ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push(`/import?subject=${subjectId}`)}
+            style={{ alignSelf: 'center', paddingVertical: 4 }}>
+            <Txt variant="caption" color="#FFFFFFDD" style={{ textDecorationLine: 'underline' }}>
+              {s.addContentFirst}
+            </Txt>
+          </Pressable>
+        ) : null}
         <Button
           variant="light"
           icon="create-outline"

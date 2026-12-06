@@ -44,6 +44,7 @@ import { playSound } from '@/lib/sound';
 import { findVoice, readAloud, stopReading } from '@/lib/speech';
 import { newPartsPerDay, todayStr } from '@/lib/srs';
 import { detectLanguage, isLongPassage } from '@/lib/text';
+import { goHome } from '@/lib/go-home';
 
 /** Parts added each time the student asks to study past today's limit. */
 const EXTRA_BATCH = 3;
@@ -141,7 +142,7 @@ export default function Study() {
         {stopped && queue.length > index ? (
           <Button variant="secondary" icon="play" title={s.study} onPress={() => setStopped(false)} />
         ) : null}
-        <Button title={s.backHome} icon="home-outline" onPress={() => router.back()} />
+        <Button title={s.backHome} icon="home-outline" onPress={goHome} />
       </Screen>
     );
   }
@@ -194,6 +195,7 @@ function TextCard({
   const [repeat, setRepeat] = useState(0);
   const [listenRun, setListenRun] = useState(0);
   const [noVoice, setNoVoice] = useState(false);
+  const [voiceReady, setVoiceReady] = useState(false);
   const [round, setRound] = useState<SingleRound | null>(null);
   const answer = page.text.trim();
   const question = page.qa ? page.question.trim() : '';
@@ -213,6 +215,7 @@ function TextCard({
         setPhase('look');
         return;
       }
+      setVoiceReady(true);
       stop = readAloud(text, {
         repeats: settings.listenRepeats,
         voice,
@@ -273,7 +276,7 @@ function TextCard({
       </Row>
 
       {phase === 'test' && round ? (
-        <Quiz round={round} seconds={settings.answerSeconds} onFinish={onDone} successText={s.memorized} />
+        <Quiz round={round} seconds={settings.answerSeconds} onFinish={onDone} successText={s.memorized} skipLook />
       ) : (
         <>
           <Card style={{ paddingVertical: Spacing.five }}>
@@ -281,7 +284,9 @@ function TextCard({
               <Animated.View entering={FadeIn} style={{ alignItems: 'center', gap: Spacing.two }}>
                 <Icon name="volume-high" size={30} color={c.primary} />
                 <Txt variant="caption" muted center>
-                  {`${s.listenHint}${repeat ? ` · ${repeat}/${settings.listenRepeats}` : ''}`}
+                  {!voiceReady
+                    ? s.preparingVoice
+                    : `${s.listenHint}${repeat ? ` · ${repeat}/${settings.listenRepeats}` : ''}`}
                 </Txt>
               </Animated.View>
             ) : (

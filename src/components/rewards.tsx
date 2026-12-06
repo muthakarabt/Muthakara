@@ -1,6 +1,6 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeInUp, FadeOutUp, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -12,7 +12,15 @@ import { addXp, getStats, type XpReason } from '@/lib/db';
 import { ACHIEVEMENTS, levelFor } from '@/lib/game';
 import { playSound } from '@/lib/sound';
 
-type Toast = { id: number; icon: IconName; title: string; subtitle?: string; big?: boolean };
+type Toast = {
+  id: number;
+  icon: IconName;
+  title: string;
+  subtitle?: string;
+  big?: boolean;
+  /** Optional button on the toast, e.g. undo. Stays a few seconds. */
+  action?: { label: string; onPress: () => void };
+};
 
 type RewardsValue = {
   /** Adds points, then announces any level-up or newly unlocked achievement. */
@@ -33,7 +41,7 @@ export function RewardsProvider({ children }: { children: ReactNode }) {
   const toast = useCallback((t: Omit<Toast, 'id'>) => {
     const id = nextId.current++;
     setToasts((prev) => [...prev.slice(-2), { ...t, id }]);
-    setTimeout(() => setToasts((prev) => prev.filter((x) => x.id !== id)), t.big ? 3200 : 1600);
+    setTimeout(() => setToasts((prev) => prev.filter((x) => x.id !== id)), t.action ? 5000 : t.big ? 3200 : 1600);
   }, []);
 
   const award = useCallback(
@@ -59,7 +67,7 @@ export function RewardsProvider({ children }: { children: ReactNode }) {
   return (
     <RewardsContext.Provider value={{ award, toast }}>
       {children}
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { paddingTop: insets.top + 56, alignItems: 'center' }]}>
+      <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { paddingTop: insets.top + 56, alignItems: 'center' }]}>
         {toasts.map((t) => (
           <Animated.View
             key={t.id}
@@ -79,6 +87,18 @@ export function RewardsProvider({ children }: { children: ReactNode }) {
               <Text style={{ color: c.text, fontFamily: Font.bold, fontSize: t.big ? 17 : 15 }}>{t.title}</Text>
               {t.subtitle ? <Text style={{ color: c.textSecondary, fontSize: 14, fontFamily: Font.regular }}>{t.subtitle}</Text> : null}
             </View>
+            {t.action ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  setToasts((prev) => prev.filter((x) => x.id !== t.id));
+                  t.action?.onPress();
+                }}
+                hitSlop={8}
+                style={{ marginStart: Spacing.two, paddingHorizontal: Spacing.three, paddingVertical: Spacing.one }}>
+                <Text style={{ color: c.accent, fontFamily: Font.bold, fontSize: 15 }}>{t.action.label}</Text>
+              </Pressable>
+            ) : null}
           </Animated.View>
         ))}
       </View>

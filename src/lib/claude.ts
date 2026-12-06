@@ -116,9 +116,11 @@ export async function writeQuestions(
 ): Promise<AiQuestion[]> {
   const ask =
     lang === 'ar'
-      ? `أنت معلم يساعد طالباً على المذاكرة. من النص التالي اكتب ${count} أسئلة متنوعة (تعريف، سبب، مقارنة، نتيجة، مثال، معلومة مهمة) تغطي أهم ما فيه، كما قد تأتي في الاختبار.
+      ? `أنت معلم يساعد طالباً على المذاكرة. من النص التالي اكتب ${count} أسئلة عن الأفكار الرئيسية في الدرس، كما قد تأتي في الاختبار.
+ركّز على الفكرة نفسها ومو على كلمة جانبية. لا تسأل عن معنى كلمة عادية في الجملة، ولا عن تفاصيل صغيرة، إلا إذا كانت مصطلحاً أساسياً في الدرس. ابدأ بالعناوين والفقرات الرئيسية، ولكل عنوان سؤال أو سؤالان.
 الجواب لكل سؤال قصير وواضح (من كلمة إلى جملتين) ومأخوذ من النص نفسه فقط، بالعربية. لا تكرر نفس الفكرة ولا تسأل عن شيء غير موجود في النص.`
-      : `You are a teacher helping a student study. From the text below write ${count} varied questions (definition, cause, comparison, result, example, key fact) covering its most important points, as they might appear in an exam.
+      : `You are a teacher helping a student study. From the text below write ${count} questions about the lesson's main ideas, as they might appear in an exam.
+Focus on the idea itself, not a side word. Do not ask the meaning of an ordinary word in a sentence, or small details, unless it is a key term of the lesson. Start from the headings and main paragraphs, one or two questions for each.
 Each answer is short and clear (a word to two sentences) and taken only from the text. Do not repeat an idea or ask about anything not in the text.`;
   const raw = await callClaude(key, model, {
     output_config: { effort: 'medium', format: { type: 'json_schema', schema: QUESTIONS_SCHEMA } },

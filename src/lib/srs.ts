@@ -9,6 +9,9 @@ export const INTERVALS = [2, 3, 7, 14, 30, 60] as const;
 /** A forgotten page comes back sooner than a fresh one: the next day, then climbs the ladder again. */
 export const AGAIN_GAP = 1;
 
+/** Quick review: the most important cards, in the order duePages gives them, when the student has little time. */
+export const QUICK_REVIEW_CARDS = 5;
+
 export const LAST_STAGE = INTERVALS.length - 1;
 
 /**

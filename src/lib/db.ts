@@ -347,11 +347,42 @@ export async function upcomingExams(db: SQLiteDatabase, today = todayStr()): Pro
  */
 export async function examPages(db: SQLiteDatabase, subjectId: number): Promise<PageWithSubject[]> {
   return db.getAllAsync<PageWithSubject>(
-    `SELECT p.*, s.title AS subject_title, s.game AS subject_game, COALESCE((SELECT r.mode FROM recall_subjects r WHERE r.subject_id = s.id), 'verbatim') AS subject_mode, s.exam_date AS subject_exam
+    `SELECT p.*, s.title AS subject_title, s.game AS subject_game, COALESCE((SELECT r.mode FROM recall_subjects r WHERE r.subject_id = s.id), 'meaning') AS subject_mode, s.exam_date AS subject_exam
      FROM pages p JOIN subjects s ON s.id = p.subject_id
      WHERE p.subject_id = ? AND ${STUDIED}
      ORDER BY p.important DESC, (p.studied_on IS NULL), p.lapses DESC, p.stage, p.position`,
     subjectId,
+  );
+}
+
+/** The subject row and all its page rows, so a delete can be undone right after. */
+export async function getSubjectSnapshot(
+  db: SQLiteDatabase,
+  id: number,
+): Promise<{ subject: Record<string, unknown>; pages: Record<string, unknown>[] } | null> {
+  const subject = await db.getFirstAsync<Record<string, unknown>>('SELECT * FROM subjects WHERE id = ?', id);
+  if (!subject) return null;
+  const pages = await db.getAllAsync<Record<string, unknown>>('SELECT * FROM pages WHERE subject_id = ?', id);
+  return { subject, pages };
+}
+
+/** Puts back a subject and its pages, with their old ids. */
+export async function restoreSubjectSnapshot(
+  db: SQLiteDatabase,
+  snap: { subject: Record<string, unknown>; pages: Record<string, unknown>[] },
+): Promise<void> {
+  await db.withTransactionAsync(async () => {
+    await restoreRow(db, 'subjects', snap.subject);
+    for (const p of snap.pages) await restoreRow(db, 'pages', p);
+  });
+}
+
+async function restoreRow(db: SQLiteDatabase, table: 'subjects' | 'pages', row: Record<string, unknown>): Promise<void> {
+  const cols = Object.keys(row);
+  const marks = cols.map(() => '?').join(', ');
+  await db.runAsync(
+    `INSERT OR REPLACE INTO ${table} (${cols.join(', ')}) VALUES (${marks})`,
+    ...(cols.map((k) => row[k]) as (string | number | null)[]),
   );
 }
 
@@ -430,7 +461,7 @@ export async function countPages(db: SQLiteDatabase, subjectId: number): Promise
 
 export async function getPage(db: SQLiteDatabase, id: number): Promise<PageWithSubject | null> {
   return db.getFirstAsync<PageWithSubject>(
-    `SELECT p.*, s.title AS subject_title, s.game AS subject_game, COALESCE((SELECT r.mode FROM recall_subjects r WHERE r.subject_id = s.id), 'verbatim') AS subject_mode FROM pages p JOIN subjects s ON s.id = p.subject_id WHERE p.id = ?`,
+    `SELECT p.*, s.title AS subject_title, s.game AS subject_game, COALESCE((SELECT r.mode FROM recall_subjects r WHERE r.subject_id = s.id), 'meaning') AS subject_mode FROM pages p JOIN subjects s ON s.id = p.subject_id WHERE p.id = ?`,
     id,
   );
 }
@@ -454,6 +485,21 @@ export async function updatePageNotes(
   } else {
     await db.runAsync('UPDATE pages SET keywords = ?, question = ? WHERE id = ?', notes.keywords, notes.question, id);
   }
+}
+
+/** The full row of a page, so a delete can be undone right after. */
+export async function getPageRow(db: SQLiteDatabase, id: number): Promise<Record<string, unknown> | null> {
+  return (await db.getFirstAsync<Record<string, unknown>>('SELECT * FROM pages WHERE id = ?', id)) ?? null;
+}
+
+/** Puts back a page row saved by getPageRow, with its old id. */
+export async function restorePageRow(db: SQLiteDatabase, row: Record<string, unknown>): Promise<void> {
+  const cols = Object.keys(row);
+  const marks = cols.map(() => '?').join(', ');
+  await db.runAsync(
+    `INSERT OR REPLACE INTO pages (${cols.join(', ')}) VALUES (${marks})`,
+    ...(cols.map((k) => row[k]) as (string | number | null)[]),
+  );
 }
 
 /** Deletes the page; returns its file uri if no other page still uses that file. */
@@ -499,7 +545,7 @@ export async function nextNewPages(
   const where = subjectId ? 'AND p.subject_id = ?' : '';
   const params: (number | string)[] = subjectId ? [subjectId, limit] : [];
   const rows = await db.getAllAsync<PageWithSubject>(
-    `SELECT p.*, s.title AS subject_title, s.game AS subject_game, COALESCE((SELECT r.mode FROM recall_subjects r WHERE r.subject_id = s.id), 'verbatim') AS subject_mode FROM pages p JOIN subjects s ON s.id = p.subject_id
+    `SELECT p.*, s.title AS subject_title, s.game AS subject_game, COALESCE((SELECT r.mode FROM recall_subjects r WHERE r.subject_id = s.id), 'meaning') AS subject_mode FROM pages p JOIN subjects s ON s.id = p.subject_id
      WHERE p.studied_on IS NULL AND ${STUDIED} ${where}
      ORDER BY s.created_at, s.id, p.important DESC, p.position${subjectId ? ' LIMIT ?' : ''}`,
     ...params,
@@ -536,7 +582,7 @@ export async function duePages(db: SQLiteDatabase, today = todayStr(), subjectId
   const where = subjectId ? 'AND p.subject_id = ?' : '';
   const params: (number | string)[] = subjectId ? [today, subjectId] : [today];
   return db.getAllAsync<PageWithSubject>(
-    `SELECT p.*, s.title AS subject_title, s.game AS subject_game, COALESCE((SELECT r.mode FROM recall_subjects r WHERE r.subject_id = s.id), 'verbatim') AS subject_mode, s.exam_date AS subject_exam
+    `SELECT p.*, s.title AS subject_title, s.game AS subject_game, COALESCE((SELECT r.mode FROM recall_subjects r WHERE r.subject_id = s.id), 'meaning') AS subject_mode, s.exam_date AS subject_exam
      FROM pages p JOIN subjects s ON s.id = p.subject_id
      WHERE p.due IS NOT NULL AND p.due <= ? AND ${STUDIED} ${where}
      ORDER BY p.important DESC, p.due, s.created_at, p.position`,
@@ -626,6 +672,17 @@ export async function studySecondsToday(db: SQLiteDatabase, today = todayStr()):
   return row?.seconds ?? 0;
 }
 
+/** Time studied from `fromDay` (YYYY-MM-DD) up to today, in seconds, on this device and the person's other devices. */
+export async function studySecondsSince(db: SQLiteDatabase, fromDay: string): Promise<number> {
+  const row = await db.getFirstAsync<{ seconds: number }>(
+    `SELECT (SELECT COALESCE(SUM(seconds), 0) FROM study_log WHERE day >= ?)
+          + (SELECT COALESCE(SUM(seconds), 0) FROM study_remote WHERE day >= ?) AS seconds`,
+    fromDay,
+    fromDay,
+  );
+  return row?.seconds ?? 0;
+}
+
 /** Consecutive days (ending today or yesterday) with any study time. */
 export async function streak(db: SQLiteDatabase, today = todayStr()): Promise<number> {
   const rows = await db.getAllAsync<{ day: string }>(
@@ -711,7 +768,7 @@ export async function gamePool(db: SQLiteDatabase, subjectId?: number): Promise<
   const where = subjectId ? 'AND p.subject_id = ?' : '';
   const params: number[] = subjectId ? [subjectId] : [];
   return db.getAllAsync<PageWithSubject>(
-    `SELECT p.*, s.title AS subject_title, s.game AS subject_game, COALESCE((SELECT r.mode FROM recall_subjects r WHERE r.subject_id = s.id), 'verbatim') AS subject_mode FROM pages p JOIN subjects s ON s.id = p.subject_id
+    `SELECT p.*, s.title AS subject_title, s.game AS subject_game, COALESCE((SELECT r.mode FROM recall_subjects r WHERE r.subject_id = s.id), 'meaning') AS subject_mode FROM pages p JOIN subjects s ON s.id = p.subject_id
      WHERE (TRIM(p.text) <> '' OR TRIM(p.keywords) <> '') AND ${STUDIED} ${where}
      ORDER BY (p.studied_on IS NULL), RANDOM() LIMIT 60`,
     ...params,
