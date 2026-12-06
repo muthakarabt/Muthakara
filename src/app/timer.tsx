@@ -5,13 +5,14 @@ import { Button, Card, Row, Screen, Txt, haptic } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useApp } from '@/lib/app-context';
 
-/** Choose how the test runs: a timer per question (set in minutes), or none. */
+/** Choose how the test runs: a timer per question (in seconds, the same unit as Settings), or none. */
 export default function TimerChoice() {
   const { subject } = useLocalSearchParams<{ subject?: string }>();
   const { s, settings } = useApp();
-  const [minutes, setMinutes] = useState(Math.max(1, Math.round(settings.answerSeconds / 60)));
+  // Starts from the Settings value, so the test uses the time the student already chose.
+  const [seconds, setSeconds] = useState(settings.answerSeconds);
 
-  const go = (seconds: number) => router.push(`/review?subject=${subject}&timer=${seconds}`);
+  const go = (chosen: number) => router.push(`/review?subject=${subject}&timer=${chosen}`);
 
   return (
     <Screen title={s.reviewSession}>
@@ -21,7 +22,7 @@ export default function TimerChoice() {
             {s.timerAsk}
           </Txt>
           <Txt variant="caption" muted center>
-            {s.timerPerQuestion(minutes)}
+            {s.seconds(seconds)}
           </Txt>
           <Row gap={Spacing.three} style={{ justifyContent: 'center' }}>
             <Button
@@ -29,7 +30,7 @@ export default function TimerChoice() {
               title="−"
               onPress={() => {
                 haptic();
-                setMinutes((m) => Math.max(1, m - 1));
+                setSeconds((n) => Math.max(15, n - 15));
               }}
             />
             <Button
@@ -37,11 +38,11 @@ export default function TimerChoice() {
               title="+"
               onPress={() => {
                 haptic();
-                setMinutes((m) => m + 1);
+                setSeconds((n) => Math.min(300, n + 15));
               }}
             />
           </Row>
-          <Button variant="accent" title={s.timerChoose} onPress={() => go(minutes * 60)} />
+          <Button variant="accent" title={s.timerChoose} onPress={() => go(seconds)} />
         </Card>
         <Card style={{ flex: 1, gap: Spacing.three }}>
           <Txt variant="heading" center>
