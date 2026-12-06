@@ -48,6 +48,9 @@ html, body { background: #f7f1e8; margin: 0; }
 #muthakara-splash img { width: 96px; height: 96px; }
 </style>`;
 const SPLASH_BODY = `<div id="muthakara-splash"><img src="/splash-loading.png" alt="Muthakara" /></div>`;
+// After a new release, the page still asks for the old JS files, which no longer exist.
+// Reload once (remembered for the tab) so the student gets the new version instead of an error.
+const RELOAD_SCRIPT = `<script>(function(){var K='muthakara-chunk-reload';function again(){if(sessionStorage.getItem(K))return;sessionStorage.setItem(K,'1');location.reload();}window.addEventListener('error',function(e){var t=e.target;if(t&&t.tagName==='SCRIPT'&&t.src)again();},true);window.addEventListener('unhandledrejection',function(e){var m=String((e.reason&&e.reason.message)||e.reason||'');if(/dynamically imported module|Loading chunk|ChunkLoadError/i.test(m))again();});})();</script>`;
 const SPLASH_SCRIPT = `<script>(function(){var s=document.getElementById('muthakara-splash');if(!s)return;var t0=Date.now();function done(){s.style.opacity='0';setTimeout(function(){s.remove()},260);}var iv=setInterval(function(){var r=document.getElementById('root');if((r&&r.innerText&&r.innerText.trim().length>0)||Date.now()-t0>8000){clearInterval(iv);done();}},100);})();</script>`;
 
 const addSplash = (dir) => {
@@ -60,7 +63,7 @@ const addSplash = (dir) => {
       const out = html
         .replace('</head>', `${SPLASH_HEAD}</head>`)
         .replace('<div id="root"', `${SPLASH_BODY}<div id="root"`)
-        .replace('</body>', `${SPLASH_SCRIPT}</body>`);
+        .replace('</body>', `${RELOAD_SCRIPT}${SPLASH_SCRIPT}</body>`);
       fs.writeFileSync(file, out);
     }
   }
