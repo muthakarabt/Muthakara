@@ -2,8 +2,8 @@
  * Review first: the student reads the question with its answer under it, then is tested on the
  * question alone (types it, or answers by voice). Then sees their mistakes highlighted, and the
  * grade follows from the score. A wrong answer shows the original after the attempt; a partly
- * right one shows only the missing words. A page without a question gets one from Claude, except
- * word-for-word texts (Quran, duaas, poetry), which are never given questions.
+ * right one shows only the missing words. A page without a question gets one from Claude, which
+ * leaves it empty for the Quran and duaas (learnt by repetition only).
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
@@ -48,7 +48,6 @@ export function ReviewTest({
   const w = useMemo(() => getWriteStrings(settings.language, settings.gender), [settings.language, settings.gender]);
   const answer = page.text.trim();
   const storedQuestion = page.qa ? page.question.trim() : '';
-  const verbatimSubject = (page.subject_mode ?? 'verbatim') === 'verbatim';
   const [madeQuestion, setMadeQuestion] = useState('');
   const question = storedQuestion || madeQuestion;
   // School: the answer must be word for word. University: a question is judged by meaning
@@ -73,9 +72,9 @@ export function ReviewTest({
   const recRef = useRef<Recording | null>(null);
   const canSpeak = useMemo(() => voiceAnswerEnabled(), []);
 
-  // A page without a question gets one from Claude (not for word-for-word texts).
+  // A page without a question gets one from Claude, which also decides when a text is learnt by repetition only (Quran, duas).
   useEffect(() => {
-    if (storedQuestion || verbatimSubject || !aiAvailable() || !signedIn) return;
+    if (storedQuestion || !aiAvailable() || !signedIn) return;
     let live = true;
     aiNotes(answer)
       .then((r) => {
@@ -85,7 +84,7 @@ export function ReviewTest({
     return () => {
       live = false;
     };
-  }, [answer, storedQuestion, verbatimSubject, signedIn]);
+  }, [answer, storedQuestion, signedIn]);
 
   useEffect(
     () => () => {

@@ -49,7 +49,7 @@ Write keywords and questions in the same language as the passage. For Arabic use
 const NOTES_SYSTEM = `You help a student memorise one short study passage (Arabic or English) with spaced repetition.
 Write:
 - "keywords": the 2 to 5 key terms of the passage, one per line (separated by "\n"). Write each term IN FULL: whole words and the whole term (e.g. "التنفس الخلوي", never "التنفس" alone or a cut word). After each term put ": " and a short, clear definition of it in one sentence, taken from the passage (do not add information that is not in it).
-- "question": one short question whose answer is the main fact of the passage.
+- "question": one short question whose answer is the main fact of the passage. If the passage is the Quran, a dua (supplication) or the words of a hadith that must be learnt word for word, write an empty string instead: those are learnt by repetition, never by questions. Poetry, stories and other texts do get a question (for example, what the poet says about a topic).
 Use the same language as the passage. For Arabic use clear Modern Standard Arabic.`;
 
 const JUDGE_SYSTEM = `You check a student's attempt to recall a study line from memory.
