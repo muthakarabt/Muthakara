@@ -18,7 +18,7 @@
  *   5 free hours this needs the Speech resource on the paid tier (S0), about $1 an hour;
  * - STT_ALERT_SECONDS (default 162,000 = 45 hours) tells the owner once a month (../lib/voice-alert.ts);
  * - STT_FREE_MONTHLY_SECONDS (default 300 = 5 minutes) per account a month without a subscription;
- *   subscribers have no per-account limit;
+ * - STT_SUBSCRIBER_DAILY_SECONDS (default 3600 = 1 hour) per subscriber a day;
  * - each recording is at most 60 seconds (Azure's limit for short audio).
  */
 import { getStore } from '@netlify/blobs';
@@ -64,6 +64,11 @@ export default async (req: Request): Promise<Response> => {
   const mine = `${month}/user/${gate.userId}`;
   const myUsed = free ? Number(await usage.get(mine)) || 0 : 0;
   if (free && myUsed + seconds > num('STT_FREE_MONTHLY_SECONDS', 300)) return json(402, { error: 'voice_free_used' });
+  // Subscribers: one hour of recitation a day (the owner's decision). Unlimited accounts are exempt.
+  const paid = !free && !gate.unlimited;
+  const dayKey = `${new Date().toISOString().slice(0, 10)}/user/${gate.userId}`;
+  const myDay = paid ? Number(await usage.get(dayKey)) || 0 : 0;
+  if (paid && myDay + seconds > num('STT_SUBSCRIBER_DAILY_SECONDS', 3600)) return json(429, { error: 'daily_limit' });
 
   let res: Response;
   try {
@@ -85,6 +90,7 @@ export default async (req: Request): Promise<Response> => {
   // Azure counts the audio it received, whatever the outcome.
   await usage.set(`${month}/seconds`, String(used + seconds));
   if (free) await usage.set(mine, String(myUsed + seconds));
+  if (paid) await usage.set(dayKey, String(myDay + seconds));
   await checkVoiceHours(month, used, used + seconds);
   if (!res.ok) {
     console.error('Azure speech to text failed', res.status);
