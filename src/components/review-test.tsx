@@ -41,14 +41,15 @@ export function ReviewTest({
   /** The old way: reveal and rate yourself. */
   onQuick: () => void;
 }) {
-  const { s } = useApp();
+  const { s, settings } = useApp();
   const c = useTheme();
   const d = useDirection();
   const { signedIn } = useAccount();
   const answer = page.text.trim();
   const question = page.qa ? page.question.trim() : '';
-  // Questions are judged by meaning; passages by the subject's own mode.
-  const mode = question ? 'meaning' : (page.subject_mode ?? 'verbatim');
+  // School: the answer must be word for word. University: a question is judged by meaning (understanding),
+  // passages follow the subject's own mode.
+  const mode = settings.profile === 'school' ? 'verbatim' : question ? 'meaning' : (page.subject_mode ?? 'verbatim');
   const pass = DEFAULT_PASS[mode];
   const dir = detectLanguage(answer) === 'ar' ? 'rtl' : 'ltr';
 
@@ -132,6 +133,14 @@ export function ReviewTest({
   if (reading) {
     return (
       <Animated.View entering={FadeInDown} style={{ gap: Spacing.three }}>
+        {question ? (
+          <Card tone="accent" style={{ alignItems: 'center' }}>
+            <Icon name="help-circle-outline" size={30} color={c.accent} />
+            <Txt variant="title" center dir={dir}>
+              {question}
+            </Txt>
+          </Card>
+        ) : null}
         <Card>
           <Txt variant="caption" muted>
             {s.reviewOriginal}
