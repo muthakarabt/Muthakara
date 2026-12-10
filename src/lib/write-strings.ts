@@ -41,6 +41,8 @@ function arabic(f: boolean) {
     listening: (sec: number) => `أسمعك… ${sec} ث`,
     transcribing: 'نحوّل كلامك لنص…',
     spokenHint: 'هذا اللي فهمناه من صوتك. التصحيح بالمعنى والكلمات المهمة، مو بالنطق. الصوت ما ينحفظ.',
+    missingLabel: 'الناقص:',
+    editInWriting: g('عدّلها بالكتابة', 'عدّليها بالكتابة'),
     heardNothing: g('ما سمعنا كلام واضح. جرّب مرة ثانية أقرب للمايك.', 'ما سمعنا كلام واضح. جرّبي مرة ثانية أقرب للمايك.'),
     voiceErrors: {
       mic_denied: 'المايك مقفل. اسمح للموقع يستخدم المايك من إعدادات المتصفح.',
@@ -124,6 +126,8 @@ function english(): WriteDict {
     listening: (sec: number) => `Listening… ${sec}s`,
     transcribing: 'Turning your voice into text…',
     spokenHint: 'This is what we heard. It is graded by meaning and key words, not pronunciation. The audio is not saved.',
+    missingLabel: 'Missing:',
+    editInWriting: 'Fix it by typing',
     heardNothing: 'We did not hear clear speech. Try again closer to the mic.',
     voiceErrors: {
       mic_denied: 'The microphone is blocked. Allow this site to use it in your browser settings.',
