@@ -1,7 +1,7 @@
 /**
- * Review, test first: the student answers from memory (types it), then sees the original
- * with their mistakes highlighted, and the grade follows from the score. A "take a look first"
- * button shows the part before answering; a part looked at can be "hard" at best.
+ * Review first: the student reads the answer, then is tested on the question alone (types it),
+ * then sees their mistakes highlighted, and the grade follows from the score. The original is shown
+ * after the attempt only when the answer was not fully right.
  * Question cards are graded by meaning (Claude decides unclear answers, without spending a
  * free use); passages follow the subject's mode (word for word or meaning).
  * A small "I recited it in my head" button keeps the old quick way: reveal, then rate.
@@ -53,8 +53,10 @@ export function ReviewTest({
   const dir = detectLanguage(answer) === 'ar' ? 'rtl' : 'ltr';
 
   const [typed, setTyped] = useState('');
-  const [looking, setLooking] = useState(false);
-  const [looked, setLooked] = useState(false);
+  // Review first: the student reads the answer, then is tested on the question alone.
+  const [reading, setReading] = useState(true);
+  // Reading first is no longer a penalty: the grade is not capped.
+  const looked = false;
   const [checking, setChecking] = useState(false);
   const [checked, setChecked] = useState<Checked | null>(null);
 
@@ -111,6 +113,26 @@ export function ReviewTest({
           </Txt>
         </Card>
         <Card>
+          {checked.grade !== 'good' ? (
+            <>
+              <Txt variant="caption" muted>
+                {s.reviewOriginal}
+              </Txt>
+              <Txt variant="reading" dir={dir} style={{ textAlign: d.alignFor(dir) }}>
+                {answer}
+              </Txt>
+            </>
+          ) : null}
+        </Card>
+        <Button icon="arrow-forward" title={s.reviewNext} onPress={() => onGrade(checked.grade)} />
+      </Animated.View>
+    );
+  }
+
+  if (reading) {
+    return (
+      <Animated.View entering={FadeInDown} style={{ gap: Spacing.three }}>
+        <Card>
           <Txt variant="caption" muted>
             {s.reviewOriginal}
           </Txt>
@@ -118,7 +140,7 @@ export function ReviewTest({
             {answer}
           </Txt>
         </Card>
-        <Button icon="arrow-forward" title={s.reviewNext} onPress={() => onGrade(checked.grade)} />
+        <Button icon="arrow-forward" title={s.reviewHideTest} onPress={() => setReading(false)} />
       </Animated.View>
     );
   }
@@ -132,55 +154,27 @@ export function ReviewTest({
         </Txt>
       </Card>
 
-      {looking ? (
-        <Card>
-          <Txt variant="reading" dir={dir} style={{ textAlign: d.alignFor(dir) }}>
-            {answer}
-          </Txt>
-          <Button variant="secondary" icon="eye-off-outline" title={s.reviewHideTest} onPress={() => setLooking(false)} />
-        </Card>
-      ) : (
-        <>
-          <Input
-            value={typed}
-            onChangeText={setTyped}
-            placeholder={s.reviewTypeHere}
-            multiline
-            dir={dir}
-            style={{ minHeight: 110, textAlignVertical: 'top' }}
-          />
-          <Button
-            icon="checkmark"
-            title={s.reviewCheck}
-            loading={checking}
-            disabled={typed.trim().length === 0}
-            onPress={() => check()}
-          />
-          <Row gap={Spacing.two}>
-            <View style={{ flex: 1 }}>
-              <Button
-                small
-                variant="ghost"
-                icon="eye-outline"
-                title={s.reviewLookFirst}
-                onPress={() => {
-                  setLooked(true);
-                  setLooking(true);
-                }}
-              />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Button small variant="ghost" icon="help-outline" title={s.reviewDontKnow} onPress={() => check(true)} />
-            </View>
-          </Row>
-          {looked ? (
-            <Txt variant="caption" muted center>
-              {s.reviewLookedNote}
-            </Txt>
-          ) : null}
-          <Button small variant="ghost" title={s.reviewQuick} onPress={onQuick} />
-        </>
-      )}
+      <Input
+        value={typed}
+        onChangeText={setTyped}
+        placeholder={s.reviewTypeHere}
+        multiline
+        dir={dir}
+        style={{ minHeight: 110, textAlignVertical: 'top' }}
+      />
+      <Button
+        icon="checkmark"
+        title={s.reviewCheck}
+        loading={checking}
+        disabled={typed.trim().length === 0}
+        onPress={() => check()}
+      />
+      <Row gap={Spacing.two}>
+        <View style={{ flex: 1 }}>
+          <Button small variant="ghost" icon="help-outline" title={s.reviewDontKnow} onPress={() => check(true)} />
+        </View>
+      </Row>
+      <Button small variant="ghost" title={s.reviewQuick} onPress={onQuick} />
     </Animated.View>
   );
 }
