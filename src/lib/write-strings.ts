@@ -43,6 +43,7 @@ function arabic(f: boolean) {
     spokenHint: 'هذا اللي فهمناه من صوتك. التصحيح بالمعنى والكلمات المهمة، مو بالنطق. الصوت ما ينحفظ.',
     missingLabel: 'الناقص:',
     editInWriting: g('عدّلها بالكتابة', 'عدّليها بالكتابة'),
+    noQuestions: g('القرآن والدعاء ما لهم أسئلة. احفظها بالتكرار، أو سمّعها لي وأنا أصحح.', 'القرآن والدعاء ما لهم أسئلة. احفظيها بالتكرار، أو سمّعيها لي وأنا أصحح.'),
     heardNothing: g('ما سمعنا كلام واضح. جرّب مرة ثانية أقرب للمايك.', 'ما سمعنا كلام واضح. جرّبي مرة ثانية أقرب للمايك.'),
     voiceErrors: {
       mic_denied: 'المايك مقفل. اسمح للموقع يستخدم المايك من إعدادات المتصفح.',
@@ -128,6 +129,7 @@ function english(): WriteDict {
     spokenHint: 'This is what we heard. It is graded by meaning and key words, not pronunciation. The audio is not saved.',
     missingLabel: 'Missing:',
     editInWriting: 'Fix it by typing',
+    noQuestions: 'The Quran and duas have no questions. Learn them by repetition, or recite them to me and I will correct you.',
     heardNothing: 'We did not hear clear speech. Try again closer to the mic.',
     voiceErrors: {
       mic_denied: 'The microphone is blocked. Allow this site to use it in your browser settings.',

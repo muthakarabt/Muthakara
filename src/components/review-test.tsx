@@ -49,6 +49,8 @@ export function ReviewTest({
   const answer = page.text.trim();
   const storedQuestion = page.qa ? page.question.trim() : '';
   const [madeQuestion, setMadeQuestion] = useState('');
+  // Claude left the question empty on purpose (Quran, duas): say so to the student.
+  const [noQuestion, setNoQuestion] = useState(false);
   const question = storedQuestion || madeQuestion;
   // School: the answer must be word for word. University: a question is judged by meaning
   // (understanding); passages follow the subject's own mode.
@@ -78,7 +80,9 @@ export function ReviewTest({
     let live = true;
     aiNotes(answer)
       .then((r) => {
-        if (live && r.question.trim()) setMadeQuestion(r.question.trim());
+        if (!live) return;
+        if (r.question.trim()) setMadeQuestion(r.question.trim());
+        else setNoQuestion(true);
       })
       .catch(() => {});
     return () => {
@@ -232,6 +236,11 @@ export function ReviewTest({
             {answer}
           </Txt>
         </Card>
+        {noQuestion && !storedQuestion ? (
+          <Txt variant="caption" muted center>
+            {w.noQuestions}
+          </Txt>
+        ) : null}
         <Button icon="arrow-forward" title={s.reviewHideTest} onPress={() => setReading(false)} />
       </Animated.View>
     );
