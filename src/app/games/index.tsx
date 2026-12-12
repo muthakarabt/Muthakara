@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Animated, { ZoomIn } from 'react-native-reanimated';
 
 import { Quiz, type QuizOutcome } from '@/components/quiz';
+import { RepeatSteps } from '@/components/repeat-steps';
 import { useRewards } from '@/components/rewards';
 import { Button, Empty, GradientCard, Icon, Pill, ProgressBar, Screen, Txt } from '@/components/ui';
 import { useSingleFlight } from '@/hooks/use-single-flight';
@@ -122,6 +123,8 @@ export default function Games() {
   return (
     <Screen title={title} right={<Pill tone="sky" text={`${index + 1}/${session.steps.length}`} />}>
       <ProgressBar value={index / session.steps.length} color={c.sky} height={6} />
+      {/* The memorising steps live here, before the student tests themself (owner's call, 12 Dec). */}
+      {index === 0 ? <RepeatSteps title={s.memorizeSteps} /> : null}
       <Quiz
         key={`${run}-${index}`}
         round={step}

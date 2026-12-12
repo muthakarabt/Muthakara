@@ -36,7 +36,7 @@ export default function NewSubject() {
 
   return (
     <Screen
-      title={s.newSubject}
+      title={s.newSubjectTitle}
       footer={<Button title={s.create} icon="add-circle-outline" onPress={create} disabled={!title.trim()} />}>
       <Input
         label={s.subjectTitle}

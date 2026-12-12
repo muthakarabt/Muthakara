@@ -55,6 +55,7 @@ export const SYNCED_SETTINGS = [
   'reminderMinute',
   'sound',
   'aiCloud',
+  'aiWelcomeSeen',
   'aiModel',
   'breaksEnabled',
   'focusMinutes',

@@ -86,6 +86,8 @@ export type Settings = {
   reminderPrompted: boolean;
   /** Use the app's built-in AI (Claude) to read photos and write questions. */
   aiCloud: boolean;
+  /** The one-time note about the free AI uses was shown to this account. */
+  aiWelcomeSeen: boolean;
   /** Random id for the built-in AI's daily allowance; not linked to the person. */
   deviceId: string;
   /** Which Claude model reads photos and writes questions when the key is an Anthropic one. */
@@ -113,6 +115,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sound: true,
   reminderPrompted: false,
   aiCloud: true,
+  aiWelcomeSeen: false,
   deviceId: '',
   aiModel: 'claude-opus-5-5',
   aiCode: '',
@@ -284,7 +287,9 @@ export async function getSettings(db: SQLiteDatabase): Promise<Settings> {
   // Older versions could keep a personal AI key here. AI now runs only on the server, so remove it.
   if (rows.some((r) => r.key === 'aiKey')) await db.runAsync("DELETE FROM settings WHERE key = 'aiKey'");
   const stored = Object.fromEntries(rows.filter((r) => r.key !== 'aiKey').map((r) => [r.key, JSON.parse(r.value)]));
-  return { ...DEFAULT_SETTINGS, ...stored };
+  // The AI switch left the settings screen (owner's call, 12 Dec): AI reading is always on,
+  // also for anyone who had switched it off before.
+  return { ...DEFAULT_SETTINGS, ...stored, aiCloud: true };
 }
 
 export async function saveSettings(db: SQLiteDatabase, patch: Partial<Settings>): Promise<void> {
@@ -510,6 +515,38 @@ export async function deletePage(db: SQLiteDatabase, id: number): Promise<string
   await dropUnusedMedia(db);
   const others = await db.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM pages WHERE uri = ?', page.uri);
   return (others?.n ?? 0) === 0 ? page.uri : null;
+}
+
+/** Page rows as they are, so a delete of several parts can be undone right after. */
+export async function getPagesSnapshot(db: SQLiteDatabase, ids: number[]): Promise<Record<string, unknown>[]> {
+  if (!ids.length) return [];
+  return db.getAllAsync<Record<string, unknown>>(
+    `SELECT * FROM pages WHERE id IN (${ids.map(() => '?').join(', ')})`,
+    ...ids,
+  );
+}
+
+/** Puts back page rows taken by getPagesSnapshot, with their old ids. */
+export async function restorePages(db: SQLiteDatabase, rows: Record<string, unknown>[]): Promise<void> {
+  await db.withTransactionAsync(async () => {
+    for (const p of rows) await restoreRow(db, 'pages', p);
+  });
+}
+
+/** Deletes several pages; returns the file uris no other page still uses. */
+export async function deletePages(db: SQLiteDatabase, ids: number[]): Promise<string[]> {
+  if (!ids.length) return [];
+  const marks = ids.map(() => '?').join(', ');
+  const uris = await db.getAllAsync<{ uri: string }>(`SELECT DISTINCT uri FROM pages WHERE id IN (${marks})`, ...ids);
+  await db.runAsync(`DELETE FROM pages WHERE id IN (${marks})`, ...ids);
+  await dropUnusedMedia(db);
+  const unused: string[] = [];
+  for (const { uri } of uris) {
+    if (!uri) continue;
+    const others = await db.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM pages WHERE uri = ?', uri);
+    if ((others?.n ?? 0) === 0) unused.push(uri);
+  }
+  return unused;
 }
 
 export async function setPageImportant(db: SQLiteDatabase, id: number, important: boolean): Promise<void> {

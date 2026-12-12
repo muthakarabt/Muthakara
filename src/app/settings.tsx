@@ -242,7 +242,8 @@ export default function Settings() {
                   <Txt>{s.aiSubscribed}</Txt>
                 ) : (
                   <>
-                    <Txt>{ai === null ? '…' : s.aiFreeLeft(ai.left)}</Txt>
+                    {/* No count of the free uses (owner's call, 12 Dec): only a clear line once they are finished. */}
+                    {ai?.left === 0 ? <Txt bold>{s.aiFreeUsed}</Txt> : null}
                     <Txt variant="caption" muted>
                       {s.aiFreeHint}
                     </Txt>
@@ -275,25 +276,9 @@ export default function Settings() {
         )}
       </Card>
 
-      <Section title={s.aiSettingsTitle}>
-        <Card>
-          <Row align="flex-start">
-            <IconBadge icon="sparkles-outline" size={36} tone="accent" />
-            <View style={{ flex: 1, gap: 2 }}>
-              <Txt bold>{s.aiCloudLabel}</Txt>
-              <Txt variant="caption" muted>
-                {s.aiCloudBody}
-              </Txt>
-            </View>
-            <Switch
-              value={settings.aiCloud}
-              onValueChange={(v) => updateSettings({ aiCloud: v })}
-              trackColor={{ true: c.primary }}
-            />
-          </Row>
-        </Card>
-      </Section>
+      {/* The AI reading switch is gone from the student's settings (owner's call, 12 Dec); AI stays on inside. */}
 
+      {/* Backup stays: a file copy of the materials for a deleted account or a new device. */}
       <Section title={s.backupTitle}>
         <BackupCard />
       </Section>

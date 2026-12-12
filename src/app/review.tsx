@@ -167,8 +167,8 @@ export default function Review() {
         {subjectId ? (
           <Button
             variant="secondary"
-            icon="game-controller-outline"
-            title={s.play}
+            icon="school-outline"
+            title={s.gamesTitle}
             onPress={() => router.replace(`/games?subject=${subjectId}`)}
           />
         ) : null}
@@ -178,7 +178,8 @@ export default function Review() {
   }
 
   return (
-    <Screen title={`${title} · ${s.of(index + 1, queue.length)}`}>
+    // No "x of 24" in the title (owner's call, 12 Dec); the bar shows how far along it is.
+    <Screen title={title}>
       <ProgressBar value={index / queue.length} color={c.accent} />
       {breaks.enabled ? (
         <Txt variant="caption" muted center>

@@ -9,7 +9,6 @@ import { GoalClock, useStudyClock } from '@/components/goal-clock';
 import { PageView } from '@/components/page-view';
 import { Quiz, type QuizOutcome } from '@/components/quiz';
 import { ExplainCard } from '@/components/explain-card';
-import { RepeatSteps } from '@/components/repeat-steps';
 import { useRewards } from '@/components/rewards';
 import {
   Button,
@@ -43,7 +42,7 @@ import { splitPoints } from '@/lib/points';
 import { playSound } from '@/lib/sound';
 import { findVoice, readAloud, stopReading } from '@/lib/speech';
 import { newPartsPerDay, todayStr } from '@/lib/srs';
-import { detectLanguage, isLongPassage } from '@/lib/text';
+import { detectLanguage } from '@/lib/text';
 import { goHome } from '@/lib/go-home';
 
 /** Parts added each time the student asks to study past today's limit. */
@@ -307,7 +306,7 @@ function TextCard({
             </Txt>
           </Card>
           {phase === 'look' && page.explain ? <ExplainCard text={page.explain} /> : null}
-          {phase === 'look' && isLongPassage(answer) ? <RepeatSteps /> : null}
+          {/* The memorising steps moved to "اختبر وثبّت" inside the subject (owner's call, 12 Dec). */}
           {noVoice ? (
             <Card tone="warning">
               <Txt variant="caption">{s.noVoice(lang, Platform.OS)}</Txt>

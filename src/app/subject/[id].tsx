@@ -31,7 +31,10 @@ import { useMediaUri } from '@/hooks/use-media-uri';
 import { useTheme } from '@/hooks/use-theme';
 import { useApp } from '@/lib/app-context';
 import {
+  deletePages,
   deleteSubject,
+  getPagesSnapshot,
+  restorePages,
   getSubjectSnapshot,
   restoreSubjectSnapshot,
   getSubject,
@@ -63,6 +66,9 @@ export default function SubjectScreen() {
   const [pages, setPages] = useState<Page[]>([]);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [recall, setRecall] = useState<RecallPrefs | null>(null);
+  // Choosing parts to delete: off until the student asks for it.
+  const [selecting, setSelecting] = useState(false);
+  const [picked, setPicked] = useState<number[]>([]);
   const w = getWriteStrings(settings.language, settings.gender);
 
   const load = useCallback(async () => {
@@ -144,6 +150,33 @@ export default function SubjectScreen() {
     router.back();
   };
 
+  /** Deletes the given parts after a yes, with a few seconds to undo (like deleting a subject). */
+  const removeParts = async (ids: number[], message: string) => {
+    if (!ids.length) return;
+    const ok = await confirmAction({ title: s.delete, message, ok: s.delete, cancel: s.cancel });
+    if (!ok) return;
+    const rows = await getPagesSnapshot(db, ids);
+    const uris = await deletePages(db, ids);
+    const timer = setTimeout(() => deleteFiles(uris), 5500);
+    setSelecting(false);
+    setPicked([]);
+    await load();
+    toast({
+      icon: 'trash-outline',
+      title: s.partsDeleted,
+      action: {
+        label: s.undo,
+        onPress: () => {
+          clearTimeout(timer);
+          void restorePages(db, rows).then(async () => {
+            await load();
+            toast({ icon: 'checkmark-circle-outline', title: s.partsRestored });
+          });
+        },
+      },
+    });
+  };
+
   const saveName = async () => {
     if (renaming?.trim()) await renameSubject(db, subjectId, renaming.trim());
     setRenaming(null);
@@ -192,8 +225,9 @@ export default function SubjectScreen() {
             onPress={() => router.push(`/study?subject=${subjectId}`)}
           />
           <Button
-            style={{ flex: 1 }}
-            variant="accent"
+            // Same look as "ذاكر": white when there is something to review, so it reads on the green card.
+            style={[{ flex: 1 }, due > 0 && { backgroundColor: '#FFFFFF' }]}
+            variant="secondary"
             icon="repeat"
             title={s.review}
             disabled={due === 0}
@@ -219,8 +253,8 @@ export default function SubjectScreen() {
         />
         <Button
           variant="light"
-          icon="game-controller-outline"
-          title={`${s.play} · ${s.gamesTitle}`}
+          icon="school-outline"
+          title={s.gamesTitle}
           disabled={!playable}
           onPress={() => router.push(`/games?subject=${subjectId}`)}
         />
@@ -274,15 +308,41 @@ export default function SubjectScreen() {
         </Section>
       ) : null}
 
-      <Section title={s.partsCount(pages.length)}>
+      <Section
+        title={s.partsCount(pages.length)}
+        action={
+          pages.length > 0 ? (
+            <Button
+              small
+              variant={selecting ? 'ghost' : 'secondary'}
+              icon={selecting ? 'close' : 'checkbox-outline'}
+              title={selecting ? s.cancel : s.selectToDelete}
+              onPress={() => {
+                setSelecting(!selecting);
+                setPicked([]);
+              }}
+            />
+          ) : undefined
+        }>
         {pages.length === 0 ? <Empty icon="leaf-outline" text={s.noPages} /> : null}
         <View style={{ gap: Spacing.two }}>
           {pages.map((p) => {
             const isDue = !!p.due && p.due <= today;
             const snippet = (p.qa ? p.question : p.text).trim();
+            const isPicked = picked.includes(p.id);
             return (
-              <Card key={p.id} onPress={() => router.push(`/page/${p.id}`)} style={{ padding: Spacing.three }}>
+              <Card
+                key={p.id}
+                onPress={() =>
+                  selecting
+                    ? setPicked((list) => (isPicked ? list.filter((x) => x !== p.id) : [...list, p.id]))
+                    : router.push(`/page/${p.id}`)
+                }
+                style={[{ padding: Spacing.three }, isPicked && { borderWidth: 2, borderColor: c.danger }]}>
                 <Row>
+                  {selecting ? (
+                    <Icon name={isPicked ? 'checkbox' : 'square-outline'} color={isPicked ? c.danger : c.textSecondary} />
+                  ) : null}
                   {p.kind === 'image' && p.uri ? (
                     <Thumb uri={p.uri} />
                   ) : (
@@ -323,7 +383,26 @@ export default function SubjectScreen() {
         </View>
       </Section>
 
-      <Button variant="danger" icon="trash-outline" title={s.deleteSubject} onPress={remove} />
+      {selecting ? (
+        <Button
+          variant="danger"
+          icon="trash-outline"
+          title={s.deleteSelected}
+          disabled={picked.length === 0}
+          onPress={() => removeParts(picked, s.deleteSelectedConfirm(picked.length))}
+        />
+      ) : null}
+
+      {pages.length > 0 ? (
+        <Button
+          variant="danger"
+          icon="trash-bin-outline"
+          title={s.deleteAll}
+          onPress={() => removeParts(pages.map((p) => p.id), s.deleteAllConfirm)}
+        />
+      ) : null}
+
+      <Button variant="ghost" icon="trash-outline" title={s.deleteSubject} onPress={remove} />
 
     </Screen>
   );

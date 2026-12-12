@@ -46,6 +46,7 @@ async function rpc(name: string, token: string): Promise<number | null> {
   }
 }
 
+/** `left` is the trial pool (20) during the trial month, otherwise the free pool (5). */
 export type Access = { subscribed: boolean; left: number };
 
 /** Asks the database whether the signed-in person is subscribed and how many free uses are left. */

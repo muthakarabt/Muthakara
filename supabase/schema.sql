@@ -166,6 +166,8 @@ create table if not exists public.ai_allowance (
   used integer not null default 0,
   updated_at timestamptz not null default now()
 );
+-- Uses spent during the trial month (20 in all). Kept apart from the 5 free uses.
+alter table public.ai_allowance add column if not exists trial_used integer not null default 0;
 
 alter table public.ai_allowance enable row level security;
 -- The count changes only through ai_spend_use below, never by a direct write.
@@ -176,7 +178,23 @@ drop policy if exists "own allowance: read" on public.ai_allowance;
 create policy "own allowance: read" on public.ai_allowance
   for select to authenticated using (user_id = (select auth.uid()));
 
--- How many free AI uses are left (5 per account).
+-- Whether the signed-in person is in the trial month (a trialing subscription).
+create or replace function public.ai_trialing()
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  return exists (
+    select 1 from public.subscriptions s
+    where s.user_id = (select auth.uid()) and s.status = 'trialing'
+  );
+end;
+$$;
+
+-- How many AI uses are left: 20 in the trial month, otherwise 5 free uses per account.
 create or replace function public.ai_uses_left()
 returns integer
 language sql
@@ -184,7 +202,10 @@ stable
 security definer
 set search_path = ''
 as $$
-  select greatest(0, 5 - coalesce((select used from public.ai_allowance where user_id = (select auth.uid())), 0));
+  select case when public.ai_trialing()
+    then greatest(0, 20 - coalesce((select trial_used from public.ai_allowance where user_id = (select auth.uid())), 0))
+    else greatest(0, 5 - coalesce((select used from public.ai_allowance where user_id = (select auth.uid())), 0))
+  end;
 $$;
 
 -- Spends one free AI use and returns how many are left.
@@ -200,6 +221,12 @@ begin
   if auth.uid() is null then
     raise exception 'not signed in';
   end if;
+  if public.ai_trialing() then
+    insert into public.ai_allowance (user_id, trial_used) values (auth.uid(), 1)
+    on conflict (user_id) do update set trial_used = public.ai_allowance.trial_used + 1, updated_at = now()
+    returning trial_used into n;
+    return greatest(0, 20 - n);
+  end if;
   insert into public.ai_allowance (user_id, used) values (auth.uid(), 1)
   on conflict (user_id) do update set used = public.ai_allowance.used + 1, updated_at = now()
   returning used into n;
@@ -209,6 +236,8 @@ $$;
 
 revoke all on function public.ai_uses_left() from public, anon;
 grant execute on function public.ai_uses_left() to authenticated;
+revoke all on function public.ai_trialing() from public, anon;
+grant execute on function public.ai_trialing() to authenticated;
 revoke all on function public.ai_spend_use() from public, anon;
 grant execute on function public.ai_spend_use() to authenticated;
 
@@ -311,10 +340,11 @@ begin
     'subscribed', exists (
       select 1 from public.subscriptions s
       where s.user_id = (select auth.uid())
-        and s.status in ('active', 'trialing')
+        and s.status = 'active'
         and (s.current_period_end is null or s.current_period_end > now() - interval '1 day')
     ),
-    'left', greatest(0, 5 - coalesce((select used from public.ai_allowance where user_id = (select auth.uid())), 0))
+    'trialing', public.ai_trialing(),
+    'left', public.ai_uses_left()
   );
 end;
 $$;

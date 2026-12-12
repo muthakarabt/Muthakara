@@ -1,6 +1,7 @@
+import { Image } from 'expo-image';
 import { Redirect, router, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Platform, Text, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
@@ -28,7 +29,6 @@ import {
   reviewedTodayCount,
   studiedTodayCount,
   duePages,
-  gamePool,
   getStats,
   listSubjects,
   recentStudyDays,
@@ -40,15 +40,19 @@ import {
   type Subject,
   type SubjectSummary,
 } from '@/lib/db';
+import { useAccount } from '@/lib/account';
+import { aiAvailable } from '@/lib/claude-helper';
 import { ACHIEVEMENTS } from '@/lib/game';
+import { aiAccess } from '@/lib/supabase';
 import { formatDate, pickForDay, withName } from '@/lib/i18n';
 import { daysToExam, newPartsPerDay, reviewsPerDay, todayStr } from '@/lib/srs';
+
+const LOGO = require('../../assets/images/logo-mark.png');
 
 type HomeData = {
   subjects: SubjectSummary[];
   due: number;
   fresh: number;
-  playable: number;
   minutesToday: number;
   /** Study time this week (since Sunday), in hours. Starts from zero each week. */
   hoursWeek: number;
@@ -74,19 +78,20 @@ export default function Home() {
   const d = useDirection();
   const c = useTheme();
   const [data, setData] = useState<HomeData | null>(null);
+  const account = useAccount();
+  const showAiWelcome = useAiWelcome(account.signedIn && aiAvailable() && !settings.aiWelcomeSeen);
 
   useFocusEffect(
     useCallback(() => {
       let alive = true;
       (async () => {
         const today = todayStr();
-        const [subjects, dueAll, freshAll, doneToday, reviewedToday, pool, seconds, stats, upcoming, exams, week, weekSeconds] = await Promise.all([
+        const [subjects, dueAll, freshAll, doneToday, reviewedToday, seconds, stats, upcoming, exams, week, weekSeconds] = await Promise.all([
           listSubjects(db, today),
           duePages(db, today),
           countNewPages(db),
           studiedTodayCount(db, today),
           reviewedTodayCount(db, today),
-          gamePool(db),
           studySecondsToday(db, today),
           getStats(db, today),
           upcomingReviews(db, today, 7),
@@ -102,7 +107,6 @@ export default function Home() {
           subjects,
           due: due.length,
           fresh,
-          playable: pool.length,
           minutesToday: Math.floor(seconds / 60),
           hoursWeek: Math.round((weekSeconds / 3600) * 10) / 10,
           stats,
@@ -141,10 +145,8 @@ export default function Home() {
     <Card style={{ flex: 1 }} tone={opts.count ? opts.tone : 'card'}>
       <IconBadge icon={opts.icon} tone={opts.tone} />
       <View>
-        <Txt variant="caption" muted>
-          {opts.label}
-        </Txt>
-        <Txt variant="title">{s.partsCount(opts.count)}</Txt>
+        {/* No number next to the button (owner's call, 12 Dec). */}
+        <Txt variant="heading">{opts.label}</Txt>
       </View>
       <Button
         small
@@ -163,28 +165,15 @@ export default function Home() {
 
   return (
     <Screen>
+      {/* The approved logo sits by the app name at the top (owner's call); the name goes in the greeting. */}
       <Row style={{ justifyContent: 'space-between' }}>
-        <View
-          style={{
-            width: 52,
-            height: 52,
-            borderRadius: 18,
-            backgroundColor: c.primarySoft,
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}>
-          {name ? (
-            <Text style={{ color: c.primary, fontFamily: Font.bold, fontSize: 22 }}>{name.slice(0, 1)}</Text>
-          ) : (
-            <Icon name="book" size={24} color={c.primary} />
-          )}
-        </View>
+        <Image source={LOGO} style={{ width: 48, height: 48 }} contentFit="contain" accessibilityLabel={s.appName} />
         <View style={{ flex: 1 }}>
-          <Txt muted variant="caption">
-            {greeting}
-          </Txt>
           <Txt variant="title" numberOfLines={1}>
-            {name || s.appName}
+            {s.appName}
+          </Txt>
+          <Txt muted variant="caption" numberOfLines={1}>
+            {name ? `${greeting}${settings.language === 'ar' ? '،' : ','} ${name}` : greeting}
           </Txt>
         </View>
         <IconButton icon="settings-outline" label={s.settings} onPress={() => router.push('/settings')} />
@@ -215,6 +204,18 @@ export default function Home() {
       </Animated.View>
 
       {data ? <StreakCard streak={data.stats.streak} week={data.week} /> : null}
+
+      {showAiWelcome ? (
+        <Card tone="primary">
+          <Row>
+            <IconBadge icon="sparkles-outline" tone="primary" size={42} />
+            <Txt variant="heading" style={{ flex: 1 }}>
+              {s.aiWelcome}
+            </Txt>
+            <IconButton icon="close" size={34} label={s.cancel} onPress={() => updateSettings({ aiWelcomeSeen: true })} />
+          </Row>
+        </Card>
+      ) : null}
 
       {Platform.OS === 'web' && !settings.reminderPrompted ? (
         <Card tone="accent">
@@ -302,20 +303,7 @@ export default function Home() {
         </Animated.View>
       ) : null}
 
-      <Animated.View entering={FadeInDown.delay(200).duration(400)}>
-        <Card tone="sky" onPress={() => router.push('/games')}>
-          <Row>
-            <IconBadge icon="game-controller-outline" tone="sky" size={48} />
-            <View style={{ flex: 1 }}>
-              <Txt variant="heading">{s.gamesTitle}</Txt>
-              <Txt variant="caption" muted>
-                {data && data.playable === 0 ? s.nothingToPlay : s.gamesHint}
-              </Txt>
-            </View>
-            <Icon name={d.rtl ? 'chevron-back' : 'chevron-forward'} color={c.sky} />
-          </Row>
-        </Card>
-      </Animated.View>
+      {/* "اختبر وثبّت" lives inside each subject now, not on the home page. */}
 
       <Section
         title={s.mySubjects}
@@ -404,6 +392,23 @@ export default function Home() {
       </Section>
     </Screen>
   );
+}
+
+/**
+ * Once per account, right after signing in: the note about the 5 free AI uses.
+ * Only for an account that has not spent any yet and is not subscribed. No count is shown anywhere else.
+ */
+function useAiWelcome(wanted: boolean): boolean {
+  const [fresh, setFresh] = useState(false);
+  useEffect(() => {
+    if (!wanted) return;
+    let alive = true;
+    aiAccess().then((a) => alive && setFresh(!!a && !a.subscribed && !a.trialing && a.left >= 5));
+    return () => {
+      alive = false;
+    };
+  }, [wanted]);
+  return wanted && fresh;
 }
 
 /** Day streak: a tracking card, not a challenge. Shows the run of study days and the last week. */
