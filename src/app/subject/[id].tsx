@@ -225,8 +225,9 @@ export default function SubjectScreen() {
             onPress={() => router.push(`/study?subject=${subjectId}`)}
           />
           <Button
-            style={{ flex: 1 }}
-            variant="accent"
+            // Same look as "ذاكر": white when there is something to review, so it reads on the green card.
+            style={[{ flex: 1 }, due > 0 && { backgroundColor: '#FFFFFF' }]}
+            variant="secondary"
             icon="repeat"
             title={s.review}
             disabled={due === 0}
