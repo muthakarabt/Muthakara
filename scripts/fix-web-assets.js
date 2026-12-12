@@ -42,10 +42,10 @@ console.log(`fix-web-assets: moved assets/node_modules to assets/vendor, updated
  * (or after 8 seconds, so it never stays forever).
  */
 const SPLASH_HEAD = `<style>
-html, body { background: #f7f1e8; margin: 0; }
+html, body { background: #f4f1e5; margin: 0; }
 @media (prefers-color-scheme: dark) { html, body { background: #111418; } }
-#muthakara-splash { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #fbf6e9; z-index: 9999; transition: opacity .25s; }
-#muthakara-splash img { width: 96px; height: 96px; }
+#muthakara-splash { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #f4f1e5; z-index: 9999; transition: opacity .25s; }
+#muthakara-splash img { width: 160px; height: 160px; }
 </style>`;
 const SPLASH_BODY = `<div id="muthakara-splash"><img src="/splash-loading.png" alt="Muthakara" /></div>`;
 // After a new release, the page still asks for the old JS files, which no longer exist.

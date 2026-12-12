@@ -411,6 +411,10 @@ function useAiWelcome(wanted: boolean): boolean {
   return wanted && fresh;
 }
 
+/** The streak is the one place that uses a flame colour (owner's call, 12 Dec). */
+const FIRE = '#F26B1D';
+const FIRE_SOFT = 'rgba(242,107,29,0.14)';
+
 /** Day streak: a tracking card, not a challenge. Shows the run of study days and the last week. */
 function StreakCard({ streak, week }: { streak: number; week: boolean[] }) {
   const { s } = useApp();
@@ -420,7 +424,17 @@ function StreakCard({ streak, week }: { streak: number; week: boolean[] }) {
   return (
     <Card>
       <Row>
-        <IconBadge icon="flame" tone="accent" size={48} />
+        <View
+          style={{
+            width: 48,
+            height: 48,
+            borderRadius: 16,
+            backgroundColor: FIRE_SOFT,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}>
+          <Icon name="flame" size={25} color={FIRE} />
+        </View>
         <View style={{ flex: 1 }}>
           <Txt variant="caption" muted>
             {s.streakTitle}
@@ -445,9 +459,9 @@ function StreakCard({ streak, week }: { streak: number; week: boolean[] }) {
                   borderRadius: 17,
                   alignItems: 'center',
                   justifyContent: 'center',
-                  backgroundColor: done ? c.accent : c.muted,
+                  backgroundColor: done ? FIRE : c.muted,
                   borderWidth: isToday ? 2 : 0,
-                  borderColor: c.accent,
+                  borderColor: FIRE,
                   borderStyle: isToday && !done ? 'dashed' : 'solid',
                 }}>
                 {done ? <Icon name="flame" size={16} color="#FFFFFF" /> : null}
