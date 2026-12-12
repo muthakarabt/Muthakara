@@ -403,7 +403,7 @@ function useAiWelcome(wanted: boolean): boolean {
   useEffect(() => {
     if (!wanted) return;
     let alive = true;
-    aiAccess().then((a) => alive && setFresh(!!a && !a.subscribed && a.left >= 5));
+    aiAccess().then((a) => alive && setFresh(!!a && !a.subscribed && !a.trialing && a.left >= 5));
     return () => {
       alive = false;
     };
