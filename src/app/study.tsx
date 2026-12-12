@@ -1,6 +1,6 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, SlideInRight, ZoomIn } from 'react-native-reanimated';
 
@@ -194,6 +194,10 @@ function TextCard({
   const [phase, setPhase] = useState<Phase>('listen');
   const [repeat, setRepeat] = useState(0);
   const [listenRun, setListenRun] = useState(0);
+  const speedRef = useRef(settings.listenSpeed);
+  useEffect(() => {
+    speedRef.current = settings.listenSpeed;
+  }, [settings.listenSpeed]);
   const [noVoice, setNoVoice] = useState(false);
   const [voiceReady, setVoiceReady] = useState(false);
   const [round, setRound] = useState<SingleRound | null>(null);
@@ -218,7 +222,8 @@ function TextCard({
       setVoiceReady(true);
       stop = readAloud(text, {
         repeats: settings.listenRepeats,
-        speed: settings.listenSpeed,
+        // Read live: a speed change applies from the next part, and the reading carries on.
+        speed: () => speedRef.current,
         voice,
         onRepeat: (i) => alive && setRepeat(i),
         onDone: () => {
@@ -230,7 +235,7 @@ function TextCard({
       alive = false;
       stop();
     };
-  }, [phase, listenRun, lang, text, settings.listenRepeats, settings.listenSpeed]);
+  }, [phase, listenRun, lang, text, settings.listenRepeats]);
 
   const startTest = () => {
     stopReading();

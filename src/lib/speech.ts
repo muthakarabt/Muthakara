@@ -2,7 +2,7 @@ import * as Speech from 'expo-speech';
 import { Platform } from 'react-native';
 
 import { holdActive } from '@/lib/activity';
-import { cloudVoiceAvailable, playCloud, stopCloud } from '@/lib/cloud-voice';
+import { cloudVoiceAvailable, playCloud, speedNow, stopCloud, type Speed } from '@/lib/cloud-voice';
 import { detectLanguage } from '@/lib/text';
 
 type Voice = Speech.Voice;
@@ -77,7 +77,7 @@ function sentences(text: string): string[] {
  */
 export function readAloud(
   text: string,
-  opts: { repeats: number; speed?: number; voice?: Voice | null; onRepeat?: (i: number) => void; onDone?: () => void },
+  opts: { repeats: number; speed?: Speed; voice?: Voice | null; onRepeat?: (i: number) => void; onDone?: () => void },
 ): () => void {
   // Listening counts as studying for the study clock while it lasts.
   const release = holdActive();
@@ -96,7 +96,7 @@ export function readAloud(
 
 function readAloudInner(
   text: string,
-  opts: { repeats: number; speed?: number; voice?: Voice | null; onRepeat?: (i: number) => void; onDone?: () => void },
+  opts: { repeats: number; speed?: Speed; voice?: Voice | null; onRepeat?: (i: number) => void; onDone?: () => void },
 ): () => void {
   const lang = detectLanguage(text);
   if (cloudVoiceAvailable() && text.trim()) {
@@ -125,7 +125,7 @@ function readAloudInner(
 function deviceReadAloud(
   text: string,
   lang: 'ar' | 'en',
-  opts: { repeats: number; speed?: number; voice?: Voice | null; onRepeat?: (i: number) => void; onDone?: () => void },
+  opts: { repeats: number; speed?: Speed; voice?: Voice | null; onRepeat?: (i: number) => void; onDone?: () => void },
 ): () => void {
   const parts = sentences(text);
   let stopped = false;
@@ -143,7 +143,7 @@ function deviceReadAloud(
     Speech.speak(parts[index], {
       language: opts.voice?.language ?? (lang === 'ar' ? 'ar-SA' : 'en-US'),
       voice: opts.voice?.identifier || undefined,
-      rate: (lang === 'ar' ? 0.85 : 0.92) * (opts.speed ?? 1),
+      rate: (lang === 'ar' ? 0.85 : 0.92) * speedNow(opts.speed),
       onDone: next,
       onStopped: () => {},
       onError: next,
