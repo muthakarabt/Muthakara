@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { Redirect, router, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useState } from 'react';
@@ -45,6 +46,8 @@ import { ACHIEVEMENTS } from '@/lib/game';
 import { aiAccess } from '@/lib/supabase';
 import { formatDate, pickForDay, withName } from '@/lib/i18n';
 import { daysToExam, newPartsPerDay, reviewsPerDay, todayStr } from '@/lib/srs';
+
+const LOGO = require('../../assets/images/logo-mark.png');
 
 type HomeData = {
   subjects: SubjectSummary[];
@@ -162,28 +165,15 @@ export default function Home() {
 
   return (
     <Screen>
+      {/* The approved logo sits by the app name at the top (owner's call); the name goes in the greeting. */}
       <Row style={{ justifyContent: 'space-between' }}>
-        <View
-          style={{
-            width: 52,
-            height: 52,
-            borderRadius: 18,
-            backgroundColor: c.primarySoft,
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}>
-          {name ? (
-            <Text style={{ color: c.primary, fontFamily: Font.bold, fontSize: 22 }}>{name.slice(0, 1)}</Text>
-          ) : (
-            <Icon name="book" size={24} color={c.primary} />
-          )}
-        </View>
+        <Image source={LOGO} style={{ width: 48, height: 48 }} contentFit="contain" accessibilityLabel={s.appName} />
         <View style={{ flex: 1 }}>
-          <Txt muted variant="caption">
-            {greeting}
-          </Txt>
           <Txt variant="title" numberOfLines={1}>
-            {name || s.appName}
+            {s.appName}
+          </Txt>
+          <Txt muted variant="caption" numberOfLines={1}>
+            {name ? `${greeting}${settings.language === 'ar' ? '،' : ','} ${name}` : greeting}
           </Txt>
         </View>
         <IconButton icon="settings-outline" label={s.settings} onPress={() => router.push('/settings')} />
