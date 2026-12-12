@@ -148,7 +148,7 @@ export default function Study() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Screen title={`${s.studySession} · ${s.of(index + 1, queue.length)}`}>
+      <Screen title={s.studySession}>
         <GoalClock seconds={seconds} goal={settings.dailyMinutes * 60} />
         <Row style={{ justifyContent: 'space-between' }}>
           <Txt variant="heading" style={{ flex: 1 }} numberOfLines={1}>

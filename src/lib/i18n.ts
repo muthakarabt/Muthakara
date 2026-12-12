@@ -93,7 +93,7 @@ function arabic(f: boolean, profile: Profile) {
     upcoming: 'المراجعات الجاية',
     noUpcoming: 'ما فيه مراجعات جاية للحين.',
     settings: 'الإعدادات',
-    subjectStats: (total: number, fresh: number, due: number) => `${total} جزء · ${fresh} جديد · ${due} للمراجعة`,
+    subjectStats: (total: number, fresh: number, due: number) => `${total === 1 ? 'جزء واحد' : total === 2 ? 'جزءين' : `${total} أجزاء`} · ${fresh} جديد · ${due} للمراجعة`,
 
     // subject
     subjectTitle: `اسم ال${subjectWord}`,
@@ -293,7 +293,7 @@ function arabic(f: boolean, profile: Profile) {
     repeatSteps: [
       g('اكتبه بيدك مرة.', 'اكتبيه بيدك مرة.'),
       g('كرّره بصوت مسموع أكثر من مرة.', 'كرّريه بصوت مسموع أكثر من مرة.'),
-      g('اسمعه بزر الاستماع.', 'اسمعيه بزر الاستماع.'),
+      g('اقرأه بصوت عالٍ وأنت تشوفه.', 'اقرئيه بصوت عالٍ وأنتِ تشوفينه.'),
       g('جرّب تقوله أو تكتبه من حفظك، وبعدها اختبر نفسك.', 'جرّبي تقولينه أو تكتبينه من حفظك، وبعدها اختبري نفسك.'),
     ],
     readyForTest: g('جاهز', 'جاهزة'),
