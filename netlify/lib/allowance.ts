@@ -3,7 +3,7 @@
  *
  * - After them, AI needs an active subscription (supabase/schema.sql: subscriptions, ai_access),
  *   checked here before every AI call.
- * - Every account gets 5 free AI uses for life, kept in Supabase (supabase/schema.sql:
+ * - Every account gets its free AI uses (20 for now) for life, kept in Supabase (supabase/schema.sql:
  *   ai_uses_left / ai_spend_use). The functions check and spend them with the person's
  *   own sign-in token, so no secret Supabase key is needed here.
  * - Daily ceilings protect the Anthropic credit even if something goes wrong. They apply
@@ -15,7 +15,7 @@
  *     AI_IP_DAILY     per internet address per day, default 300
  * - AI_UNLIMITED_EMAILS (optional): comma-separated sign-in emails that never run out of free
  *   uses and skip the per-account daily ceiling, e.g. the owner while testing. The site-wide
- *   ceiling still applies. Remove the variable (and redeploy) to put them back on 5 free uses.
+ *   ceiling still applies. Remove the variable (and redeploy) to put them back on the normal free uses.
  */
 import { getStore } from '@netlify/blobs';
 
@@ -46,7 +46,6 @@ async function rpc(name: string, token: string): Promise<number | null> {
   }
 }
 
-/** `left` is the trial pool (20) during the trial month, otherwise the free pool (5). */
 export type Access = { subscribed: boolean; left: number };
 
 /** Asks the database whether the signed-in person is subscribed and how many free uses are left. */

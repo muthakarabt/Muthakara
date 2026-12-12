@@ -36,22 +36,28 @@ export async function accessToken(): Promise<string | null> {
 }
 
 /** Whether this account is subscribed and its free AI uses left, or null when signed out or offline. */
-export async function aiAccess(): Promise<{ subscribed: boolean; trialing: boolean; left: number } | null> {
+export async function aiAccess(): Promise<{ subscribed: boolean; left: number } | null> {
   if (!supabase) return null;
   const { data: session } = await supabase.auth.getSession();
   if (!session.session) return null;
   const { data, error } = await supabase.rpc('ai_access');
   if (!error && data && typeof data === 'object') {
-    const a = data as { subscribed?: unknown; trialing?: unknown; left?: unknown };
-    return {
-      subscribed: a.subscribed === true,
-      trialing: a.trialing === true,
-      left: typeof a.left === 'number' ? a.left : 0,
-    };
+    const a = data as { subscribed?: unknown; left?: unknown };
+    return { subscribed: a.subscribed === true, left: typeof a.left === 'number' ? a.left : 0 };
   }
   // Before the subscriptions part of schema.sql is in the database.
   const old = await supabase.rpc('ai_uses_left');
-  return old.error || typeof old.data !== 'number' ? null : { subscribed: false, trialing: false, left: old.data };
+  return old.error || typeof old.data !== 'number' ? null : { subscribed: false, left: old.data };
+}
+
+/**
+ * Whether new accounts can still be created (closed testing, see signup_limit in schema.sql).
+ * Null when it can't be known (offline, or the database part is not installed yet).
+ */
+export async function signupOpen(): Promise<boolean | null> {
+  if (!supabase) return null;
+  const { data, error } = await supabase.rpc('signup_open');
+  return error || typeof data !== 'boolean' ? null : data;
 }
 
 const BUCKET = 'media';

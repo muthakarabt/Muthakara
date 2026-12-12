@@ -1,5 +1,6 @@
 import type { ClaudeModel } from '@/lib/claude';
 import type { Language, Profile } from '@/lib/db';
+import { FREE_AI_USES } from '@/lib/ai-limits';
 import { daysBetween } from '@/lib/srs';
 
 export type Gender = 'm' | 'f';
@@ -521,6 +522,7 @@ function arabic(f: boolean, profile: Profile) {
     verifyCode: 'تأكيد',
     changeEmail: 'غيّر البريد',
     signInFailed: 'ما قدرنا نسجّل الدخول. تأكد من النت وجرّب مرة ثانية.',
+    signupClosed: g('التسجيل للحسابات الجديدة مقفل حاليًا. لو عندك حساب، سجّل دخولك عادي.', 'التسجيل للحسابات الجديدة مقفل حاليًا. لو عندك حساب، سجّلي دخولك عادي.'),
     codeWrong: 'الرمز غلط أو انتهى. اطلب رمز جديد.',
     signedInAs: (email: string) => `داخل بحساب ${email}`,
     syncing: 'يحفظ في حسابك…',
@@ -545,16 +547,16 @@ function arabic(f: boolean, profile: Profile) {
     accountPrivacy: 'كل شخص يشوف دروسه بس، والبيانات محمية. ما يطلع شي من جهازك إلا اللي تختاره أنت.',
     // No count is shown (owner's call, 12 Dec): only a clear line once the free uses are finished.
     aiFreeUsed: g('خلصت استخداماتك المجانية للذكاء. اشترك في مذاكرة برو وكمّل.', 'خلصت استخداماتك المجانية للذكاء. اشتركي في مذاكرة برو وكمّلي.'),
-    aiWelcome: g('عندك 5 استخدامات مجانية للذكاء، استخدمها بشكل مناسب.', 'عندك 5 استخدامات مجانية للذكاء، استخدميها بشكل مناسب.'),
+    aiWelcome: g(`عندك ${FREE_AI_USES} استخدام مجاني للذكاء، استخدمها بشكل مناسب.`, `عندك ${FREE_AI_USES} استخدام مجاني للذكاء، استخدميها بشكل مناسب.`),
     aiFreeHint: 'قراءة صورة، أو ترتيب نص، أو كتابة أسئلة: كل وحدة تحسب استخدام. القراءة على الجهاز مجانية دايمًا.',
-    aiNeedsAccount: g('سجّل دخول وتحصل على 5 استخدامات مجانية للذكاء.', 'سجّلي دخول وتحصلين على 5 استخدامات مجانية للذكاء.'),
+    aiNeedsAccount: g(`سجّل دخول وتحصل على ${FREE_AI_USES} استخدام مجاني للذكاء.`, `سجّلي دخول وتحصلين على ${FREE_AI_USES} استخدام مجاني للذكاء.`),
     aiSignIn: g('سجّل دخول', 'سجّلي دخول'),
     aiSubscribe: g('اشترك في مذاكرة برو', 'اشتركي في مذاكرة برو'),
     aiSubscribed: g('مشترك في مذاكرة برو: الذكاء مفتوح لك.', 'مشتركة في مذاكرة برو: الذكاء مفتوح لك.'),
     aiSubscribeHint: g('اشتراك شهري، وتقدر تلغيه متى ما بغيت. بعد الدفع ارجع هنا وبيتفعّل خلال دقيقة.', 'اشتراك شهري، وتقدرين تلغينه متى ما بغيتي. بعد الدفع ارجعي هنا وبيتفعّل خلال دقيقة.'),
     aiErrors: {
-      sign_in: g('سجّل دخول عشان تستخدم الذكاء. تحصل على 5 استخدامات مجانية.', 'سجّلي دخول عشان تستخدمين الذكاء. تحصلين على 5 استخدامات مجانية.'),
-      free_used: g('خلصت استخداماتك المجانية الخمسة للذكاء. اشترك في مذاكرة برو عشان تكمل، أو كمّل بالقراءة على الجهاز مجانًا.', 'خلصت استخداماتك المجانية الخمسة للذكاء. اشتركي في مذاكرة برو عشان تكملين، أو كمّلي بالقراءة على الجهاز مجانًا.'),
+      sign_in: g(`سجّل دخول عشان تستخدم الذكاء. تحصل على ${FREE_AI_USES} استخدام مجاني.`, `سجّلي دخول عشان تستخدمين الذكاء. تحصلين على ${FREE_AI_USES} استخدام مجاني.`),
+      free_used: g('خلصت استخداماتك المجانية للذكاء. اشترك في مذاكرة برو عشان تكمل، أو كمّل بالقراءة على الجهاز مجانًا.', 'خلصت استخداماتك المجانية للذكاء. اشتركي في مذاكرة برو عشان تكملين، أو كمّلي بالقراءة على الجهاز مجانًا.'),
       limit: g('طلبات كثيرة ورا بعض. جرّب بعد دقيقة.', 'طلبات كثيرة ورا بعض. جرّبي بعد دقيقة.'),
       daily_limit:
         g('خذيت نصيبك من الذكاء اليوم، وكل شي محفوظ.', 'خذيتي نصيبك من الذكاء اليوم، وكل شي محفوظ.') +
@@ -1107,6 +1109,7 @@ function english(profile: Profile): Dict {
     verifyCode: 'Confirm',
     changeEmail: 'Change email',
     signInFailed: "Couldn't sign in. Check your internet and try again.",
+    signupClosed: 'Sign-up for new accounts is closed for now. If you already have an account, sign in as usual.',
     codeWrong: 'That code is wrong or expired. Ask for a new one.',
     signedInAs: (email: string) => `Signed in as ${email}`,
     syncing: 'Saving to your account…',
@@ -1128,16 +1131,16 @@ function english(profile: Profile): Dict {
     haveAccount: 'I have an account, restore my lessons',
     accountPrivacy: 'Only you can see your lessons, and they are protected. Nothing leaves this device unless you choose it.',
     aiFreeUsed: 'Your free AI uses are finished. Subscribe to Muthakara Pro to keep going.',
-    aiWelcome: 'You have 5 free AI uses. Use them wisely.',
+    aiWelcome: `You have ${FREE_AI_USES} free AI uses. Use them wisely.`,
     aiFreeHint: 'Reading a photo, organising a text or writing questions each count as one use. Reading on the device is always free.',
-    aiNeedsAccount: 'Sign in to get 5 free AI uses.',
+    aiNeedsAccount: `Sign in to get ${FREE_AI_USES} free AI uses.`,
     aiSignIn: 'Sign in',
     aiSubscribe: 'Subscribe to Muthakara Pro',
     aiSubscribed: 'Subscribed to Muthakara Pro: AI is open for you.',
     aiSubscribeHint: 'Monthly, cancel any time. After paying, come back here and it turns on within a minute.',
     aiErrors: {
-      sign_in: 'Sign in to use the AI. You get 5 free uses.',
-      free_used: "You've used your 5 free AI uses. Subscribe to Muthakara Pro to keep going; reading on the device stays free.",
+      sign_in: `Sign in to use the AI. You get ${FREE_AI_USES} free uses.`,
+      free_used: `You've used your free AI uses. Subscribe to Muthakara Pro to keep going; reading on the device stays free.`,
       limit: 'Too many requests in a row. Try again in a minute.',
       daily_limit:
         `You've had today's share of AI, and everything is saved. It's back at ${resetClock()} your time.` +

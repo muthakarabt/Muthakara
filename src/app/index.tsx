@@ -24,6 +24,7 @@ import {
 import { Font, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useApp, useDirection } from '@/lib/app-context';
+import { FREE_AI_USES } from '@/lib/ai-limits';
 import {
   countNewPages,
   reviewedTodayCount,
@@ -403,7 +404,7 @@ function useAiWelcome(wanted: boolean): boolean {
   useEffect(() => {
     if (!wanted) return;
     let alive = true;
-    aiAccess().then((a) => alive && setFresh(!!a && !a.subscribed && !a.trialing && a.left >= 5));
+    aiAccess().then((a) => alive && setFresh(!!a && !a.subscribed && a.left >= FREE_AI_USES));
     return () => {
       alive = false;
     };

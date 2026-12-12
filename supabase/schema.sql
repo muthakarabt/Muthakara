@@ -166,8 +166,6 @@ create table if not exists public.ai_allowance (
   used integer not null default 0,
   updated_at timestamptz not null default now()
 );
--- Uses spent during the trial month (20 in all). Kept apart from the 5 free uses.
-alter table public.ai_allowance add column if not exists trial_used integer not null default 0;
 
 alter table public.ai_allowance enable row level security;
 -- The count changes only through ai_spend_use below, never by a direct write.
@@ -178,23 +176,21 @@ drop policy if exists "own allowance: read" on public.ai_allowance;
 create policy "own allowance: read" on public.ai_allowance
   for select to authenticated using (user_id = (select auth.uid()));
 
--- Whether the signed-in person is in the trial month (a trialing subscription).
-create or replace function public.ai_trialing()
-returns boolean
-language plpgsql
-stable
-security definer
+-- The free AI uses every account gets. 20 for now, for the first accounts testing the app;
+-- the owner will change this one number later (the app's text uses FREE_AI_USES in
+-- src/lib/ai-limits.ts, kept equal by a test).
+create or replace function public.ai_free_uses()
+returns integer
+language sql
+immutable
 set search_path = ''
 as $$
-begin
-  return exists (
-    select 1 from public.subscriptions s
-    where s.user_id = (select auth.uid()) and s.status = 'trialing'
-  );
-end;
+  select 20;
 $$;
+revoke all on function public.ai_free_uses() from public, anon;
+grant execute on function public.ai_free_uses() to authenticated;
 
--- How many AI uses are left: 20 in the trial month, otherwise 5 free uses per account.
+-- How many free AI uses are left (public.ai_free_uses() per account).
 create or replace function public.ai_uses_left()
 returns integer
 language sql
@@ -202,10 +198,7 @@ stable
 security definer
 set search_path = ''
 as $$
-  select case when public.ai_trialing()
-    then greatest(0, 20 - coalesce((select trial_used from public.ai_allowance where user_id = (select auth.uid())), 0))
-    else greatest(0, 5 - coalesce((select used from public.ai_allowance where user_id = (select auth.uid())), 0))
-  end;
+  select greatest(0, public.ai_free_uses() - coalesce((select used from public.ai_allowance where user_id = (select auth.uid())), 0));
 $$;
 
 -- Spends one free AI use and returns how many are left.
@@ -221,27 +214,19 @@ begin
   if auth.uid() is null then
     raise exception 'not signed in';
   end if;
-  if public.ai_trialing() then
-    insert into public.ai_allowance (user_id, trial_used) values (auth.uid(), 1)
-    on conflict (user_id) do update set trial_used = public.ai_allowance.trial_used + 1, updated_at = now()
-    returning trial_used into n;
-    return greatest(0, 20 - n);
-  end if;
   insert into public.ai_allowance (user_id, used) values (auth.uid(), 1)
   on conflict (user_id) do update set used = public.ai_allowance.used + 1, updated_at = now()
   returning used into n;
-  return greatest(0, 5 - n);
+  return greatest(0, public.ai_free_uses() - n);
 end;
 $$;
 
 revoke all on function public.ai_uses_left() from public, anon;
 grant execute on function public.ai_uses_left() to authenticated;
-revoke all on function public.ai_trialing() from public, anon;
-grant execute on function public.ai_trialing() to authenticated;
 revoke all on function public.ai_spend_use() from public, anon;
 grant execute on function public.ai_spend_use() to authenticated;
 
--- Subscriptions. After the 5 free AI uses, AI needs an active subscription.
+-- Subscriptions. After the free AI uses, AI needs an active subscription.
 -- Only the site's payment webhook writes here (with the server-only service key);
 -- people can read their own row but never change it, so the app cannot fake one.
 -- A subscription outlives a deleted account (the payment service keeps charging until the
@@ -340,10 +325,9 @@ begin
     'subscribed', exists (
       select 1 from public.subscriptions s
       where s.user_id = (select auth.uid())
-        and s.status = 'active'
+        and s.status in ('active', 'trialing')
         and (s.current_period_end is null or s.current_period_end > now() - interval '1 day')
     ),
-    'trialing', public.ai_trialing(),
     'left', public.ai_uses_left()
   );
 end;
@@ -439,3 +423,51 @@ begin
     revoke all on function public.rls_auto_enable() from public, anon, authenticated;
   end if;
 end $$;
+
+-- Closed testing: only the first accounts can be created. 13 = the 3 accounts that already
+-- existed + the first 10 testers. People who already have an account keep signing in.
+-- To open sign-up again, raise this number (or drop the trigger guard_signup).
+create or replace function public.signup_limit()
+returns integer
+language sql
+immutable
+set search_path = ''
+as $$
+  select 13;
+$$;
+revoke all on function public.signup_limit() from public, anon, authenticated;
+
+-- A yes/no the app asks before it offers sign-up. It shows nothing else about anyone.
+create or replace function public.signup_open()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select (select count(*) from auth.users) < public.signup_limit();
+$$;
+revoke all on function public.signup_open() from public;
+grant execute on function public.signup_open() to anon, authenticated;
+
+-- Refuses a new account once the limit is reached. The lock makes two sign-ups at the same
+-- moment take turns, so they cannot both take the last place.
+create or replace function public.guard_signup()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform pg_advisory_xact_lock(7102026);
+  if (select count(*) from auth.users) >= public.signup_limit() then
+    raise exception 'signups_closed' using errcode = 'P0001';
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.guard_signup() from public, anon, authenticated;
+
+drop trigger if exists guard_signup on auth.users;
+create trigger guard_signup before insert on auth.users
+  for each row execute function public.guard_signup();

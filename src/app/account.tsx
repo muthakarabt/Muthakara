@@ -19,7 +19,7 @@ import {
 } from "@/components/ui";
 import { useAccount } from "@/lib/account";
 import { useApp } from "@/lib/app-context";
-import { aiAccess, emailSignIn } from "@/lib/supabase";
+import { aiAccess, emailSignIn, signupOpen } from "@/lib/supabase";
 
 export default function AccountScreen() {
   const { s, settings } = useApp();
@@ -28,6 +28,12 @@ export default function AccountScreen() {
   const [code, setCode] = useState("");
   const [codeSentTo, setCodeSentTo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Closed testing: new accounts may be refused once the limit is reached.
+  const [signupClosed, setSignupClosed] = useState(false);
+  useEffect(() => {
+    if (account.signedIn) return;
+    signupOpen().then((open) => setSignupClosed(open === false));
+  }, [account.signedIn]);
 
   // Opened before the app was set up (from the welcome screen, or back from Google on a
   // new device): once the first sync is done, carry on to the restored lessons.
@@ -170,6 +176,12 @@ export default function AccountScreen() {
             {s.accountOptional}
           </Txt>
         </Card>
+
+        {signupClosed ? (
+          <Card tone="warning">
+            <Txt variant="caption">{s.signupClosed}</Txt>
+          </Card>
+        ) : null}
 
         <Button
           icon="logo-google"
