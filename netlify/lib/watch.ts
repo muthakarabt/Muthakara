@@ -20,7 +20,8 @@ export type Sign =
   | 'heavy_ai'
   | 'voice_hours'
   | 'bad_webhook'
-  | 'refund_open';
+  | 'refund_open'
+  | 'limit_password';
 
 export const SIGN_LABELS: Record<Sign, string> = {
   many_accounts_ip: 'حسابات كثيرة من عنوان واحد',
@@ -31,6 +32,7 @@ export const SIGN_LABELS: Record<Sign, string> = {
   voice_hours: 'ساعات الإجابة بالصوت قربت تخلص هذا الشهر',
   bad_webhook: 'رسالة دفع بتوقيع غير صحيح (مو من Polar)',
   refund_open: 'مبلغ مسترجع والاشتراك لسا شغّال: أنهه في Polar',
+  limit_password: 'كلمة سر تغيير الحد اليومي غلط',
 };
 
 const MAX_TRACKED = 50;

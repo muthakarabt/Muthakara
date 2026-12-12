@@ -17,6 +17,7 @@ import { todayStr } from '@/lib/srs';
 import { scheduleDailyReminder } from '@/lib/reminders';
 import { openCheckout } from '@/lib/subscribe';
 import { aiAccess } from '@/lib/supabase';
+import { changeOwnerLimit, loadOwnerLimit, ownerLimitEnabled, type LimitChoice } from '@/lib/daily-limit-client';
 
 export default function Settings() {
   const { settings, updateSettings, s } = useApp();
@@ -296,7 +297,78 @@ export default function Settings() {
           </Row>
         </Card>
       </Section>
+
+      {ownerLimitEnabled && account.signedIn ? <OwnerLimit /> : null}
     </Screen>
+  );
+}
+
+/** Owner-only row: the server shows it only to the owner's accounts and asks for the password on every change. */
+function OwnerLimit() {
+  const { s } = useApp();
+  const [limit, setLimit] = useState<LimitChoice | null>(null);
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      let alive = true;
+      loadOwnerLimit().then((r) => alive && setLimit(r.admin ? r.limit : null));
+      return () => {
+        alive = false;
+      };
+    }, []),
+  );
+  if (limit === null) return null;
+  const change = async (to: LimitChoice) => {
+    setBusy(true);
+    const r = await changeOwnerLimit(to, password);
+    setBusy(false);
+    // The password is never kept: cleared after every try.
+    setPassword('');
+    if (r === 'ok') {
+      setLimit(to);
+      notify(s.ownerLimitDone);
+    } else {
+      notify(
+        r === 'wrong_password'
+          ? s.ownerLimitWrong
+          : r === 'locked'
+            ? s.ownerLimitLocked
+            : r === 'not_set'
+              ? s.ownerLimitNotSet
+              : s.ownerLimitFailed,
+      );
+    }
+  };
+  return (
+    <Section title={s.ownerLimitTitle}>
+      <Card style={{ gap: Spacing.two }}>
+        <Txt bold>{s.ownerLimitNow(limit)}</Txt>
+        <Txt variant="caption" muted>
+          {s.ownerLimitHint}
+        </Txt>
+        <Input
+          label={s.ownerLimitPassword}
+          value={password}
+          onChangeText={setPassword}
+          secureTextEntry
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete="off"
+          dir="ltr"
+        />
+        {([20, 50] as const).map((n) => (
+          <Button
+            key={n}
+            variant={n === limit ? 'secondary' : 'primary'}
+            title={s.ownerLimitSet(n)}
+            loading={busy}
+            disabled={n === limit || password.length < 1}
+            onPress={() => void change(n)}
+          />
+        ))}
+      </Card>
+    </Section>
   );
 }
 
