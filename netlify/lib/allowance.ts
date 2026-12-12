@@ -22,6 +22,7 @@ import { getStore } from '@netlify/blobs';
 import { SUPABASE_KEY, SUPABASE_URL } from '../../src/lib/supabase-config.ts';
 import { bearer, signedIn } from './auth.ts';
 import { burst, clientIp } from './rate-limit.ts';
+import { currentLimit } from './daily-limit.ts';
 import { countAiUse } from './heavy-use.ts';
 import { note, seen } from './watch.ts';
 
@@ -92,21 +93,6 @@ export function examWithin(dates: unknown[], today: string, days = 7): boolean {
   });
 }
 
-/** Whether the person has an exam in the coming week, from their synced subjects (their own sign-in). */
-async function examSoon(token: string, today: string): Promise<boolean> {
-  try {
-    const res = await fetch(
-      `${SUPABASE_URL}/rest/v1/sync_records?select=exam_date:data->>exam_date&kind=eq.subject&deleted=eq.false`,
-      { headers: { apikey: SUPABASE_KEY, authorization: `Bearer ${token}` } },
-    );
-    if (!res.ok) return false;
-    const rows = (await res.json()) as { exam_date?: unknown }[];
-    return examWithin(rows.map((r) => r.exam_date), today);
-  } catch {
-    return false;
-  }
-}
-
 /** Adds one use to each counter, or returns false if any is already full. */
 async function take(keys: [string, number][]): Promise<boolean> {
   const store = getStore('ai-usage');
@@ -136,7 +122,7 @@ export async function admit(req: Request, kind: string, spendsFree = true): Prom
   const now = await access(token);
   if (now === null) return { ok: false, status: 401, error: 'sign_in' };
   const unlimited = isUnlimited(email);
-  if (!mayUseAi(now, spendsFree, unlimited)) return { ok: false, status: 402, error: 'free_used' };
+  // From 12 Dec the limit is per day (20 or 50, set by the owner), not a lifetime count of free uses.
   // Bursts first: a refused burst should not use up the day's allowance.
   const quick = await burst(req, userId, spendsFree ? 'ai' : 'check');
   if (!quick.ok) {
@@ -144,12 +130,7 @@ export async function admit(req: Request, kind: string, spendsFree = true): Prom
     return { ok: false, status: 429, error: 'limit' };
   }
   const day = new Date().toISOString().slice(0, 10);
-  let userCap = unlimited ? 0 : num('AI_USER_DAILY', 50);
-  // The week before an exam allows more; looked up only once the usual cap is reached.
-  if (userCap > 0) {
-    const used = Number(await getStore('ai-usage').get(`${day}/user/${userId}`)) || 0;
-    if (used >= userCap && (await examSoon(token, day))) userCap = num('AI_USER_DAILY_EXAM', 80);
-  }
+  const userCap = unlimited ? 0 : await currentLimit();
   const allowed = await take([
     [`${day}/total`, num('AI_TOTAL_DAILY', 1000)],
     [`${day}/${kind}`, 0],
@@ -170,5 +151,7 @@ export async function admit(req: Request, kind: string, spendsFree = true): Prom
  * Subscribers and accounts in AI_UNLIMITED_EMAILS spend nothing; they get back how many they have left.
  */
 export function spendFreeUse(gate: { token: string; unlimited: boolean; subscribed?: boolean }): Promise<number | null> {
-  return rpc(gate.unlimited || gate.subscribed ? 'ai_uses_left' : 'ai_spend_use', gate.token);
+  // Nobody spends a lifetime count any more: the daily limit in admit() is the only limit.
+  void gate.unlimited;
+  return rpc('ai_uses_left', gate.token);
 }
