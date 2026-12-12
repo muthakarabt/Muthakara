@@ -104,11 +104,12 @@ const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, 
 export function playCloud(
   text: string,
   lang: 'ar' | 'en',
-  opts: { repeats: number; onRepeat?: (i: number) => void; onDone?: () => void },
+  opts: { repeats: number; speed?: number; onRepeat?: (i: number) => void; onDone?: () => void },
 ): { started: Promise<boolean>; stop: () => void } {
   let stopped = false;
   let finishClip: (() => void) | null = null;
   const audio = shared();
+  audio.playbackRate = opts.speed ?? 1;
   const stop = () => {
     stopped = true;
     audio.onended = null;

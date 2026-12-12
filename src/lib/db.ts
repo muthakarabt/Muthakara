@@ -78,6 +78,8 @@ export type Settings = {
   answerSeconds: number;
   /** How many times the passage is read aloud before the last look. */
   listenRepeats: number;
+  /** Speed of read-aloud voices: 0.75 slower, 1 normal, 1.25 faster. */
+  listenSpeed: number;
   reminderEnabled: boolean;
   reminderHour: number;
   reminderMinute: number;
@@ -109,6 +111,7 @@ export const DEFAULT_SETTINGS: Settings = {
   dailyMinutes: 15,
   answerSeconds: 60,
   listenRepeats: 2,
+  listenSpeed: 1,
   reminderEnabled: true,
   reminderHour: 19,
   reminderMinute: 0,

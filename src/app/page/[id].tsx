@@ -16,6 +16,7 @@ import { useRewards } from '@/components/rewards';
 import { relativeDay } from '@/lib/i18n';
 import { deleteFiles } from '@/lib/media';
 import { findVoice, readAloud } from '@/lib/speech';
+import { ListenSpeed } from '@/components/listen-speed';
 import { todayStr } from '@/lib/srs';
 import { detectLanguage } from '@/lib/text';
 import { getWriteStrings } from '@/lib/write-strings';
@@ -112,7 +113,7 @@ export default function PageScreen() {
       notify(s.noVoice(lang, Platform.OS));
       return;
     }
-    const stop = readAloud(text.trim(), { repeats: 1, voice, onDone: () => setSpeaking(null) });
+    const stop = readAloud(text.trim(), { repeats: 1, speed: settings.listenSpeed, voice, onDone: () => setSpeaking(null) });
     setSpeaking(() => stop);
   };
 
@@ -172,6 +173,7 @@ export default function PageScreen() {
               onPress={listen}
             />
           }>
+          <ListenSpeed />
           <Card>
             <Txt variant="reading" dir={dir}>
               {splitPoints(page.text)}
@@ -258,6 +260,7 @@ export default function PageScreen() {
               />
             ) : null
           }>
+          {text.trim() ? <ListenSpeed /> : null}
           {!text.trim() && !qa ? (
             <Txt variant="caption" muted>
               {s.addTextHint}

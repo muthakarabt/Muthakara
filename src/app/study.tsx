@@ -41,6 +41,7 @@ import { pickForDay, withName } from '@/lib/i18n';
 import { splitPoints } from '@/lib/points';
 import { playSound } from '@/lib/sound';
 import { findVoice, readAloud, stopReading } from '@/lib/speech';
+import { ListenSpeed } from '@/components/listen-speed';
 import { newPartsPerDay, todayStr } from '@/lib/srs';
 import { detectLanguage } from '@/lib/text';
 import { goHome } from '@/lib/go-home';
@@ -217,6 +218,7 @@ function TextCard({
       setVoiceReady(true);
       stop = readAloud(text, {
         repeats: settings.listenRepeats,
+        speed: settings.listenSpeed,
         voice,
         onRepeat: (i) => alive && setRepeat(i),
         onDone: () => {
@@ -228,7 +230,7 @@ function TextCard({
       alive = false;
       stop();
     };
-  }, [phase, listenRun, lang, text, settings.listenRepeats]);
+  }, [phase, listenRun, lang, text, settings.listenRepeats, settings.listenSpeed]);
 
   const startTest = () => {
     stopReading();
@@ -313,24 +315,30 @@ function TextCard({
             </Card>
           ) : null}
           {phase === 'listen' ? (
-            <Button variant="ghost" icon="play-skip-forward-outline" title={s.skip} onPress={() => {
-              stopReading();
-              setPhase('look');
-            }} />
+            <>
+              <ListenSpeed />
+              <Button variant="ghost" icon="play-skip-forward-outline" title={s.skip} onPress={() => {
+                stopReading();
+                setPhase('look');
+              }} />
+            </>
           ) : (
             <Animated.View entering={FadeInDown} style={{ gap: Spacing.two }}>
               <Button icon="checkmark-circle-outline" title={s.readyForTest} onPress={startTest} />
               {!noVoice ? (
-                <Button
-                  variant="ghost"
-                  icon="refresh"
-                  title={s.listenAgain}
-                  onPress={() => {
-                    setRepeat(0);
-                    setListenRun((n) => n + 1);
-                    setPhase('listen');
-                  }}
-                />
+                <>
+                  <ListenSpeed />
+                  <Button
+                    variant="ghost"
+                    icon="refresh"
+                    title={s.listenAgain}
+                    onPress={() => {
+                      setRepeat(0);
+                      setListenRun((n) => n + 1);
+                      setPhase('listen');
+                    }}
+                  />
+                </>
               ) : null}
             </Animated.View>
           )}

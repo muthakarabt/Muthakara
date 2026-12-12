@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { Linking, Platform, Switch, View } from 'react-native';
 
 import { BackupCard } from '@/components/backup-card';
+import { ListenSpeed } from '@/components/listen-speed';
 import { Button, Card, IconBadge, Input, Row, Screen, Section, Segmented, Stepper, Txt, notify } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -155,6 +156,10 @@ export default function Settings() {
               value={settings.listenRepeats}
               onChange={(v) => updateSettings({ listenRepeats: v })}
             />
+          </View>
+          <View style={{ gap: Spacing.two }}>
+            <Txt>{s.listenSpeed}</Txt>
+            <ListenSpeed />
           </View>
         </Card>
       </Section>

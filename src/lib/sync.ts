@@ -50,6 +50,7 @@ export const SYNCED_SETTINGS = [
   'dailyMinutes',
   'answerSeconds',
   'listenRepeats',
+  'listenSpeed',
   'reminderEnabled',
   'reminderHour',
   'reminderMinute',
