@@ -44,20 +44,15 @@ export default function Welcome() {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Screen
-        footer={
-          accountFirst ? (
-            <View style={{ gap: Spacing.two }}>
-              <Button variant="ghost" title={s.startNoAccount} icon="arrow-forward-circle-outline" onPress={start} />
-              <Txt variant="caption" muted center>
-                {s.noAccountNote}
-              </Txt>
-            </View>
-          ) : (
-            <Button title={s.start} icon="arrow-forward-circle-outline" onPress={start} />
-          )
-        }>
+        footer={accountFirst ? undefined : <Button title={s.start} icon="arrow-forward-circle-outline" onPress={start} />}>
         <Animated.View entering={ZoomIn.springify()} style={{ alignItems: 'center', gap: Spacing.three, paddingTop: Spacing.four }}>
-          <img src="/logo-approved.png" alt="Muthakara" width={96} height={96} />
+          <img
+            src="/logo-approved.png"
+            alt="Muthakara"
+            width={104}
+            height={104}
+            style={{ borderRadius: 26, boxShadow: '0 10px 24px rgba(11,46,39,0.18)' }}
+          />
           <Txt variant="hero" center>
             {s.welcomeTitle}
           </Txt>
@@ -73,6 +68,10 @@ export default function Welcome() {
               {s.accountFirstBody}
             </Txt>
             <Button icon="person-circle-outline" title={s.accountFirstSignIn} onPress={() => router.push('/account')} />
+            <Button variant="ghost" title={s.startNoAccount} icon="arrow-forward-circle-outline" onPress={start} />
+            <Txt variant="caption" muted center>
+              {s.noAccountNote}
+            </Txt>
           </Card>
         ) : account.available ? (
           <Button variant="ghost" small icon="cloud-download-outline" title={s.haveAccount} onPress={() => router.push('/account')} />
