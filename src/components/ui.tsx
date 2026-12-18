@@ -371,7 +371,7 @@ export function Button({
     ghost: { bg: c.card, fg: c.text, border: c.border },
     danger: { bg: c.dangerSoft, fg: c.danger },
     warning: { bg: c.warningSoft, fg: c.warning },
-    accent: { bg: c.accent, fg: '#FFFFFF' },
+    accent: { bg: c.accent, fg: c.onAccent },
     // on top of the coloured hero card
     light: { bg: 'rgba(255,255,255,0.16)', fg: '#FFFFFF', border: 'rgba(255,255,255,0.22)' },
   };
