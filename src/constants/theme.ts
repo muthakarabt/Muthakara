@@ -1,24 +1,25 @@
 /**
  * Calm, focused palette. A deep teal for actions, a warm amber for reviews and
- * highlights, and a quiet off-white canvas so the cards and the text to learn
+ * highlights, and a soft mint canvas (no plain white) so the cards and the text to learn
  * carry the screen. Cards are solid (not see-through) so text always reads well.
  */
 export const Colors = {
   light: {
     text: '#0F2420',
     textSecondary: '#5A6D69',
-    bgTop: '#E3F3EE',
-    bgMid: '#F3F6F4',
+    bgTop: '#DDF0E9',
+    bgMid: '#EBF5F1',
     bgBottom: '#F8F4EE',
-    background: '#F3F6F4',
-    card: '#FFFFFF',
-    cardSolid: '#FFFFFF',
+    background: '#EBF5F1',
+    card: '#F8FCFA',
+    cardSolid: '#F8FCFA',
     border: 'rgba(15,36,32,0.08)',
     primary: '#0E7A65',
-    primaryText: '#FFFFFF',
+    primaryText: '#F2FBF8',
     primarySoft: 'rgba(14,122,101,0.10)',
     accent: '#E07A1F',
     accentSoft: 'rgba(224,122,31,0.12)',
+    onAccent: '#0F2420',
     sky: '#2C67A6',
     skySoft: 'rgba(44,103,166,0.10)',
     warning: '#A15F08',
@@ -47,6 +48,7 @@ export const Colors = {
     primarySoft: 'rgba(76,199,173,0.14)',
     accent: '#F4AD62',
     accentSoft: 'rgba(244,173,98,0.14)',
+    onAccent: '#04201A',
     sky: '#80B4E8',
     skySoft: 'rgba(128,180,232,0.13)',
     warning: '#F0A43A',
@@ -73,7 +75,7 @@ export const Spacing = {
   six: 32,
 } as const;
 
-export const Radius = { small: 12, medium: 16, large: 22 } as const;
+export const Radius = { small: 14, medium: 18, large: 26 } as const;
 
 export const MaxContentWidth = 700;
 
