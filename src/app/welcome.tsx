@@ -69,7 +69,7 @@ export default function Welcome() {
             </Txt>
             <Button icon="person-circle-outline" title={s.accountFirstSignIn} onPress={() => router.push('/account')} />
             <Button variant="ghost" title={s.startNoAccount} icon="arrow-forward-circle-outline" onPress={start} />
-            <Txt variant="caption" muted center>
+            <Txt variant="caption" muted>
               {s.noAccountNote}
             </Txt>
           </Card>
