@@ -1,18 +1,18 @@
 /**
  * Calm, focused palette. A deep teal for actions, a warm amber for reviews and
- * highlights, and a soft mint canvas (no plain white) so the cards and the text to learn
+ * highlights, and a warm cream canvas matching the logo (no plain white) so the cards and the text to learn
  * carry the screen. Cards are solid (not see-through) so text always reads well.
  */
 export const Colors = {
   light: {
     text: '#0F2420',
     textSecondary: '#5A6D69',
-    bgTop: '#DDF0E9',
-    bgMid: '#EBF5F1',
-    bgBottom: '#F8F4EE',
-    background: '#EBF5F1',
-    card: '#F8FCFA',
-    cardSolid: '#F8FCFA',
+    bgTop: '#FCF7EA',
+    bgMid: '#F9F4E8',
+    bgBottom: '#F5EFE0',
+    background: '#F9F4E8',
+    card: '#FFFCF5',
+    cardSolid: '#FFFCF5',
     border: 'rgba(15,36,32,0.08)',
     primary: '#0E7A65',
     primaryText: '#F2FBF8',
