@@ -75,7 +75,7 @@ export const Spacing = {
   six: 32,
 } as const;
 
-export const Radius = { small: 12, medium: 16, large: 22 } as const;
+export const Radius = { small: 14, medium: 18, large: 26 } as const;
 
 export const MaxContentWidth = 700;
 

@@ -67,10 +67,10 @@ export function useElevation(level: 1 | 2 = 1): ViewStyle {
   const c = useTheme();
   return {
     shadowColor: c.shadow,
-    shadowOpacity: level === 1 ? 0.06 : 0.14,
-    shadowRadius: level === 1 ? 12 : 18,
-    shadowOffset: { width: 0, height: level === 1 ? 4 : 8 },
-    elevation: level === 1 ? 2 : 5,
+    shadowOpacity: level === 1 ? 0.09 : 0.18,
+    shadowRadius: level === 1 ? 20 : 26,
+    shadowOffset: { width: 0, height: level === 1 ? 8 : 12 },
+    elevation: level === 1 ? 3 : 6,
   };
 }
 
@@ -332,7 +332,7 @@ export function IconBadge({ icon, tone = 'primary', size = 44 }: { icon: IconNam
       style={{
         width: size,
         height: size,
-        borderRadius: size / 3,
+        borderRadius: size / 2.5,
         backgroundColor: t.bg,
         alignItems: 'center',
         justifyContent: 'center',
@@ -506,8 +506,8 @@ export function Pill({
     <View
       style={{
         backgroundColor: bg,
-        paddingHorizontal: 10,
-        paddingVertical: 4,
+        paddingHorizontal: 12,
+        paddingVertical: 5,
         borderRadius: 99,
         flexDirection: d.row,
         alignItems: 'center',
@@ -619,7 +619,7 @@ export function Section({ title, children, action }: { title: string; children: 
   return (
     <View style={{ gap: Spacing.three }}>
       <Row style={{ justifyContent: 'space-between' }}>
-        <Txt variant="heading" bold style={{ fontSize: 18 }}>
+        <Txt variant="heading" bold style={{ fontSize: 20, lineHeight: 30 }}>
           {title}
         </Txt>
         {action}
@@ -643,7 +643,7 @@ export function Empty({ icon, text, tone = 'primary' }: { icon: IconName; text: 
 const styles = StyleSheet.create({
   content: {
     padding: Spacing.four,
-    gap: Spacing.five,
+    gap: Spacing.five + 4,
     width: '100%',
     maxWidth: MaxContentWidth,
     alignSelf: 'center',
@@ -686,8 +686,8 @@ const styles = StyleSheet.create({
   card: {
     borderRadius: Radius.large,
     borderWidth: 1,
-    padding: Spacing.four,
-    gap: Spacing.three,
+    padding: Spacing.five - 4,
+    gap: Spacing.three + 2,
   },
   button: {
     minHeight: 56,

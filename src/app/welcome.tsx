@@ -18,6 +18,7 @@ import {
 } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useAccount } from '@/lib/account';
+import { accountFirstEnabled } from '@/lib/account-first';
 import { useApp } from '@/lib/app-context';
 import type { Profile } from '@/lib/db';
 import { playSound } from '@/lib/sound';
@@ -32,6 +33,7 @@ export default function Welcome() {
   const { settings, updateSettings, s } = useApp();
   const account = useAccount();
   const [name, setName] = useState(settings.name);
+  const accountFirst = accountFirstEnabled() && account.available;
 
   const start = async () => {
     await updateSettings({ name: name.trim(), onboarded: true });
@@ -41,7 +43,19 @@ export default function Welcome() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Screen footer={<Button title={s.start} icon="arrow-forward-circle-outline" onPress={start} />}>
+      <Screen
+        footer={
+          accountFirst ? (
+            <View style={{ gap: Spacing.two }}>
+              <Button variant="ghost" title={s.startNoAccount} icon="arrow-forward-circle-outline" onPress={start} />
+              <Txt variant="caption" muted center>
+                {s.noAccountNote}
+              </Txt>
+            </View>
+          ) : (
+            <Button title={s.start} icon="arrow-forward-circle-outline" onPress={start} />
+          )
+        }>
         <Animated.View entering={ZoomIn.springify()} style={{ alignItems: 'center', gap: Spacing.three, paddingTop: Spacing.four }}>
           <img src="/logo-approved.png" alt="Muthakara" width={96} height={96} />
           <Txt variant="hero" center>
@@ -52,7 +66,15 @@ export default function Welcome() {
           </Txt>
         </Animated.View>
 
-        {account.available ? (
+        {accountFirst ? (
+          <Card tone="primary">
+            <Txt variant="heading">{s.accountFirstTitle}</Txt>
+            <Txt variant="caption" muted>
+              {s.accountFirstBody}
+            </Txt>
+            <Button icon="person-circle-outline" title={s.accountFirstSignIn} onPress={() => router.push('/account')} />
+          </Card>
+        ) : account.available ? (
           <Button variant="ghost" small icon="cloud-download-outline" title={s.haveAccount} onPress={() => router.push('/account')} />
         ) : null}
 

@@ -14,9 +14,11 @@
 # [build.environment] above (or in the Netlify UI).
 #   EXPO_PUBLIC_VOICE_ANSWER  answer by voice in "write from memory" (needs AZURE_SPEECH_KEY / AZURE_SPEECH_REGION)
 #   EXPO_PUBLIC_DESIGN_PAGE   the /design page: colours and type taken from the code
+#   EXPO_PUBLIC_ACCOUNT_FIRST the first screen leads with the account; "continue without an account" is the quieter choice
 [context.deploy-preview.environment]
   EXPO_PUBLIC_VOICE_ANSWER = "1"
   EXPO_PUBLIC_DESIGN_PAGE = "1"
+  EXPO_PUBLIC_ACCOUNT_FIRST = "1"
 
 # expo-sqlite runs in the browser through SharedArrayBuffer, which needs
 # cross-origin isolation. "require-corp" (not "credentialless") because Safari on
