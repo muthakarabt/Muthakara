@@ -90,6 +90,8 @@ export type Settings = {
   aiCloud: boolean;
   /** The one-time note about the free AI uses was shown to this account. */
   aiWelcomeSeen: boolean;
+  /** The "how to use the app" screen was shown once (it opens first, behind a flag). */
+  guideSeen: boolean;
   /** Random id for the built-in AI's daily allowance; not linked to the person. */
   deviceId: string;
   /** Which Claude model reads photos and writes questions when the key is an Anthropic one. */
@@ -119,6 +121,7 @@ export const DEFAULT_SETTINGS: Settings = {
   reminderPrompted: false,
   aiCloud: true,
   aiWelcomeSeen: false,
+  guideSeen: false,
   deviceId: '',
   aiModel: 'claude-opus-5-5',
   aiCode: '',

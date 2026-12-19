@@ -57,6 +57,7 @@ export const SYNCED_SETTINGS = [
   'sound',
   'aiCloud',
   'aiWelcomeSeen',
+  'guideSeen',
   'aiModel',
   'breaksEnabled',
   'focusMinutes',

@@ -9,6 +9,7 @@ import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAccount } from '@/lib/account';
 import { aiAvailable } from '@/lib/claude-helper';
+import { firstLessonEnabled } from '@/lib/first-lesson';
 import { useApp } from '@/lib/app-context';
 import type { Profile } from '@/lib/db';
 import { buildIcs, downloadIcs, googleCalendarUrl } from '@/lib/calendar';
@@ -62,6 +63,15 @@ export default function Settings() {
           </Card>
         </Section>
       ) : null}
+      {firstLessonEnabled() ? (
+        <Card onPress={() => router.push('/guide')}>
+          <Row>
+            <IconBadge icon="help-circle-outline" tone="primary" />
+            <Txt style={{ flex: 1 }}>{s.guideOpen}</Txt>
+          </Row>
+        </Card>
+      ) : null}
+
       <Section title={s.yourName}>
         <Input value={name} onChangeText={setName} onBlur={() => updateSettings({ name: name.trim() })} />
       </Section>
