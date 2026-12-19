@@ -1,37 +1,37 @@
 /**
- * The spec's palette (specs/مواصفات-مذاكرة.md, section 10): one green taken from the approved
- * logo, a warm light canvas, and neutrals. Every other colour is the green or a neutral, so the
+ * The logo's palette (measured from public/logo-approved.png, 19 Dec): the logo's own green #035A4B, its
+ * own cream #F4F1E5, and neutrals; the pen stays the logo's gold. Every other colour is the green or a neutral, so the
  * logo, the background and the buttons match. No gradients or decorative shapes.
  */
 export const Colors = {
   light: {
     text: '#1E2B27',
     textSecondary: '#5F6B66',
-    bgTop: '#F7F5EE',
-    bgMid: '#F7F5EE',
-    bgBottom: '#F7F5EE',
-    background: '#F7F5EE',
-    card: '#FFFFFF',
-    cardSolid: '#FFFFFF',
-    border: '#DCE3DE',
-    primary: '#156453',
+    bgTop: '#F4F1E5',
+    bgMid: '#F4F1E5',
+    bgBottom: '#F4F1E5',
+    background: '#F4F1E5',
+    card: '#FFFCF5',
+    cardSolid: '#FFFCF5',
+    border: '#DDD8C6',
+    primary: '#035A4B',
     primaryText: '#FFFFFF',
-    primarySoft: '#E4EFEA',
+    primarySoft: '#DCE2D5',
     // Reviews and highlights use the pressed green, not a second hue.
-    accent: '#0F4A3E',
+    accent: '#02463A',
     onAccent: '#FFFFFF',
-    accentSoft: '#E4EFEA',
+    accentSoft: '#DCE2D5',
     sky: '#5F6B66',
     skySoft: 'rgba(30,43,39,0.06)',
     warning: '#E0A100',
     warningSoft: 'rgba(224,161,0,0.14)',
     danger: '#C0392B',
     dangerSoft: 'rgba(192,57,43,0.10)',
-    heroFrom: '#156453',
-    heroTo: '#156453',
+    heroFrom: '#035A4B',
+    heroTo: '#035A4B',
     blobA: 'transparent',
     blobB: 'transparent',
-    shadow: '#0F4A3E',
+    shadow: '#02463A',
     muted: 'rgba(30,43,39,0.06)',
   },
   dark: {
