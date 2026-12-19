@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, View } from 'react-native';
 
 import { DatePicker } from '@/components/date-picker';
@@ -56,7 +56,7 @@ import { daysToExam, examGap, todayStr } from '@/lib/srs';
 import { detectLanguage } from '@/lib/text';
 
 export default function SubjectScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, start } = useLocalSearchParams<{ id: string; start?: string }>();
   const subjectId = Number(id);
   const db = useSQLiteContext();
   const { s, settings } = useApp();
@@ -122,6 +122,22 @@ export default function SubjectScreen() {
     setPendingFile(subjectId, { uri: res.assets[0].uri, name: res.assets[0].name });
     router.push(`/file?subject=${subjectId}`);
   };
+
+  // Coming from the home card "add your first lesson": open the chosen way to add content, once.
+  // The camera first gets a short explanation of why it is needed, before the system asks.
+  const started = useRef(false);
+  useEffect(() => {
+    if (!start || started.current) return;
+    started.current = true;
+    (async () => {
+      if (start === 'camera') {
+        const ok = await confirmAction({ title: s.cameraWhyTitle, message: s.cameraWhyBody, ok: s.cameraWhyOk, cancel: s.cancel });
+        if (ok) await fromCamera();
+      } else if (start === 'gallery') await fromGallery();
+      else if (start === 'pdf') await fromPdf();
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [start]);
 
   const remove = async () => {
     const ok = await confirmAction({

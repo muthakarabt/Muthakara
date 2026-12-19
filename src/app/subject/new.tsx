@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useRef, useState } from 'react';
 
@@ -11,6 +11,8 @@ import { getWriteStrings } from '@/lib/write-strings';
 
 export default function NewSubject() {
   const db = useSQLiteContext();
+  // Set by the home card "add your first lesson": how to add content right after the subject exists.
+  const { start } = useLocalSearchParams<{ start?: string }>();
   const { s, settings } = useApp();
   const w = getWriteStrings(settings.language, settings.gender);
   const [recall, setRecall] = useState<{ mode: RecallMode; pass: number }>({ mode: 'meaning', pass: DEFAULT_PASS.meaning });
@@ -27,7 +29,7 @@ export default function NewSubject() {
     try {
       const id = await createSubject(db, title.trim());
       await setRecallPrefs(db, id, recall);
-      router.replace(`/subject/${id}`);
+      router.replace(start ? `/subject/${id}?start=${start}` : `/subject/${id}`);
     } catch (e) {
       creating.current = false;
       throw e;

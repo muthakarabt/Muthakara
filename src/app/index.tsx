@@ -42,6 +42,7 @@ import {
 } from '@/lib/db';
 import { useAccount } from '@/lib/account';
 import { aiAvailable } from '@/lib/claude-helper';
+import { firstLessonEnabled, isBrandNew } from '@/lib/first-lesson';
 import { ACHIEVEMENTS } from '@/lib/game';
 import { aiAccess } from '@/lib/supabase';
 import { formatDate, pickForDay, withName } from '@/lib/i18n';
@@ -79,6 +80,7 @@ export default function Home() {
   const c = useTheme();
   const [data, setData] = useState<HomeData | null>(null);
   const account = useAccount();
+  const totalParts = (data?.subjects ?? []).reduce((n, sub) => n + sub.total, 0);
   const showAiWelcome = useAiWelcome(account.signedIn && aiAvailable() && !settings.aiWelcomeSeen);
 
   useFocusEffect(
@@ -213,6 +215,27 @@ export default function Home() {
               {s.aiWelcome}
             </Txt>
             <IconButton icon="close" size={34} label={s.cancel} onPress={() => updateSettings({ aiWelcomeSeen: true })} />
+          </Row>
+        </Card>
+      ) : null}
+
+      {firstLessonEnabled() && data ? (
+        <Card tone="primary">
+          <Row>
+            <IconBadge icon="add-circle-outline" tone="primary" size={42} />
+            <View style={{ flex: 1 }}>
+              <Txt variant="heading">{isBrandNew(totalParts) ? s.firstLessonTitle : s.firstLessonMore}</Txt>
+              {isBrandNew(totalParts) ? (
+                <Txt variant="caption" muted>
+                  {s.firstLessonPrepare}
+                </Txt>
+              ) : null}
+            </View>
+          </Row>
+          <Row>
+            <Button small variant="secondary" icon="camera-outline" title={s.camera} onPress={() => router.push('/subject/new?start=camera')} />
+            <Button small variant="secondary" icon="images-outline" title={s.gallery} onPress={() => router.push('/subject/new?start=gallery')} />
+            <Button small variant="secondary" icon="document-text-outline" title={s.pdf} onPress={() => router.push('/subject/new?start=pdf')} />
           </Row>
         </Card>
       ) : null}

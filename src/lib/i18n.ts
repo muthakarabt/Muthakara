@@ -130,6 +130,12 @@ function arabic(f: boolean, profile: Profile) {
     statusNew: 'جديد',
     statusDue: 'للمراجعة',
     cameraDenied: 'نحتاج إذن الكاميرا عشان نصوّر الصفحات.',
+    firstLessonTitle: 'أضف أول درس',
+    firstLessonMore: 'أضف درس جديد',
+    firstLessonPrepare: g('جهّز كتابك أو ملفك وارجع.', 'جهّزي كتابك أو ملفك وارجعي.'),
+    cameraWhyTitle: 'ليش نحتاج الكاميرا؟',
+    cameraWhyBody: 'عشان نصوّر صفحات كتابك ونقرأ النص منها. الصور تبقى على جهازك، وما نرسل شي إلا لما تختار أنت.',
+    cameraWhyOk: 'تمام، كمّل',
     rename: 'تغيير الاسم',
 
     // games
@@ -799,6 +805,12 @@ function english(profile: Profile): Dict {
     statusNew: 'New',
     statusDue: 'due',
     cameraDenied: 'Camera permission is needed to capture pages.',
+    firstLessonTitle: 'Add your first lesson',
+    firstLessonMore: 'Add a new lesson',
+    firstLessonPrepare: 'Get your book or file ready, then come back.',
+    cameraWhyTitle: 'Why the camera?',
+    cameraWhyBody: 'To photograph your book pages and read the text from them. Photos stay on your device, and nothing is sent unless you choose to.',
+    cameraWhyOk: 'OK, continue',
     rename: 'Rename',
 
     gamesTitle: 'Test and lock it in',
