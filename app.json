@@ -44,7 +44,7 @@
       [
         "expo-notifications",
         {
-          "color": "#0E7A65"
+          "color": "#156453"
         }
       ],
       "expo-audio"
