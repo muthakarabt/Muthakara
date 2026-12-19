@@ -1,13 +1,13 @@
 {
   "fill": {
-    "automatic-gradient": "extended-srgb:0.04706,0.49804,0.40784,1.00000"
+    "solid": "extended-srgb:0.95686,0.94510,0.89804,1.00000"
   },
   "groups": [
     {
       "layers": [
         {
-          "image-name": "muthakara-symbol.svg",
-          "name": "muthakara-symbol",
+          "image-name": "logo-mark.png",
+          "name": "logo-mark",
           "position": {
             "scale": 1,
             "translation-in-points": [
@@ -17,13 +17,9 @@
           }
         }
       ],
-      "shadow": {
-        "kind": "neutral",
-        "opacity": 0.5
-      },
       "translucency": {
-        "enabled": true,
-        "value": 0.5
+        "enabled": false,
+        "value": 0
       }
     }
   ],
