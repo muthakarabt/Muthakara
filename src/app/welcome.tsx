@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, View } from 'react-native';
@@ -29,6 +30,8 @@ const PROFILE_ICONS: Record<Profile, IconName> = {
   self: 'bulb-outline',
 };
 
+const LOGO = require('../../assets/images/logo-mark.png');
+
 export default function Welcome() {
   const { settings, updateSettings, s } = useApp();
   const account = useAccount();
@@ -46,13 +49,7 @@ export default function Welcome() {
       <Screen
         footer={accountFirst ? undefined : <Button title={s.start} icon="arrow-forward-circle-outline" onPress={start} />}>
         <Animated.View entering={ZoomIn.springify()} style={{ alignItems: 'center', gap: Spacing.three, paddingTop: Spacing.four }}>
-          <img
-            src="/logo-approved.png"
-            alt="Muthakara"
-            width={104}
-            height={104}
-            style={{ borderRadius: 26, boxShadow: '0 10px 24px rgba(11,46,39,0.18)' }}
-          />
+          <Image source={LOGO} style={{ width: 56, height: 56 }} contentFit="contain" accessibilityLabel={s.appName} />
           <Txt variant="hero" center>
             {s.welcomeTitle}
           </Txt>
