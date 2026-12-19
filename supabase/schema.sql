@@ -121,6 +121,8 @@ begin
   if auth.uid() is null then
     raise exception 'not signed in';
   end if;
+  -- Keep how many free AI uses this email has spent, so signing up again does not refill them.
+  perform public.remember_spent_uses(auth.uid());
   delete from auth.users where id = auth.uid();
 end;
 $$;
@@ -176,15 +178,92 @@ drop policy if exists "own allowance: read" on public.ai_allowance;
 create policy "own allowance: read" on public.ai_allowance
   for select to authenticated using (user_id = (select auth.uid()));
 
--- How many free AI uses are left (5 per account).
-create or replace function public.ai_uses_left()
-returns integer
+-- Free uses already spent by a deleted account, kept by a hash of its email (not the email
+-- itself), so deleting the account and signing up again with the same email does not start
+-- the free uses over. Nobody can read or change this table; only the functions below use it.
+create table if not exists public.ai_allowance_spent (
+  email_hash text primary key,
+  used integer not null default 0,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.ai_allowance_spent enable row level security;
+revoke all on public.ai_allowance_spent from public, anon, authenticated;
+
+-- The hash used to remember an email (lower-case, trimmed). Null when there is no email.
+create or replace function public.email_key(p_email text)
+returns text
 language sql
-stable
+immutable
+set search_path = ''
+as $$
+  select case when coalesce(btrim(p_email), '') = '' then null
+    else encode(pg_catalog.sha256(convert_to(lower(btrim(p_email)), 'UTF8')), 'hex') end;
+$$;
+
+revoke all on function public.email_key(text) from public, anon, authenticated;
+
+-- Before an account is deleted: remembers its spent free uses under its email (never lowers them).
+create or replace function public.remember_spent_uses(p_user uuid)
+returns void
+language plpgsql
 security definer
 set search_path = ''
 as $$
-  select greatest(0, 5 - coalesce((select used from public.ai_allowance where user_id = (select auth.uid())), 0));
+declare
+  k text;
+  n integer;
+begin
+  select public.email_key(email) into k from auth.users where id = p_user;
+  select used into n from public.ai_allowance where user_id = p_user;
+  if k is null or coalesce(n, 0) <= 0 then
+    return;
+  end if;
+  insert into public.ai_allowance_spent (email_hash, used) values (k, n)
+  on conflict (email_hash) do update
+    set used = greatest(public.ai_allowance_spent.used, excluded.used), updated_at = now();
+end;
+$$;
+
+revoke all on function public.remember_spent_uses(uuid) from public, anon, authenticated;
+
+-- A new account whose email belonged to a deleted account starts with that account's spent
+-- uses. Runs only once per account (when it has no allowance row yet).
+create or replace function public.claim_spent_uses()
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  me uuid := auth.uid();
+  n integer;
+begin
+  if me is null or exists (select 1 from public.ai_allowance where user_id = me) then
+    return;
+  end if;
+  select s.used into n from public.ai_allowance_spent s, auth.users u
+    where u.id = me and s.email_hash = public.email_key(u.email);
+  if coalesce(n, 0) > 0 then
+    insert into public.ai_allowance (user_id, used) values (me, n) on conflict (user_id) do nothing;
+  end if;
+end;
+$$;
+
+revoke all on function public.claim_spent_uses() from public, anon, authenticated;
+
+-- How many free AI uses are left (5 per account).
+create or replace function public.ai_uses_left()
+returns integer
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+begin
+  perform public.claim_spent_uses();
+  return greatest(0, 5 - coalesce((select used from public.ai_allowance where user_id = (select auth.uid())), 0));
+end;
 $$;
 
 -- Spends one free AI use and returns how many are left.
@@ -200,6 +279,7 @@ begin
   if auth.uid() is null then
     raise exception 'not signed in';
   end if;
+  perform public.claim_spent_uses();
   insert into public.ai_allowance (user_id, used) values (auth.uid(), 1)
   on conflict (user_id) do update set used = public.ai_allowance.used + 1, updated_at = now()
   returning used into n;
@@ -307,6 +387,7 @@ set search_path = ''
 as $$
 begin
   perform public.claim_subscription();
+  perform public.claim_spent_uses();
   return jsonb_build_object(
     'subscribed', exists (
       select 1 from public.subscriptions s
