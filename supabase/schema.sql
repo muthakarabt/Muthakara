@@ -252,7 +252,103 @@ $$;
 
 revoke all on function public.claim_spent_uses() from public, anon, authenticated;
 
--- How many free AI uses are left (5 per account).
+-- Free uses per account: the first 100 accounts (by email) get 10, everyone after gets 5.
+-- A place among the first 100 is kept for good under a hash of the email: deleting an account
+-- never frees its place, and the same email signing up again keeps it. Once 100 places are
+-- taken, no more are given. Nobody can read or change this table; only the functions below use it.
+create or replace function public.ai_early_places() returns integer language sql immutable set search_path = '' as $$ select 100; $$;
+create or replace function public.ai_early_uses() returns integer language sql immutable set search_path = '' as $$ select 10; $$;
+create or replace function public.ai_normal_uses() returns integer language sql immutable set search_path = '' as $$ select 5; $$;
+revoke all on function public.ai_early_places() from public, anon, authenticated;
+revoke all on function public.ai_early_uses() from public, anon, authenticated;
+revoke all on function public.ai_normal_uses() from public, anon, authenticated;
+
+create table if not exists public.ai_early_place (
+  email_hash text primary key,
+  place integer not null unique,
+  taken_at timestamptz not null default now()
+);
+
+alter table public.ai_early_place enable row level security;
+revoke all on public.ai_early_place from public, anon, authenticated;
+
+-- Gives this account a place among the first 100 when its email has none and places are left.
+create or replace function public.take_early_place(p_user uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  k text;
+  n integer;
+begin
+  select public.email_key(email) into k from auth.users where id = p_user;
+  if k is null or exists (select 1 from public.ai_early_place where email_hash = k) then
+    return;
+  end if;
+  -- One at a time, so two sign-ups at the same instant never pass 100 together.
+  lock table public.ai_early_place in share row exclusive mode;
+  select count(*) into n from public.ai_early_place;
+  if n < public.ai_early_places() then
+    insert into public.ai_early_place (email_hash, place) values (k, n + 1) on conflict (email_hash) do nothing;
+  end if;
+end;
+$$;
+
+revoke all on function public.take_early_place(uuid) from public, anon, authenticated;
+
+-- New accounts take their place when they sign up. A problem here never stops a sign-up.
+create or replace function public.on_new_account()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  begin
+    perform public.take_early_place(new.id);
+  exception when others then
+    null;
+  end;
+  return new;
+end;
+$$;
+
+revoke all on function public.on_new_account() from public, anon, authenticated;
+drop trigger if exists take_early_place on auth.users;
+create trigger take_early_place after insert on auth.users
+  for each row execute function public.on_new_account();
+
+-- This account's free uses in all: 10 with a place among the first 100, otherwise 5.
+-- Accounts made before this rule take their place the first time they ask.
+create or replace function public.ai_free_total()
+returns integer
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+declare
+  me uuid := auth.uid();
+begin
+  if me is null then
+    return public.ai_normal_uses();
+  end if;
+  perform public.take_early_place(me);
+  if exists (
+    select 1 from public.ai_early_place p, auth.users u
+    where u.id = me and p.email_hash = public.email_key(u.email)
+  ) then
+    return public.ai_early_uses();
+  end if;
+  return public.ai_normal_uses();
+end;
+$$;
+
+revoke all on function public.ai_free_total() from public, anon, authenticated;
+
+-- How many free AI uses are left (10 or 5 per account, see ai_free_total).
 create or replace function public.ai_uses_left()
 returns integer
 language plpgsql
@@ -262,7 +358,7 @@ set search_path = ''
 as $$
 begin
   perform public.claim_spent_uses();
-  return greatest(0, 5 - coalesce((select used from public.ai_allowance where user_id = (select auth.uid())), 0));
+  return greatest(0, public.ai_free_total() - coalesce((select used from public.ai_allowance where user_id = (select auth.uid())), 0));
 end;
 $$;
 
@@ -283,7 +379,7 @@ begin
   insert into public.ai_allowance (user_id, used) values (auth.uid(), 1)
   on conflict (user_id) do update set used = public.ai_allowance.used + 1, updated_at = now()
   returning used into n;
-  return greatest(0, 5 - n);
+  return greatest(0, public.ai_free_total() - n);
 end;
 $$;
 
@@ -292,7 +388,7 @@ grant execute on function public.ai_uses_left() to authenticated;
 revoke all on function public.ai_spend_use() from public, anon;
 grant execute on function public.ai_spend_use() to authenticated;
 
--- Subscriptions. After the 5 free AI uses, AI needs an active subscription.
+-- Subscriptions. After the free AI uses, AI needs an active subscription.
 -- Only the site's payment webhook writes here (with the server-only service key);
 -- people can read their own row but never change it, so the app cannot fake one.
 -- A subscription outlives a deleted account (the payment service keeps charging until the
@@ -395,7 +491,8 @@ begin
         and s.status in ('active', 'trialing')
         and (s.current_period_end is null or s.current_period_end > now() - interval '1 day')
     ),
-    'left', greatest(0, 5 - coalesce((select used from public.ai_allowance where user_id = (select auth.uid())), 0))
+    'left', greatest(0, public.ai_free_total() - coalesce((select used from public.ai_allowance where user_id = (select auth.uid())), 0)),
+    'total', public.ai_free_total()
   );
 end;
 $$;

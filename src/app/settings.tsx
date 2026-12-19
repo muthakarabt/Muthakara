@@ -242,7 +242,7 @@ export default function Settings() {
                   <Txt>{s.aiSubscribed}</Txt>
                 ) : (
                   <>
-                    <Txt>{ai === null ? '…' : s.aiFreeLeft(ai.left)}</Txt>
+                    <Txt>{ai === null ? '…' : s.aiFreeLeft(ai.left, ai.total)}</Txt>
                     <Txt variant="caption" muted>
                       {s.aiFreeHint}
                     </Txt>
@@ -311,8 +311,8 @@ export default function Settings() {
 }
 
 /** Subscription and free AI uses of the signed-in account; refreshed whenever the screen opens. */
-function useAiAccess(signedIn: boolean): { subscribed: boolean; left: number } | null {
-  const [access, setAccess] = useState<{ subscribed: boolean; left: number } | null>(null);
+function useAiAccess(signedIn: boolean): { subscribed: boolean; left: number; total: number } | null {
+  const [access, setAccess] = useState<{ subscribed: boolean; left: number; total: number } | null>(null);
   useFocusEffect(
     useCallback(() => {
       if (!signedIn) return;
