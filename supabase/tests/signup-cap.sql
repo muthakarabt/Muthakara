@@ -32,7 +32,7 @@ begin
   victim := first_id;
   perform set_config('request.jwt.claim.sub', victim::text, true);
   set local role authenticated;
-  if public.ai_uses_left() = public.ai_free_uses() then raise notice 'ok: an existing account still has its free uses';
+  if public.ai_uses_left() = public.ai_free_trial_uses() then raise notice 'ok: an existing account still has its free uses';
     else raise notice 'FAIL: existing account affected'; end if;
   reset role;
   -- a deleted account frees one place
@@ -58,7 +58,7 @@ set role authenticated;
 do $$
 declare i integer; left_now integer;
 begin
-  for i in 1..public.ai_free_uses() loop left_now := public.ai_spend_use(); end loop;
+  for i in 1..public.ai_free_trial_uses() loop left_now := public.ai_spend_use(); end loop;
   if left_now = 0 and public.ai_uses_left() = 0 then raise notice 'ok: all free uses spent, none left';
     else raise notice 'FAIL: free uses (%)', left_now; end if;
 end $$;

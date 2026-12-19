@@ -121,6 +121,8 @@ begin
   if auth.uid() is null then
     raise exception 'not signed in';
   end if;
+  -- Keep how many free AI uses this email has spent, so signing up again does not refill them.
+  perform public.remember_spent_uses(auth.uid());
   delete from auth.users where id = auth.uid();
 end;
 $$;
@@ -176,10 +178,155 @@ drop policy if exists "own allowance: read" on public.ai_allowance;
 create policy "own allowance: read" on public.ai_allowance
   for select to authenticated using (user_id = (select auth.uid()));
 
--- The free AI uses every account gets. 20 for now, for the first accounts testing the app;
--- the owner will change this one number later (the app's text uses FREE_AI_USES in
--- src/lib/ai-limits.ts, kept equal by a test).
-create or replace function public.ai_free_uses()
+-- Free uses already spent by a deleted account, kept by a hash of its email (not the email
+-- itself), so deleting the account and signing up again with the same email does not start
+-- the free uses over. Nobody can read or change this table; only the functions below use it.
+create table if not exists public.ai_allowance_spent (
+  email_hash text primary key,
+  used integer not null default 0,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.ai_allowance_spent enable row level security;
+revoke all on public.ai_allowance_spent from public, anon, authenticated;
+
+-- The hash used to remember an email (lower-case, trimmed). Null when there is no email.
+create or replace function public.email_key(p_email text)
+returns text
+language sql
+immutable
+set search_path = ''
+as $$
+  select case when coalesce(btrim(p_email), '') = '' then null
+    else encode(pg_catalog.sha256(convert_to(lower(btrim(p_email)), 'UTF8')), 'hex') end;
+$$;
+
+revoke all on function public.email_key(text) from public, anon, authenticated;
+
+-- Before an account is deleted: remembers its spent free uses under its email (never lowers them).
+create or replace function public.remember_spent_uses(p_user uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  k text;
+  n integer;
+begin
+  select public.email_key(email) into k from auth.users where id = p_user;
+  select used into n from public.ai_allowance where user_id = p_user;
+  if k is null or coalesce(n, 0) <= 0 then
+    return;
+  end if;
+  insert into public.ai_allowance_spent (email_hash, used) values (k, n)
+  on conflict (email_hash) do update
+    set used = greatest(public.ai_allowance_spent.used, excluded.used), updated_at = now();
+end;
+$$;
+
+revoke all on function public.remember_spent_uses(uuid) from public, anon, authenticated;
+
+-- A new account whose email belonged to a deleted account starts with that account's spent
+-- uses. Runs only once per account (when it has no allowance row yet).
+create or replace function public.claim_spent_uses()
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  me uuid := auth.uid();
+  n integer;
+begin
+  if me is null or exists (select 1 from public.ai_allowance where user_id = me) then
+    return;
+  end if;
+  select s.used into n from public.ai_allowance_spent s, auth.users u
+    where u.id = me and s.email_hash = public.email_key(u.email);
+  if coalesce(n, 0) > 0 then
+    insert into public.ai_allowance (user_id, used) values (me, n) on conflict (user_id) do nothing;
+  end if;
+end;
+$$;
+
+revoke all on function public.claim_spent_uses() from public, anon, authenticated;
+
+-- Free uses per account: the first 100 accounts (by email) get 10, everyone after gets 5.
+-- A place among the first 100 is kept for good under a hash of the email: deleting an account
+-- never frees its place, and the same email signing up again keeps it. Once 100 places are
+-- taken, no more are given. Nobody can read or change this table; only the functions below use it.
+create or replace function public.ai_early_places() returns integer language sql immutable set search_path = '' as $$ select 100; $$;
+create or replace function public.ai_early_uses() returns integer language sql immutable set search_path = '' as $$ select 10; $$;
+create or replace function public.ai_normal_uses() returns integer language sql immutable set search_path = '' as $$ select 5; $$;
+revoke all on function public.ai_early_places() from public, anon, authenticated;
+revoke all on function public.ai_early_uses() from public, anon, authenticated;
+revoke all on function public.ai_normal_uses() from public, anon, authenticated;
+
+create table if not exists public.ai_early_place (
+  email_hash text primary key,
+  place integer not null unique,
+  taken_at timestamptz not null default now()
+);
+
+alter table public.ai_early_place enable row level security;
+revoke all on public.ai_early_place from public, anon, authenticated;
+
+-- Gives this account a place among the first 100 when its email has none and places are left.
+create or replace function public.take_early_place(p_user uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  k text;
+  n integer;
+begin
+  select public.email_key(email) into k from auth.users where id = p_user;
+  if k is null or exists (select 1 from public.ai_early_place where email_hash = k) then
+    return;
+  end if;
+  -- One at a time, so two sign-ups at the same instant never pass 100 together.
+  lock table public.ai_early_place in share row exclusive mode;
+  select count(*) into n from public.ai_early_place;
+  if n < public.ai_early_places() then
+    insert into public.ai_early_place (email_hash, place) values (k, n + 1) on conflict (email_hash) do nothing;
+  end if;
+end;
+$$;
+
+revoke all on function public.take_early_place(uuid) from public, anon, authenticated;
+
+-- New accounts take their place when they sign up. A problem here never stops a sign-up.
+create or replace function public.on_new_account()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  begin
+    perform public.take_early_place(new.id);
+  exception when others then
+    null;
+  end;
+  return new;
+end;
+$$;
+
+revoke all on function public.on_new_account() from public, anon, authenticated;
+drop trigger if exists take_early_place on auth.users;
+create trigger take_early_place after insert on auth.users
+  for each row execute function public.on_new_account();
+
+-- Trial switch (owner's call, 19 Dec): while this returns a number above 0, every account has that
+-- many free AI uses (20), counted on their own during the trial in trial_used. When the owner ends
+-- the trial he changes it to 0: the counter then starts from zero (used), and the first-100 rule
+-- below (10 for the first 100 accounts, 5 after) takes over. Testers get the new limit in full.
+alter table public.ai_allowance add column if not exists trial_used integer not null default 0;
+
+create or replace function public.ai_free_trial_uses()
 returns integer
 language sql
 immutable
@@ -187,18 +334,66 @@ set search_path = ''
 as $$
   select 20;
 $$;
-revoke all on function public.ai_free_uses() from public, anon;
-grant execute on function public.ai_free_uses() to authenticated;
+revoke all on function public.ai_free_trial_uses() from public, anon;
+grant execute on function public.ai_free_trial_uses() to authenticated;
 
--- How many free AI uses are left (public.ai_free_uses() per account).
-create or replace function public.ai_uses_left()
+-- Free uses this account has spent in the current period (trial or normal).
+create or replace function public.ai_used(p_user uuid)
 returns integer
 language sql
 stable
 security definer
 set search_path = ''
 as $$
-  select greatest(0, public.ai_free_uses() - coalesce((select used from public.ai_allowance where user_id = (select auth.uid())), 0));
+  select coalesce((select case when public.ai_free_trial_uses() > 0 then trial_used else used end
+    from public.ai_allowance where user_id = p_user), 0);
+$$;
+revoke all on function public.ai_used(uuid) from public, anon, authenticated;
+
+-- This account's free uses in all: 10 with a place among the first 100, otherwise 5.
+-- Accounts made before this rule take their place the first time they ask.
+create or replace function public.ai_free_total()
+returns integer
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+declare
+  me uuid := auth.uid();
+begin
+  if me is null then
+    return public.ai_normal_uses();
+  end if;
+  -- Everyone still takes a place among the first 100 (in sign-up order), trial or not.
+  perform public.take_early_place(me);
+  if public.ai_free_trial_uses() > 0 then
+    return public.ai_free_trial_uses();
+  end if;
+  if exists (
+    select 1 from public.ai_early_place p, auth.users u
+    where u.id = me and p.email_hash = public.email_key(u.email)
+  ) then
+    return public.ai_early_uses();
+  end if;
+  return public.ai_normal_uses();
+end;
+$$;
+
+revoke all on function public.ai_free_total() from public, anon, authenticated;
+
+-- How many free AI uses are left (10 or 5 per account, see ai_free_total).
+create or replace function public.ai_uses_left()
+returns integer
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+begin
+  perform public.claim_spent_uses();
+  return greatest(0, public.ai_free_total() - public.ai_used((select auth.uid())));
+end;
 $$;
 
 -- Spends one free AI use and returns how many are left.
@@ -214,10 +409,17 @@ begin
   if auth.uid() is null then
     raise exception 'not signed in';
   end if;
-  insert into public.ai_allowance (user_id, used) values (auth.uid(), 1)
-  on conflict (user_id) do update set used = public.ai_allowance.used + 1, updated_at = now()
-  returning used into n;
-  return greatest(0, public.ai_free_uses() - n);
+  perform public.claim_spent_uses();
+  if public.ai_free_trial_uses() > 0 then
+    insert into public.ai_allowance (user_id, trial_used) values (auth.uid(), 1)
+    on conflict (user_id) do update set trial_used = public.ai_allowance.trial_used + 1, updated_at = now()
+    returning trial_used into n;
+  else
+    insert into public.ai_allowance (user_id, used) values (auth.uid(), 1)
+    on conflict (user_id) do update set used = public.ai_allowance.used + 1, updated_at = now()
+    returning used into n;
+  end if;
+  return greatest(0, public.ai_free_total() - n);
 end;
 $$;
 
@@ -321,6 +523,7 @@ set search_path = ''
 as $$
 begin
   perform public.claim_subscription();
+  perform public.claim_spent_uses();
   return jsonb_build_object(
     'subscribed', exists (
       select 1 from public.subscriptions s
@@ -328,7 +531,8 @@ begin
         and s.status in ('active', 'trialing')
         and (s.current_period_end is null or s.current_period_end > now() - interval '1 day')
     ),
-    'left', public.ai_uses_left()
+    'left', greatest(0, public.ai_free_total() - public.ai_used((select auth.uid()))),
+    'total', public.ai_free_total()
   );
 end;
 $$;

@@ -11,7 +11,7 @@ do $$ begin
 end $$;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
 do $$ begin
-  if not (public.ai_access() ->> 'subscribed')::boolean and (public.ai_access() ->> 'left')::int = public.ai_free_uses() then raise notice 'ok: B not subscribed, free uses left'; else raise notice 'FAIL B'; end if;
+  if not (public.ai_access() ->> 'subscribed')::boolean and (public.ai_access() ->> 'left')::int = public.ai_free_trial_uses() then raise notice 'ok: B not subscribed, free uses left'; else raise notice 'FAIL B'; end if;
   if (select count(*) from public.subscriptions) = 0 then raise notice 'ok: B cannot see A'; else raise notice 'FAIL B sees A'; end if;
   begin insert into public.subscriptions (user_id, provider, status) values ('00000000-0000-0000-0000-00000000000b', 'x', 'active'); raise notice 'FAIL: B made itself subscribed'; exception when others then raise notice 'ok: B cannot subscribe itself'; end;
 end $$;

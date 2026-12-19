@@ -3,9 +3,11 @@
  *
  * - After them, AI needs an active subscription (supabase/schema.sql: subscriptions, ai_access),
  *   checked here before every AI call.
- * - Every account gets its free AI uses (20 for now) for life, kept in Supabase (supabase/schema.sql:
+ * - Every account gets free AI uses for life (20 while the owner's trial switch is on, then 10 for the first
+ *   100 accounts and 5 after), kept in Supabase (supabase/schema.sql:
  *   ai_uses_left / ai_spend_use). The functions check and spend them with the person's
  *   own sign-in token, so no secret Supabase key is needed here.
+ * - On top of that, the owner's daily limit (20 or 50 a day, ../lib/daily-limit.ts) caps each account's AI per day.
  * - Daily ceilings protect the Anthropic credit even if something goes wrong. They apply
  *   to both functions together and have safe defaults, so they work without any setup:
  *     AI_TOTAL_DAILY  AI requests for the whole site per day, default 1000
@@ -122,7 +124,7 @@ export async function admit(req: Request, kind: string, spendsFree = true): Prom
   const now = await access(token);
   if (now === null) return { ok: false, status: 401, error: 'sign_in' };
   const unlimited = isUnlimited(email);
-  // From 12 Dec the limit is per day (20 or 50, set by the owner), not a lifetime count of free uses.
+  if (!mayUseAi(now, spendsFree, unlimited)) return { ok: false, status: 402, error: 'free_used' };
   // Bursts first: a refused burst should not use up the day's allowance.
   const quick = await burst(req, userId, spendsFree ? 'ai' : 'check');
   if (!quick.ok) {
@@ -151,7 +153,5 @@ export async function admit(req: Request, kind: string, spendsFree = true): Prom
  * Subscribers and accounts in AI_UNLIMITED_EMAILS spend nothing; they get back how many they have left.
  */
 export function spendFreeUse(gate: { token: string; unlimited: boolean; subscribed?: boolean }): Promise<number | null> {
-  // Nobody spends a lifetime count any more: the daily limit in admit() is the only limit.
-  void gate.unlimited;
-  return rpc('ai_uses_left', gate.token);
+  return rpc(gate.unlimited || gate.subscribed ? 'ai_uses_left' : 'ai_spend_use', gate.token);
 }

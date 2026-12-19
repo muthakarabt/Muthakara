@@ -1,6 +1,5 @@
 import type { ClaudeModel } from '@/lib/claude';
 import type { Language, Profile } from '@/lib/db';
-import { FREE_AI_USES } from '@/lib/ai-limits';
 import { daysBetween } from '@/lib/srs';
 
 export type Gender = 'm' | 'f';
@@ -387,6 +386,14 @@ function arabic(f: boolean, profile: Profile) {
     ),
     breakNotifyBody: g('يلا ارجع للمذاكرة، مخك جاهز 💪', 'يلا ارجعي للمذاكرة، مخك جاهز 💪'),
     timerTitle: 'مؤقت المذاكرة',
+    designTitle: 'تصميم مذاكرة',
+    designColors: 'الألوان',
+    designType: 'الخط',
+    accountFirstTitle: 'ابدأ بحسابك',
+    accountFirstBody: 'بالحساب تنحفظ دروسك وتفتحها من أي جهاز، ويشتغل الذكاء الاصطناعي وكل المميزات.',
+    accountFirstSignIn: 'سجّل دخول أو أنشئ حساب',
+    startNoAccount: 'كمّل بدون حساب',
+    noAccountNote: 'بدون حساب ما يشتغل الذكاء الاصطناعي ولا المميزات، ودروسك تبقى على هذا الجهاز بس.',
     timerEnabled: 'استراحة تلقائية أثناء المذاكرة',
     focusLength: 'مدة المذاكرة قبل الاستراحة',
     breakLength: 'مدة الاستراحة',
@@ -547,15 +554,15 @@ function arabic(f: boolean, profile: Profile) {
     accountPrivacy: 'كل شخص يشوف دروسه بس، والبيانات محمية. ما يطلع شي من جهازك إلا اللي تختاره أنت.',
     // No count is shown (owner's call, 12 Dec): only a clear line once the free uses are finished.
     aiFreeUsed: g('خلصت استخداماتك المجانية للذكاء. اشترك في مذاكرة برو وكمّل.', 'خلصت استخداماتك المجانية للذكاء. اشتركي في مذاكرة برو وكمّلي.'),
-    aiWelcome: g(`عندك ${FREE_AI_USES} استخدام مجاني للذكاء كل يوم، استخدمها بشكل مناسب.`, `عندك ${FREE_AI_USES} استخدام مجاني للذكاء كل يوم، استخدميها بشكل مناسب.`),
+    aiWelcome: g('عندك استخدامات مجانية للذكاء، استخدمها بشكل مناسب.', 'عندك استخدامات مجانية للذكاء، استخدميها بشكل مناسب.'),
     aiFreeHint: 'قراءة صورة، أو ترتيب نص، أو كتابة أسئلة: كل وحدة تحسب استخدام. القراءة على الجهاز مجانية دايمًا.',
-    aiNeedsAccount: g(`سجّل دخول وتحصل على ${FREE_AI_USES} استخدام مجاني للذكاء كل يوم.`, `سجّلي دخول وتحصلين على ${FREE_AI_USES} استخدام مجاني للذكاء كل يوم.`),
+    aiNeedsAccount: g('سجّل دخول وتحصل على استخدامات مجانية للذكاء.', 'سجّلي دخول وتحصلين على استخدامات مجانية للذكاء.'),
     aiSignIn: g('سجّل دخول', 'سجّلي دخول'),
     aiSubscribe: g('اشترك في مذاكرة برو', 'اشتركي في مذاكرة برو'),
     aiSubscribed: g('مشترك في مذاكرة برو: الذكاء مفتوح لك.', 'مشتركة في مذاكرة برو: الذكاء مفتوح لك.'),
     aiSubscribeHint: g('اشتراك شهري، وتقدر تلغيه متى ما بغيت. بعد الدفع ارجع هنا وبيتفعّل خلال دقيقة.', 'اشتراك شهري، وتقدرين تلغينه متى ما بغيتي. بعد الدفع ارجعي هنا وبيتفعّل خلال دقيقة.'),
     aiErrors: {
-      sign_in: g(`سجّل دخول عشان تستخدم الذكاء. تحصل على ${FREE_AI_USES} استخدام مجاني كل يوم.`, `سجّلي دخول عشان تستخدمين الذكاء. تحصلين على ${FREE_AI_USES} استخدام مجاني كل يوم.`),
+      sign_in: g('سجّل دخول عشان تستخدم الذكاء. تحصل على استخدامات مجانية.', 'سجّلي دخول عشان تستخدمين الذكاء. تحصلين على استخدامات مجانية.'),
       free_used: g('خلصت استخداماتك المجانية للذكاء. اشترك في مذاكرة برو عشان تكمل، أو كمّل بالقراءة على الجهاز مجانًا.', 'خلصت استخداماتك المجانية للذكاء. اشتركي في مذاكرة برو عشان تكملين، أو كمّلي بالقراءة على الجهاز مجانًا.'),
       limit: g('طلبات كثيرة ورا بعض. جرّب بعد دقيقة.', 'طلبات كثيرة ورا بعض. جرّبي بعد دقيقة.'),
       daily_limit:
@@ -1003,6 +1010,14 @@ function english(profile: Profile): Dict {
       'Sit quietly, close your eyes or take a short walk, drink some water. No social media, videos or news. Quiet rest with nothing new coming in helps your brain settle what you just studied (Dewar et al., 2012).',
     breakNotifyBody: "Back to studying, your brain's ready 💪",
     timerTitle: 'Study timer',
+    designTitle: 'Muthakara design',
+    designColors: 'Colours',
+    designType: 'Type',
+    accountFirstTitle: 'Start with your account',
+    accountFirstBody: 'With an account your lessons are saved and open on any device, and AI and all features work.',
+    accountFirstSignIn: 'Sign in or create an account',
+    startNoAccount: 'Continue without an account',
+    noAccountNote: 'Without an account AI and the extra features are off, and your lessons stay on this device only.',
     timerEnabled: 'Automatic breaks while studying',
     focusLength: 'Study time before a break',
     breakLength: 'Break length',
@@ -1141,16 +1156,16 @@ function english(profile: Profile): Dict {
     haveAccount: 'I have an account, restore my lessons',
     accountPrivacy: 'Only you can see your lessons, and they are protected. Nothing leaves this device unless you choose it.',
     aiFreeUsed: 'Your free AI uses are finished. Subscribe to Muthakara Pro to keep going.',
-    aiWelcome: `You have ${FREE_AI_USES} free AI uses every day. Use them wisely.`,
+    aiWelcome: 'You have free AI uses. Use them wisely.',
     aiFreeHint: 'Reading a photo, organising a text or writing questions each count as one use. Reading on the device is always free.',
-    aiNeedsAccount: `Sign in to get ${FREE_AI_USES} free AI uses every day.`,
+    aiNeedsAccount: 'Sign in to get free AI uses.',
     aiSignIn: 'Sign in',
     aiSubscribe: 'Subscribe to Muthakara Pro',
     aiSubscribed: 'Subscribed to Muthakara Pro: AI is open for you.',
     aiSubscribeHint: 'Monthly, cancel any time. After paying, come back here and it turns on within a minute.',
     aiErrors: {
-      sign_in: `Sign in to use the AI. You get ${FREE_AI_USES} free uses every day.`,
-      free_used: `You've used your free AI uses. Subscribe to Muthakara Pro to keep going; reading on the device stays free.`,
+      sign_in: 'Sign in to use the AI. You get free uses.',
+      free_used: "You've used your free AI uses. Subscribe to Muthakara Pro to keep going; reading on the device stays free.",
       limit: 'Too many requests in a row. Try again in a minute.',
       daily_limit:
         `You've had today's share of AI, and everything is saved. It's back at ${resetClock()} your time.` +

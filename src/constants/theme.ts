@@ -19,6 +19,7 @@ export const Colors = {
     primarySoft: '#E4EFEA',
     // Reviews and highlights use the pressed green, not a second hue.
     accent: '#0F4A3E',
+    onAccent: '#FFFFFF',
     accentSoft: '#E4EFEA',
     sky: '#5F6B66',
     skySoft: 'rgba(30,43,39,0.06)',
@@ -47,6 +48,7 @@ export const Colors = {
     primaryText: '#0B1F19',
     primarySoft: '#1C3530',
     accent: '#2E8A6A',
+    onAccent: '#0B1F19',
     accentSoft: '#1C3530',
     sky: '#9AA6A1',
     skySoft: 'rgba(232,236,234,0.06)',
