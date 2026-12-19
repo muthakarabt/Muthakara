@@ -18,6 +18,7 @@ import { addPages, type NewPage } from '@/lib/db';
 import { applyFix, guessKind, memorizeText, type FoundKind } from '@/lib/found-kind';
 import { takePendingFile } from '@/lib/import-queue';
 import { suggestBookKind, type BookKind } from '@/lib/book-kind';
+import { keyPoints, keyPointsEnabled, pointsFor } from '@/lib/key-points';
 import { MATN_PAGES, explainOf, matnBatches, matnContext, type AuthorPassage } from '@/lib/matn';
 import { persistFile } from '@/lib/media';
 import { useOcr } from '@/lib/ocr';
@@ -33,8 +34,20 @@ type Choice = { include: boolean; important: boolean };
  */
 type ShownLesson = Lesson & { explain?: string };
 type AuthorBatch = { pages: number[]; passages: AuthorPassage[] };
-/** How the pages are organised: see the switch on the results. */
-type QuestionMode = 'marked' | 'all' | 'matn';
+/**
+ * How the pages are organised: see the switch on the results. 'points': only the important
+ * points of each page are kept to study (behind EXPO_PUBLIC_PDF_KEY_POINTS), not the whole page.
+ */
+type QuestionMode = 'points' | 'marked' | 'all' | 'matn';
+/** The modes worked out on the device, without AI. */
+type FreeMode = Exclude<QuestionMode, 'matn'>;
+
+/** A lesson cut down to its important points: each point is one part to study. */
+function toKeyPoints(l: Lesson): Lesson {
+  const pages = l.from !== undefined && l.to !== undefined ? l.to - l.from + 1 : 1;
+  const points = keyPoints(l.text, pointsFor(pages));
+  return points.length ? { ...l, text: points.join('\n'), parts: points } : l;
+}
 /**
  * A pair found in the file and where it goes: a question card, or (the author's explanation,
  * even when phrased as a question) a passage to memorise. `decided`: the student chose it.
@@ -118,19 +131,23 @@ export default function FileScreen() {
 
   /** Splits the pages read into lessons and questions; a page that still reads as nonsense is left out. */
   const finish = useCallback(
-    (pages: string[], from: number, total: number, chosen?: 'marked' | 'all') => {
+    (pages: string[], from: number, total: number, chosen?: FreeMode) => {
       // The first time, the kind of book suggests how to organise it; after that the student's choice.
-      let mode: 'marked' | 'all' = chosen ?? (questionMode === 'all' ? 'all' : 'marked');
+      // With the flag on, every kind of book starts with its important points, except a sheet of
+      // questions and answers, whose questions are already the points.
+      let mode: FreeMode = chosen ?? (questionMode === 'matn' ? (keyPointsEnabled() ? 'points' : 'marked') : questionMode);
       if (!chosen && suggested === null) {
         const kind = suggestBookKind(pages);
         setSuggested(kind);
-        if (kind === 'all') mode = 'all';
+        mode = kind === 'all' ? 'all' : keyPointsEnabled() ? 'points' : 'marked';
       }
       if (mode !== questionMode) setQuestionMode(mode);
       const skipped = pages.flatMap((p, i) => (p.trim() && looksGarbled(p) ? [from + i] : []));
       const usable = pages.map((p) => (looksGarbled(p) ? '' : p));
-      const found = organize(usable, (n) => s.pageN(n + from - 1), { questions: mode });
-      const lessons = found.lessons.filter((l) => !looksGarbled(`${l.title} ${l.text}`));
+      const found = organize(usable, (n) => s.pageN(n + from - 1), { questions: mode === 'all' ? 'all' : 'marked' });
+      const lessons = found.lessons
+        .filter((l) => !looksGarbled(`${l.title} ${l.text}`))
+        .map((l) => (mode === 'points' ? toKeyPoints(l) : l));
       const questions: FoundItem[] = found.questions
         .filter((q) => !looksGarbled(`${q.question} ${q.answer}`))
         .map((q) => ({ ...q, kind: guessKind(q) }));
@@ -361,7 +378,8 @@ export default function FileScreen() {
       if (questionPicks[i]?.include) items.push({ pages: [pdf(q.page)], q: i });
     });
     state.lessons.forEach((l, i) => {
-      if (!lessonPicks[i]?.include || l.explain !== undefined || l.from === undefined || l.to === undefined) return;
+      // In 'points' the lesson is only some sentences of its pages: fixing it from the photos would bring the whole page back.
+      if (questionMode === 'points' || !lessonPicks[i]?.include || l.explain !== undefined || l.from === undefined || l.to === undefined) return;
       const pages = Array.from({ length: l.to - l.from + 1 }, (_, k) => pdf(l.from! + k));
       if (pages.length <= FIX_QA_PAGES) items.push({ pages, l: i });
     });
@@ -795,9 +813,16 @@ export default function FileScreen() {
 
           <Card>
             <Txt bold>{s.bookKindTitle}</Txt>
-            {suggested ? (
+            {/* With key points on, an ordinary book has no name of its own on the switch: nothing to suggest. */}
+            {suggested && !(suggested === 'marked' && keyPointsEnabled()) ? (
               <Txt variant="caption" style={{ color: c.primary }}>
-                {s.bookKindSuggested(suggested === 'matn' ? s.authorTextOnly : suggested === 'all' ? s.explanationAndQuestions : s.explanationFirst)}
+                {s.bookKindSuggested(
+                  suggested === 'matn'
+                    ? s.authorTextOnly
+                    : suggested === 'all'
+                      ? s.explanationAndQuestions
+                      : s.explanationFirst,
+                )}
               </Txt>
             ) : null}
             {suggested === 'matn' && questionMode !== 'matn' && aiAvailable() && !readingAuthor ? (
@@ -805,7 +830,8 @@ export default function FileScreen() {
             ) : null}
             <Segmented
               options={[
-                { value: 'marked' as const, label: s.explanationFirst },
+                ...(keyPointsEnabled() ? [{ value: 'points' as const, label: s.keyPointsMode }] : []),
+                { value: 'marked' as const, label: keyPointsEnabled() ? s.wholeText : s.explanationFirst },
                 { value: 'all' as const, label: s.explanationAndQuestions },
                 ...(aiAvailable() ? [{ value: 'matn' as const, label: s.authorTextOnly }] : []),
               ]}
@@ -823,7 +849,9 @@ export default function FileScreen() {
               <Txt variant="caption" muted>
                 {questionMode === 'matn'
                   ? s.authorMemorizeDone
-                  : questionMode === 'marked'
+                  : questionMode === 'points'
+                    ? s.keyPointsHint
+                    : questionMode === 'marked'
                     ? s.explanationFirstHint
                     : s.explanationAndQuestionsHint}
               </Txt>
@@ -899,7 +927,12 @@ export default function FileScreen() {
                 {state.lessons.map((l, i) =>
                   l.explain !== undefined
                     ? row('lesson', i, l.text, l.explain ? `${s.explainLabel}: ${l.explain}` : l.title)
-                    : row('lesson', i, l.title, `${s.partsCount(l.parts.length)} · ${l.text}`),
+                    : row(
+                        'lesson',
+                        i,
+                        l.title,
+                        `${questionMode === 'points' ? s.keyPointsCount(l.parts.length) : s.partsCount(l.parts.length)} · ${l.text}`,
+                      ),
                 )}
               </View>
             </Section>
@@ -907,7 +940,7 @@ export default function FileScreen() {
 
           <Button
             icon="checkmark"
-            title={`${s.addToSubject} · ${s.partsCount(chosen)}`}
+            title={`${s.addToSubject} · ${questionMode === 'points' && asked.length + toMemorize.length === 0 ? s.keyPointsCount(chosen) : s.partsCount(chosen)}`}
             onPress={saveOrganized}
             loading={saving}
             disabled={chosen === 0}
