@@ -5,7 +5,6 @@ import { KeyboardAvoidingView, Platform, Pressable, View } from 'react-native';
 
 import { PageView } from '@/components/page-view';
 import { ExplainCard } from '@/components/explain-card';
-import { RepeatSteps } from '@/components/repeat-steps';
 import { Button, Card, Icon, Input, Pill, Row, Screen, Section, Txt, confirmAction, haptic, notify } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -17,8 +16,9 @@ import { useRewards } from '@/components/rewards';
 import { relativeDay } from '@/lib/i18n';
 import { deleteFiles } from '@/lib/media';
 import { findVoice, readAloud } from '@/lib/speech';
+import { ListenSpeed } from '@/components/listen-speed';
 import { todayStr } from '@/lib/srs';
-import { detectLanguage, isLongPassage } from '@/lib/text';
+import { detectLanguage } from '@/lib/text';
 import { getWriteStrings } from '@/lib/write-strings';
 
 export default function PageScreen() {
@@ -113,7 +113,7 @@ export default function PageScreen() {
       notify(s.noVoice(lang, Platform.OS));
       return;
     }
-    const stop = readAloud(text.trim(), { repeats: 1, voice, onDone: () => setSpeaking(null) });
+    const stop = readAloud(text.trim(), { repeats: 1, speed: settings.listenSpeed, voice, onDone: () => setSpeaking(null) });
     setSpeaking(() => stop);
   };
 
@@ -173,6 +173,7 @@ export default function PageScreen() {
               onPress={listen}
             />
           }>
+          <ListenSpeed />
           <Card>
             <Txt variant="reading" dir={dir}>
               {splitPoints(page.text)}
@@ -259,6 +260,7 @@ export default function PageScreen() {
               />
             ) : null
           }>
+          {text.trim() ? <ListenSpeed /> : null}
           {!text.trim() && !qa ? (
             <Txt variant="caption" muted>
               {s.addTextHint}
@@ -273,7 +275,6 @@ export default function PageScreen() {
             style={{ fontSize: 17, minHeight: 140 }}
           />
           {page.explain?.trim() ? <ExplainCard text={page.explain} /> : null}
-          {!qa && isLongPassage(text) ? <RepeatSteps /> : null}
           {beforeFix ? (
             <Card style={{ backgroundColor: c.accentSoft }}>
               <Txt>{s.aiFixed}</Txt>

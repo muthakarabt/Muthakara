@@ -1,5 +1,5 @@
 /**
- * Muthakara Pro, the monthly subscription after the 5 free AI uses, sold through Polar.
+ * Muthakara Pro, the monthly subscription after the free AI uses, sold through Polar.
  * The checkout link is public. reference_id carries the account's id, so the payment webhook
  * (netlify/functions/polar-webhook.mts) knows whose subscription it is.
  */

@@ -101,10 +101,17 @@ function splitParts(text: string): string[] {
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+/** Read-aloud speed: a fixed number, or a function that gives the current one. */
+export type Speed = number | (() => number);
+
+export function speedNow(speed: Speed | undefined): number {
+  return typeof speed === 'function' ? speed() : (speed ?? 1);
+}
+
 export function playCloud(
   text: string,
   lang: 'ar' | 'en',
-  opts: { repeats: number; onRepeat?: (i: number) => void; onDone?: () => void },
+  opts: { repeats: number; speed?: Speed; onRepeat?: (i: number) => void; onDone?: () => void },
 ): { started: Promise<boolean>; stop: () => void } {
   let stopped = false;
   let finishClip: (() => void) | null = null;
@@ -128,6 +135,8 @@ export function playCloud(
       audio.onended = () => resolve();
     });
     audio.src = url;
+    // Read the speed at each clip, so a change applies from the next part on.
+    audio.playbackRate = speedNow(opts.speed);
     try {
       await audio.play();
       return { ok: true, ended };

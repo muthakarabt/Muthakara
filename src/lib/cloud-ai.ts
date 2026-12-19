@@ -1,7 +1,7 @@
 /**
  * The app's built-in AI (see netlify/functions/ai.mts): Claude reads photos and
  * writes questions with the app's own key. It needs a signed-in account, which
- * gets 5 free AI uses. Every failure (signed out, free uses spent, offline,
+ * gets free AI uses (10 or 5). Every failure (signed out, free uses spent, offline,
  * daily limit, service off) is an AiError, and photo reading then falls back
  * to the free on-device reading.
  */

@@ -1,6 +1,6 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, SlideInRight, ZoomIn } from 'react-native-reanimated';
 
@@ -9,7 +9,6 @@ import { GoalClock, useStudyClock } from '@/components/goal-clock';
 import { PageView } from '@/components/page-view';
 import { Quiz, type QuizOutcome } from '@/components/quiz';
 import { ExplainCard } from '@/components/explain-card';
-import { RepeatSteps } from '@/components/repeat-steps';
 import { useRewards } from '@/components/rewards';
 import {
   Button,
@@ -42,8 +41,9 @@ import { pickForDay, withName } from '@/lib/i18n';
 import { splitPoints } from '@/lib/points';
 import { playSound } from '@/lib/sound';
 import { findVoice, readAloud, stopReading } from '@/lib/speech';
+import { ListenSpeed } from '@/components/listen-speed';
 import { newPartsPerDay, todayStr } from '@/lib/srs';
-import { detectLanguage, isLongPassage } from '@/lib/text';
+import { detectLanguage } from '@/lib/text';
 import { goHome } from '@/lib/go-home';
 
 /** Parts added each time the student asks to study past today's limit. */
@@ -149,7 +149,7 @@ export default function Study() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Screen title={`${s.studySession} · ${s.of(index + 1, queue.length)}`}>
+      <Screen title={s.studySession}>
         <GoalClock seconds={seconds} goal={settings.dailyMinutes * 60} />
         <Row style={{ justifyContent: 'space-between' }}>
           <Txt variant="heading" style={{ flex: 1 }} numberOfLines={1}>
@@ -194,6 +194,10 @@ function TextCard({
   const [phase, setPhase] = useState<Phase>('listen');
   const [repeat, setRepeat] = useState(0);
   const [listenRun, setListenRun] = useState(0);
+  const speedRef = useRef(settings.listenSpeed);
+  useEffect(() => {
+    speedRef.current = settings.listenSpeed;
+  }, [settings.listenSpeed]);
   const [noVoice, setNoVoice] = useState(false);
   const [voiceReady, setVoiceReady] = useState(false);
   const [round, setRound] = useState<SingleRound | null>(null);
@@ -218,6 +222,8 @@ function TextCard({
       setVoiceReady(true);
       stop = readAloud(text, {
         repeats: settings.listenRepeats,
+        // Read live: a speed change applies from the next part, and the reading carries on.
+        speed: () => speedRef.current,
         voice,
         onRepeat: (i) => alive && setRepeat(i),
         onDone: () => {
@@ -307,31 +313,37 @@ function TextCard({
             </Txt>
           </Card>
           {phase === 'look' && page.explain ? <ExplainCard text={page.explain} /> : null}
-          {phase === 'look' && isLongPassage(answer) ? <RepeatSteps /> : null}
+          {/* The memorising steps moved to "اختبر وثبّت" inside the subject (owner's call, 12 Dec). */}
           {noVoice ? (
             <Card tone="warning">
               <Txt variant="caption">{s.noVoice(lang, Platform.OS)}</Txt>
             </Card>
           ) : null}
           {phase === 'listen' ? (
-            <Button variant="ghost" icon="play-skip-forward-outline" title={s.skip} onPress={() => {
-              stopReading();
-              setPhase('look');
-            }} />
+            <>
+              <ListenSpeed />
+              <Button variant="ghost" icon="play-skip-forward-outline" title={s.skip} onPress={() => {
+                stopReading();
+                setPhase('look');
+              }} />
+            </>
           ) : (
             <Animated.View entering={FadeInDown} style={{ gap: Spacing.two }}>
               <Button icon="checkmark-circle-outline" title={s.readyForTest} onPress={startTest} />
               {!noVoice ? (
-                <Button
-                  variant="ghost"
-                  icon="refresh"
-                  title={s.listenAgain}
-                  onPress={() => {
-                    setRepeat(0);
-                    setListenRun((n) => n + 1);
-                    setPhase('listen');
-                  }}
-                />
+                <>
+                  <ListenSpeed />
+                  <Button
+                    variant="ghost"
+                    icon="refresh"
+                    title={s.listenAgain}
+                    onPress={() => {
+                      setRepeat(0);
+                      setListenRun((n) => n + 1);
+                      setPhase('listen');
+                    }}
+                  />
+                </>
               ) : null}
             </Animated.View>
           )}

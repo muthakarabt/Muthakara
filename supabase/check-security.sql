@@ -18,6 +18,8 @@ open_functions as (
   select p.proname as name
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute')
+    -- signup_open is meant for signed-out visitors: it only answers yes or no
+    and p.proname <> 'signup_open'
 ),
 definer_paths as (
   select p.proname as name, coalesce(array_to_string(p.proconfig, ','), '') as config

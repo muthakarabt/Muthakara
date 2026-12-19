@@ -3,11 +3,13 @@ import { useCallback, useState } from 'react';
 import { Linking, Platform, Switch, View } from 'react-native';
 
 import { BackupCard } from '@/components/backup-card';
+import { ListenSpeed } from '@/components/listen-speed';
 import { Button, Card, IconBadge, Input, Row, Screen, Section, Segmented, Stepper, Txt, notify } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAccount } from '@/lib/account';
 import { aiAvailable } from '@/lib/claude-helper';
+import { firstLessonEnabled } from '@/lib/first-lesson';
 import { useApp } from '@/lib/app-context';
 import type { Profile } from '@/lib/db';
 import { buildIcs, downloadIcs, googleCalendarUrl } from '@/lib/calendar';
@@ -16,6 +18,7 @@ import { todayStr } from '@/lib/srs';
 import { scheduleDailyReminder } from '@/lib/reminders';
 import { openCheckout } from '@/lib/subscribe';
 import { aiAccess } from '@/lib/supabase';
+import { changeOwnerLimit, loadOwnerLimit, ownerLimitEnabled, type LimitChoice } from '@/lib/daily-limit-client';
 
 export default function Settings() {
   const { settings, updateSettings, s } = useApp();
@@ -60,6 +63,15 @@ export default function Settings() {
           </Card>
         </Section>
       ) : null}
+      {firstLessonEnabled() ? (
+        <Card onPress={() => router.push('/guide')}>
+          <Row>
+            <IconBadge icon="help-circle-outline" tone="primary" />
+            <Txt style={{ flex: 1 }}>{s.guideOpen}</Txt>
+          </Row>
+        </Card>
+      ) : null}
+
       <Section title={s.yourName}>
         <Input value={name} onChangeText={setName} onBlur={() => updateSettings({ name: name.trim() })} />
       </Section>
@@ -156,6 +168,10 @@ export default function Settings() {
               onChange={(v) => updateSettings({ listenRepeats: v })}
             />
           </View>
+          <View style={{ gap: Spacing.two }}>
+            <Txt>{s.listenSpeed}</Txt>
+            <ListenSpeed />
+          </View>
         </Card>
       </Section>
 
@@ -242,7 +258,8 @@ export default function Settings() {
                   <Txt>{s.aiSubscribed}</Txt>
                 ) : (
                   <>
-                    <Txt>{ai === null ? '…' : s.aiFreeLeft(ai.left)}</Txt>
+                    {/* No count of the free uses (owner's call, 12 Dec): only a clear line once they are finished. */}
+                    {ai?.left === 0 ? <Txt bold>{s.aiFreeUsed}</Txt> : null}
                     <Txt variant="caption" muted>
                       {s.aiFreeHint}
                     </Txt>
@@ -275,25 +292,9 @@ export default function Settings() {
         )}
       </Card>
 
-      <Section title={s.aiSettingsTitle}>
-        <Card>
-          <Row align="flex-start">
-            <IconBadge icon="sparkles-outline" size={36} tone="accent" />
-            <View style={{ flex: 1, gap: 2 }}>
-              <Txt bold>{s.aiCloudLabel}</Txt>
-              <Txt variant="caption" muted>
-                {s.aiCloudBody}
-              </Txt>
-            </View>
-            <Switch
-              value={settings.aiCloud}
-              onValueChange={(v) => updateSettings({ aiCloud: v })}
-              trackColor={{ true: c.primary }}
-            />
-          </Row>
-        </Card>
-      </Section>
+      {/* The AI reading switch is gone from the student's settings (owner's call, 12 Dec); AI stays on inside. */}
 
+      {/* Backup stays: a file copy of the materials for a deleted account or a new device. */}
       <Section title={s.backupTitle}>
         <BackupCard />
       </Section>
@@ -306,13 +307,84 @@ export default function Settings() {
           </Row>
         </Card>
       </Section>
+
+      {ownerLimitEnabled && account.signedIn ? <OwnerLimit /> : null}
     </Screen>
   );
 }
 
+/** Owner-only row: the server shows it only to the owner's accounts and asks for the password on every change. */
+function OwnerLimit() {
+  const { s } = useApp();
+  const [limit, setLimit] = useState<LimitChoice | null>(null);
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      let alive = true;
+      loadOwnerLimit().then((r) => alive && setLimit(r.admin ? r.limit : null));
+      return () => {
+        alive = false;
+      };
+    }, []),
+  );
+  if (limit === null) return null;
+  const change = async (to: LimitChoice) => {
+    setBusy(true);
+    const r = await changeOwnerLimit(to, password);
+    setBusy(false);
+    // The password is never kept: cleared after every try.
+    setPassword('');
+    if (r === 'ok') {
+      setLimit(to);
+      notify(s.ownerLimitDone);
+    } else {
+      notify(
+        r === 'wrong_password'
+          ? s.ownerLimitWrong
+          : r === 'locked'
+            ? s.ownerLimitLocked
+            : r === 'not_set'
+              ? s.ownerLimitNotSet
+              : s.ownerLimitFailed,
+      );
+    }
+  };
+  return (
+    <Section title={s.ownerLimitTitle}>
+      <Card style={{ gap: Spacing.two }}>
+        <Txt bold>{s.ownerLimitNow(limit)}</Txt>
+        <Txt variant="caption" muted>
+          {s.ownerLimitHint}
+        </Txt>
+        <Input
+          label={s.ownerLimitPassword}
+          value={password}
+          onChangeText={setPassword}
+          secureTextEntry
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete="off"
+          dir="ltr"
+        />
+        {([20, 50] as const).map((n) => (
+          <Button
+            key={n}
+            variant={n === limit ? 'secondary' : 'primary'}
+            title={s.ownerLimitSet(n)}
+            loading={busy}
+            disabled={n === limit || password.length < 1}
+            onPress={() => void change(n)}
+          />
+        ))}
+      </Card>
+    </Section>
+  );
+}
+
 /** Subscription and free AI uses of the signed-in account; refreshed whenever the screen opens. */
-function useAiAccess(signedIn: boolean): { subscribed: boolean; left: number } | null {
-  const [access, setAccess] = useState<{ subscribed: boolean; left: number } | null>(null);
+function useAiAccess(signedIn: boolean): { subscribed: boolean; left: number; total: number } | null {
+  const [access, setAccess] = useState<{ subscribed: boolean; left: number; total: number } | null>(null);
   useFocusEffect(
     useCallback(() => {
       if (!signedIn) return;

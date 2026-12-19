@@ -3,9 +3,11 @@
  *
  * - After them, AI needs an active subscription (supabase/schema.sql: subscriptions, ai_access),
  *   checked here before every AI call.
- * - Every account gets 5 free AI uses for life, kept in Supabase (supabase/schema.sql:
+ * - Every account gets free AI uses for life (20 while the owner's trial switch is on, then 10 for the first
+ *   100 accounts and 5 after), kept in Supabase (supabase/schema.sql:
  *   ai_uses_left / ai_spend_use). The functions check and spend them with the person's
  *   own sign-in token, so no secret Supabase key is needed here.
+ * - On top of that, the owner's daily limit (20 or 50 a day, ../lib/daily-limit.ts) caps each account's AI per day.
  * - Daily ceilings protect the Anthropic credit even if something goes wrong. They apply
  *   to both functions together and have safe defaults, so they work without any setup:
  *     AI_TOTAL_DAILY  AI requests for the whole site per day, default 1000
@@ -15,13 +17,14 @@
  *     AI_IP_DAILY     per internet address per day, default 300
  * - AI_UNLIMITED_EMAILS (optional): comma-separated sign-in emails that never run out of free
  *   uses and skip the per-account daily ceiling, e.g. the owner while testing. The site-wide
- *   ceiling still applies. Remove the variable (and redeploy) to put them back on 5 free uses.
+ *   ceiling still applies. Remove the variable (and redeploy) to put them back on the normal free uses.
  */
 import { getStore } from '@netlify/blobs';
 
 import { SUPABASE_KEY, SUPABASE_URL } from '../../src/lib/supabase-config.ts';
 import { bearer, signedIn } from './auth.ts';
 import { burst, clientIp } from './rate-limit.ts';
+import { currentLimit } from './daily-limit.ts';
 import { countAiUse } from './heavy-use.ts';
 import { note, seen } from './watch.ts';
 
@@ -92,21 +95,6 @@ export function examWithin(dates: unknown[], today: string, days = 7): boolean {
   });
 }
 
-/** Whether the person has an exam in the coming week, from their synced subjects (their own sign-in). */
-async function examSoon(token: string, today: string): Promise<boolean> {
-  try {
-    const res = await fetch(
-      `${SUPABASE_URL}/rest/v1/sync_records?select=exam_date:data->>exam_date&kind=eq.subject&deleted=eq.false`,
-      { headers: { apikey: SUPABASE_KEY, authorization: `Bearer ${token}` } },
-    );
-    if (!res.ok) return false;
-    const rows = (await res.json()) as { exam_date?: unknown }[];
-    return examWithin(rows.map((r) => r.exam_date), today);
-  } catch {
-    return false;
-  }
-}
-
 /** Adds one use to each counter, or returns false if any is already full. */
 async function take(keys: [string, number][]): Promise<boolean> {
   const store = getStore('ai-usage');
@@ -144,12 +132,7 @@ export async function admit(req: Request, kind: string, spendsFree = true): Prom
     return { ok: false, status: 429, error: 'limit' };
   }
   const day = new Date().toISOString().slice(0, 10);
-  let userCap = unlimited ? 0 : num('AI_USER_DAILY', 50);
-  // The week before an exam allows more; looked up only once the usual cap is reached.
-  if (userCap > 0) {
-    const used = Number(await getStore('ai-usage').get(`${day}/user/${userId}`)) || 0;
-    if (used >= userCap && (await examSoon(token, day))) userCap = num('AI_USER_DAILY_EXAM', 80);
-  }
+  const userCap = unlimited ? 0 : await currentLimit();
   const allowed = await take([
     [`${day}/total`, num('AI_TOTAL_DAILY', 1000)],
     [`${day}/${kind}`, 0],

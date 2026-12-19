@@ -316,8 +316,6 @@ export function GradientCard({ children, style }: { children: ReactNode; style?:
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={[styles.card, styles.hero, style]}>
-        <View pointerEvents="none" style={[styles.heroLeaf, { top: -70, right: -50 }]} />
-        <View pointerEvents="none" style={[styles.heroRing, { bottom: -60, left: -40 }]} />
         {children}
       </LinearGradient>
     </View>

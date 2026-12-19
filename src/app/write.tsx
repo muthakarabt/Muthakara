@@ -40,6 +40,7 @@ import {
   type Token,
 } from '@/lib/recall';
 import { findVoice, readAloud, stopReading } from '@/lib/speech';
+import { ListenSpeed } from '@/components/listen-speed';
 import { afterStudy, todayStr } from '@/lib/srs';
 import { detectLanguage } from '@/lib/text';
 import { getWriteStrings } from '@/lib/write-strings';
@@ -323,7 +324,7 @@ function ItemSession({
       notify(s.noVoice(lang, Platform.OS));
       return;
     }
-    readAloud(line, { repeats: 2, voice });
+    readAloud(line, { repeats: 2, speed: settings.listenSpeed, voice });
   };
 
   if (!prefs) return <Screen title={w.title}>{null}</Screen>;
@@ -380,6 +381,7 @@ function ItemSession({
             <Card>
               <Txt variant="heading">{w.sayAloudTitle}</Txt>
               <Txt muted>{w.sayAloudBody}</Txt>
+              <ListenSpeed />
               <Row gap={Spacing.two}>
                 <Button style={{ flex: 1 }} variant="secondary" icon="volume-high-outline" title={w.listen} onPress={listen} />
                 <Button style={{ flex: 1 }} icon="mic-outline" title={w.saidIt} onPress={nextLine} />
