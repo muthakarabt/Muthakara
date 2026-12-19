@@ -19,6 +19,7 @@ import {
 } from "@/components/ui";
 import { useAccount } from "@/lib/account";
 import { useApp } from "@/lib/app-context";
+import { closedSignupFromUrl } from "@/lib/signup-closed";
 import { aiAccess, emailSignIn, signupOpen } from "@/lib/supabase";
 
 export default function AccountScreen() {
@@ -29,11 +30,21 @@ export default function AccountScreen() {
   const [codeSentTo, setCodeSentTo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // Closed testing: new accounts may be refused once the limit is reached.
-  const [signupClosed, setSignupClosed] = useState(false);
+  // Also true when Google just sent us back with a refusal for that reason (see signup-closed.ts).
+  const [signupClosed, setSignupClosed] = useState(
+    () => Platform.OS === "web" && typeof window !== "undefined" && closedSignupFromUrl(window.location.search, window.location.hash),
+  );
   useEffect(() => {
     if (account.signedIn) return;
-    signupOpen().then((open) => setSignupClosed(open === false));
+    signupOpen().then((open) => setSignupClosed((was) => was || open === false));
   }, [account.signedIn]);
+  // Clean the address once the refusal has been read.
+  useEffect(() => {
+    if (Platform.OS !== "web" || typeof window === "undefined") return;
+    if (closedSignupFromUrl(window.location.search, window.location.hash)) {
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+  }, []);
 
   // Opened before the app was set up (from the welcome screen, or back from Google on a
   // new device): once the first sync is done, carry on to the restored lessons.
